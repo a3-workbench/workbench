@@ -53,27 +53,39 @@ input_event :: proc(v: ^Preview, e: ^sdl.Event) {
 }
 
 desk_key :: proc(v: ^Preview, e: ^sdl.Event) {
+	if environment_open {if e.type == .KEY_DOWN && e.key.scancode == .ESCAPE {environment_open = false}; return}
+	if desk.previewing {if e.type == .KEY_DOWN && (e.key.scancode == .ESCAPE || e.key.scancode == .F5) {desk.previewing = false}; return}
 	if desk.settings {if e.type == .KEY_DOWN && e.key.scancode == .ESCAPE {desk.settings = false}; return}
 	if desk.typing != .None {input_event(v, e); return}
 	if e.type != .KEY_DOWN {return}
-	if e.key.scancode == .ESCAPE {desk.menu = 0; desk.welcome = false; desk.placing = 0}
+	if e.key.scancode ==
+	   .ESCAPE {if desk.welcome {save_setup()}; desk.menu = 0; desk.welcome = false; desk.placing = 0}
 	if e.key.mod & sdl.KMOD_CTRL != {} {
 		#partial switch e.key.scancode {
+		case .E:
+			execute(v, .Environment_View); return
 		case .COMMA:
 			execute(v, .Preferences_View); return
 		case .N:
-			execute(v, .New_Mission); return
+			execute(v, .New_Project if e.key.mod & sdl.KMOD_SHIFT != {} else .New_Mission); return
 		case .K:
 			execute(v, .Palette); return
 		case .F:
 			execute(v, .Search); return
 		case .C:
-			execute(v, .Copy_Position); return
+			execute(v, .Copy_Position if e.key.mod & sdl.KMOD_SHIFT != {} else .Copy_Entity)
+			return
+		case .V:
+			if !e.key.repeat {execute(v, .Paste_Entity)}; return
+		case .D:
+			if !e.key.repeat {execute(v, .Duplicate)}; return
 		case .O:
 			execute(v, .Open); return
 		}
 	} else if !e.key.repeat {
 		#partial switch e.key.scancode {
+		case .RETURN:
+			execute(v, .Attributes); return
 		case ._1:
 			execute(v, .Map_View); return
 		case ._2:
@@ -91,11 +103,13 @@ desk_key :: proc(v: ^Preview, e: ^sdl.Event) {
 		case .F:
 			execute(v, .Focus); return
 		case .G:
-			execute(v, .Snap); return
+			execute(v, .Snap_Size if e.key.mod & sdl.KMOD_SHIFT != {} else .Snap); return
 		case .HOME:
 			execute(v, .Fit); return
 		case .SPACE:
 			execute(v, .Full); return
+		case .F5:
+			execute(v, .Live_Preview); return
 		case .F1:
 			execute(v, .Help); return
 		}
@@ -103,11 +117,29 @@ desk_key :: proc(v: ^Preview, e: ^sdl.Event) {
 	if desk.welcome || desk.menu != 0 {return}
 	v.status = ""
 	map_key(v, e.key)
-	if e.key.scancode == .TAB {desk.scroll = max(0, v.scene.selected - 4)}
+	if e.key.scancode == .TAB {reveal_selection = true}
 }
 
 desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 	if !sdl.ConvertEventToRenderCoordinates(r, e) {return}
+	if script_event(v, e, desk.x, desk.y) {return}
+	if sculpt_event(v, e) {return}
+	if attributes_event(v, e, desk.x, desk.y) {return}
+	if desk.previewing {
+		if e.type == .KEY_DOWN {
+			if e.key.scancode == .F5 || e.key.scancode == .ESCAPE {
+				desk.previewing = false
+				desk.mode = desk.before_preview
+				desk.camera.orbit = false
+				desk.camera.pan = false
+			}
+			return
+		}
+		if e.type == .MOUSE_MOTION {desk.x = int(e.motion.x); desk.y = int(e.motion.y)}
+		camera_event(v, e, {0, 0, desk.w, desk.h})
+		return
+	}
+	if !desk.settings && !environment_open && desk.typing == .None && waypoint_event(v, e) {return}
 	a := layout()
 	#partial switch e.type {
 	case .KEY_DOWN, .TEXT_INPUT:
@@ -127,12 +159,12 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 				b := desk.buttons[i]
 				if inside(b.box) {
 					execute(v, b.cmd, b.arg)
-					if b.cmd == .Row && e.button.clicks == 2 {execute(v, .Focus)}
+					if b.cmd == .Row && e.button.clicks == 2 {execute(v, .Attributes)}
 					return
 				}
 			}
 		}
-		if desk.settings {return}
+		if desk.settings || environment_open {return}
 		if desk.menu != 0 || desk.typing != .None || desk.welcome {
 			desk.welcome = false; stop_input(); return
 		}
@@ -147,7 +179,7 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 		if desk.x < a.x &&
 		   desk.typing != .Palette {desk.scroll = max(0, desk.scroll - int(e.wheel.y * 3)); return}
 	}
-	if desk.settings {return}
+	if desk.settings || environment_open {return}
 	if v.scene.from_camera {camera_drag(&v.scene, e, camera_area(a)); return}
 	if desk.typing == .Props || desk.typing == .Palette || desk.menu != 0 || desk.welcome {return}
 	if !v.scene.dragging && !v.scene.pan && camera_event(v, e, camera_area(a)) {return}

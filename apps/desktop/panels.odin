@@ -65,19 +65,15 @@ outline :: proc(r: ^sdl.Renderer, m: ^Mission_Map, w: int) {
 	)
 	if desk.search != "" {button(r, {w - 45, 117, 32, 28}, .Cross, "", .Close)}
 	visible := max(1, (desk.h - 190) / 28)
-	desk.scroll = clamp(desk.scroll, 0, max(0, len(m.points) - visible))
-	row := 0
-	for p, i in m.points {
-		if !matches(p.label, desk.search) &&
-		   !matches(p.kind, desk.search) &&
-		   !matches(entity_name(p), desk.search) &&
-		   !matches(role_name(p), desk.search) &&
-		   !matches(p.object_type, desk.search) &&
-		   !matches(fmt.tprintf("%d", p.id), desk.search) {continue}
-		row += 1
-		if row <= desk.scroll {continue}
-		y := 156 + (row - 1 - desk.scroll) * 28
-		if y + 28 > desk.h - 28 {break}
+	rows, counts := section_rows(m)
+	desk.scroll = clamp(desk.scroll, 0, max(0, len(rows) - visible))
+	for i, j in rows[desk.scroll:min(len(rows), desk.scroll + visible)] {
+		y := 156 + j * 28
+		if i < 0 {
+			section_heading(r, y, w, -1 - i, counts[-1 - i])
+			continue
+		}
+		p := m.points[i]
 		hover := register({0, y, w - 5, 28}, .Row, i)
 		selected := i == m.selected
 		if selected || hover {dialog_rect(r, 0, y, w - 5, 28, Chosen if selected else Raised)}
@@ -88,15 +84,14 @@ outline :: proc(r: ^sdl.Renderer, m: ^Mission_Map, w: int) {
 		id := fmt.tprintf("%d", p.id)
 		if p.id >= 0 {ui_text(r, w - 18 - ui_width(id), y + 5, id, Accent if selected else Soft)}
 	}
-	if row == 0 {ui_text(r, 15, 165, "No entities", Soft)}
-	if row <= desk.scroll && desk.scroll > 0 {desk.scroll = max(0, row - visible)}
-	if len(m.points) > visible && desk.search == "" {
+	if len(rows) == 0 {entity_empty(r, m, w)}
+	if len(rows) > visible {
 		track := desk.h - 190
-		size := max(20, track * visible / len(m.points))
+		size := max(20, track * visible / len(rows))
 		dialog_rect(
 			r,
 			w - 6,
-			156 + desk.scroll * (track - size) / (len(m.points) - visible),
+			156 + desk.scroll * (track - size) / (len(rows) - visible),
 			3,
 			size,
 			Dim,
@@ -147,11 +142,11 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 				field.w - 6,
 			)
 		}
-		button(r, {x + 10, 352, 148, 31}, .Focus, "Focus selection", .Focus)
-		button(r, {x + w - 89, 352, 78, 31}, .Copy, "Copy", .Copy_Position)
+		button(r, {x + 10, 352, 135, 31}, .Settings, "Attributes", .Attributes)
+		button(r, {x + w - 99, 352, 88, 31}, .Focus, "Focus", .Focus)
 		selection_preview(r, v, x, w, p)
 	} else {
-		ui_text(r, x + 15, 132, "Mission", Ink, true)
+		ui_text(r, x + 15, 132, chapter_title(m.chapter), Ink, true)
 		ui_text(r, x + 15, 165, "Format", Soft)
 		format := "Binary SQM" if strings.has_prefix(string(m.data), "\x00raP") else "Text SQM"
 		ui_text(r, x + 108, 165, format if m.data != nil else "No file", Ink)

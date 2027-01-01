@@ -5,7 +5,6 @@ import "../../core/history"
 import "../../core/mission"
 import "../../core/scene"
 import "core:fmt"
-import "core:math"
 import sdl "vendor:sdl3"
 
 Prop :: struct {
@@ -96,7 +95,7 @@ place_at :: proc(v: ^Preview, location: [3]f64) -> bool {
 	m.selected = len(m.points) - 1
 	m.next_id += 1
 	desk.search = ""
-	desk.scroll = max(0, m.selected - 4)
+	reveal_selection = true
 	desk.placing = 0
 	desk.move = true
 	refresh_bounds(m)
@@ -131,7 +130,7 @@ place_pointer :: proc(v: ^Preview, a: Region) -> bool {
 		pos, ok = terrain_hit(camera_area(a), desk.heights, desk.camera, desk.x, desk.y)
 		if !ok {v.status = "Click a point on the terrain."; return true}
 	} else {pos = point_on_map(&v.scene, map_area(a))}
-	if desk.snap {pos.x = math.round(pos.x); pos.z = math.round(pos.z)}
+	if desk.snap {pos.x = snap_position(pos.x); pos.z = snap_position(pos.z)}
 	if abs(pos.x) > 1e8 ||
 	   abs(pos.z) > 1e8 {v.status = "Outside the supported map range."; return true}
 	if altis(v) && len(desk.heights) > 0 {

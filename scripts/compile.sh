@@ -50,7 +50,7 @@ if [[ $1 == linux ]]; then
   cp /usr/lib/x86_64-linux-gnu/libSDL3.so.0 out/
   cp /usr/share/doc/libsdl3-0/copyright out/LICENSE-SDL3.txt
   # shellcheck disable=SC2016 # Pass literal $ORIGIN through the linker.
-  odin build apps/desktop -out:out/a3-workbench -extra-linker-flags:'-Wl,-rpath,\$ORIGIN'
+  odin build apps/desktop -o:speed -out:out/a3-workbench -extra-linker-flags:'-Wl,-rpath,\$ORIGIN'
   ldd out/a3-workbench | grep 'SDL3.*out/libSDL3'
   SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software out/a3-workbench --smoke-test
   bash scripts/smoke.sh
@@ -64,7 +64,7 @@ else
   build_windows() {
     local app=$1 name=$2
     shift 2
-    odin build "apps/$app" -target:windows_amd64 -build-mode:obj -use-single-module -out:"$name.obj"
+    odin build "apps/$app" -o:speed -target:windows_amd64 -build-mode:obj -use-single-module -out:"$name.obj"
     # Odin emits wmain and uses the MSVC spelling for MinGW's stack probe.
     x86_64-w64-mingw32-gcc "$name.obj" -o "out/$name.exe" -municode \
       -Wl,-u,___chkstk_ms,--defsym,__chkstk=___chkstk_ms,--no-insert-timestamp \

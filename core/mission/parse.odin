@@ -15,6 +15,7 @@ Error :: enum {
 }
 
 Parser :: struct {
+	intel:     ^Intel_Text,
 	source:    string,
 	at:        int,
 	token:     Token,
@@ -29,6 +30,7 @@ Parser :: struct {
 }
 
 Scope :: enum {
+	Intel,
 	Root,
 	Mission,
 	Entities,
@@ -41,6 +43,7 @@ Scope :: enum {
 }
 
 Item :: struct {
+	nested:      bool,
 	display:     Display,
 	id:          Token,
 	kind:        Token,
@@ -71,6 +74,7 @@ map_entities :: proc(source: string) -> ([dynamic]Entity, Error) {
 }
 
 child_scope :: proc(p: ^Parser, parent: Scope, name: string) -> Scope {
+	if p.intel != nil && parent == .Mission && strings.equal_fold(name, "Intel") {return .Intel}
 	if p.insertion != nil {
 		if parent == .Root && name == "EditorData" {return .Editor_Data}
 		if parent == .Editor_Data && name == "ItemIDProvider" {return .Item_Provider}
@@ -235,7 +239,7 @@ property :: proc(p: ^Parser, item: ^Item, key: string, depth: int, display: ^Dis
 	expect(p, ";")
 }
 
-parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
+parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil, start := 0) {
 	if depth > 128 {
 		p.err = .Unsupported
 		return
@@ -252,6 +256,7 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
 		}
 		advance(p)
 		if is_class {
+			body_start := p.token.start + 1
 			expect(p, "{")
 			if p.err != .None {return}
 			child := child_scope(p, scope, name)
@@ -262,7 +267,8 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
 				}
 				header.count += 1
 			}
-			parse_block(p, child, depth + 1, &item)
+			if child == .Entities {item.nested = true}
+			parse_block(p, child, depth + 1, &item, body_start)
 			expect(p, "}")
 			expect(p, ";")
 		} else {
@@ -270,6 +276,7 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
 				if insert_field(p, scope, name, &header) {continue}
 				if p.err != .None {return}
 			}
+			if scope == .Intel && intel_property(p, name) {continue}
 			target := &item if scope == .Item else nil
 			if scope == .Position_Info && name == "position" {target = parent}
 			display: ^Display
@@ -278,8 +285,16 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
 			property(p, target, name, depth, display)
 		}
 	}
+	if p.intel != nil && scope == .Intel {
+		if p.intel.end != 0 {p.err = .Duplicate}
+		p.intel.end = p.token.start
+	}
+	if p.intel != nil && scope == .Mission {p.intel.mission_end = p.token.start}
 	if p.err == .None && scope == .Item {finish_item(p, item)}
-	if p.err == .None && p.insertion != nil {end_insert_block(p, scope, depth, header)}
+	if p.err == .None && p.insertion != nil {
+		end_insert_block(p, scope, depth, header)
+		if p.insertion.duplicate != nil {duplicate_block(p, scope, depth, start, item, header)}
+	}
 }
 
 parse :: proc(
@@ -288,6 +303,7 @@ parse :: proc(
 	entities: ^[dynamic]Entity = nil,
 	spans: ^[dynamic]Position_Span = nil,
 	insertion: ^Insertion = nil,
+	intel: ^Intel_Text = nil,
 ) -> (
 	[3]Token,
 	Error,
@@ -296,6 +312,7 @@ parse :: proc(
 		return {}, .Unsupported
 	}
 	p := Parser {
+		intel     = intel,
 		source    = source,
 		target    = id,
 		entities  = entities,

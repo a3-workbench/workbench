@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "core:math"
 import sdl "vendor:sdl3"
 
 Mini_Map :: struct {
@@ -87,16 +88,23 @@ mini_camera :: proc(r: ^sdl.Renderer, o: Mini_Map) {
 	)
 	if !ok {return}
 	eye := mini_pixel(o, cam.eye)
-	target := mini_pixel(o, c.center)
-	dialog_color(r, Accent)
+	dx := clamp(eye.x, o.box.x + 10, o.box.x + o.box.w - 11)
+	dy := clamp(eye.y, o.box.y + 10, o.box.y + o.box.h - 11)
+	// Map north is up. SDL rotates clockwise from screen east.
+	angle := c.yaw * 180 / math.PI - 90
 	for side in ([2]f64{-1, 1}) {
-		tip := mini_pixel(o, c.center + cam.right * side * cam.radius * cam.half_w / cam.focal)
-		sdl.RenderLine(r, f32(eye.x), f32(eye.y), f32(tip.x), f32(tip.y))
+		direction := cam.forward * cam.cosine + cam.right * side * cam.half_w / cam.focal
+		norm := math.sqrt(direction.x * direction.x + direction.y * direction.y)
+		offset := direction / norm
+		length := clamp(cam.radius * norm * o.scale, 22, 65)
+		dialog_color(r, 0xDEECFF)
+		sdl.RenderLine(
+			r,
+			f32(dx) + f32(offset.x * 11),
+			f32(dy) - f32(offset.y * 11),
+			f32(dx) + f32(offset.x * length),
+			f32(dy) - f32(offset.y * length),
+		)
 	}
-	dx := clamp(eye.x, o.box.x + 11, o.box.x + o.box.w - 12)
-	dy := clamp(eye.y, o.box.y + 11, o.box.y + o.box.h - 12)
-	dialog_rect(r, dx - 10, dy - 10, 21, 21, Edge)
-	dialog_rect(r, dx - 10, dy - 10, 21, 21, Accent, true)
-	icon(r, dx - 8, dy - 8, .Video, Accent)
-	dialog_rect(r, target.x - 1, target.y - 1, 3, 3, Accent)
+	map_icon(r, dx, dy, .Video, 0xF2F7FF, 18, angle)
 }

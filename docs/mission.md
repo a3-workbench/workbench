@@ -13,11 +13,17 @@ is at the top of the map.
 | Find an entity by class, type or ID | Ctrl+F |
 | Cycle through overlapping entities | Tab |
 | Select or move a point | Q or W, then left drag |
-| Snap a drag to metres | G |
+| Toggle snapping or cycle spacing | G or Shift+G |
 | Cancel a drag or coordinate edit | Esc |
 | Move one metre or ten metres | Arrow key or Shift+Arrow key |
 | Enter a coordinate | Click a value in the inspector, type and press Enter |
-| Copy east, north and elevation | Ctrl+C |
+| Copy, paste at cursor or duplicate with an offset | Ctrl+C, Ctrl+V or Ctrl+D |
+| Copy east, north and elevation | Ctrl+Shift+C |
+| Search and edit attributes | Enter or double-click an entity row |
+| Edit a group route | Shift+P |
+| Date, time and weather | Ctrl+E |
+| Local terrain preview | F5, Esc to exit |
+| Create a project | Ctrl+Shift+N |
 | Undo or redo | Ctrl+Z or Ctrl+Y |
 | Save a numbered SQM copy | Ctrl+S |
 | Pan or zoom | Middle drag or wheel |
@@ -44,8 +50,7 @@ Use Ctrl+N in an empty mission directory such as `Training.Altis`. Save the
 initial file as `mission.sqm`. Press P and search for a class or display name.
 New missions contain no playable unit. Placeable items include static props
 and a circular 50 m trigger with empty attributes. The editor can display
-rectangle and ellipse outlines when both dimensions are known. It does
-not edit activation rules, run scripts or infer addon dependencies.
+rectangle and ellipse outlines when both dimensions are known. Use Attributes to edit available trigger fields. Workbench does not execute mission scripts or infer all addon dependencies.
 
 ```sh
 a3wb new-mission fresh.sqm
@@ -68,7 +73,29 @@ grid in `map_altis.pbo`. The editor shades water using the elevation data.
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
 point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.
-Buildings, vegetation, character models and marker occlusion are pending.
+At close range the editor reads static objects from the world file and looks up their models and textures in local PBOs. Missing materials may use a flat color. The viewport uses software rasterization with an SDL presentation backend. Lighting and shadows are approximate. Animated units and the game simulation are outside the preview.
+
+## Editing a scenario
+
+Use Scenario to switch between Mission, Intro and the two endings. Opening a missing section creates it in memory. Export a numbered copy to keep the edits. Switching sections resets the active undo stack.
+
+Select a group member and press Shift+P. Pick a group, add stops on the map, then select a stop to change its type, speed, combat state or formation. The route overlay shows additions until the exported copy is reopened. Press Esc to leave the tool. Adding routes requires an existing Eden group.
+
+Use Enter to search nested fields, including arrays and inventory. Structural IDs and position fields are protected. Use the inspector for coordinates. Review names, player slots, references and initialization code after duplicating an entity. Undo covers moves and placements. Export a copy before making larger attribute or environment changes.
+
+Open the visual SQF editor from Edit. Add steps, choose their execution context and review the generated source. Export creates a new script beside the mission. Nothing invokes it automatically.
+
+## Terrain brushes
+
+Choose **Edit / Sculpt terrain** in an Altis mission. Click either view to raise, lower, flatten or smooth the surface. Ctrl+Z removes the last stroke. Ctrl+S creates a separate numbered terrain script. Esc closes the tool and discards the temporary height changes. Keep the script if you want to apply them in game. The source WRP is always read-only.
+
+The script uses [setTerrainHeight](https://community.bistudio.com/wiki/setTerrainHeight) on the server with object adjustment enabled. Review changes before use. Extreme height changes can break terrain visibility and movement. The engine stores multiplayer updates for joining players and does not persist the edits in saved games.
+
+## Launching
+
+**Eden** passes the original mission.sqm to the editor. **Play** uses an installed single-player scenario in the configured game's Missions directory. Both require a clean document matching the file on disk. To run an exported copy, prepare a separate scenario folder with that copy named mission.sqm. Workbench never replaces the original. A HEMTT project has a separate Play button for the local build.
+
+Only build and run projects you trust. HEMTT hooks and mission scripts can execute code. These integrations require Steam and a local installation. The sandboxed Flatpak cannot start a host Steam process directly.
 
 The outliner uses English display names from local language archives when
 available. Player status comes from mission metadata. Character recognition

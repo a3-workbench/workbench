@@ -11,19 +11,37 @@ Entry :: struct {
 	title, shortcut: string,
 }
 commands := [?]Entry {
+	{1, .Help, "Game folder and setup", "F1"},
+	{4, .Launch, "Open in Eden", ""},
+	{4, .Play, "Play installed scenario", ""},
+	{2, .Snap_Size, "Cycle snap spacing", "Shift G"},
+	{2, .Sculpt, "Sculpt terrain", ""},
+	{2, .Visual_Script, "Visual SQF editor", ""},
+	{1, .New_Project, "New project", "Ctrl Shift N"},
 	{1, .New_Mission, "New mission", "Ctrl N"},
 	{1, .Open, "Open file", "Ctrl O"},
 	{1, .Save, "Save mission copy", "Ctrl S"},
 	{1, .Preferences_View, "Preferences", "Ctrl ,"},
 	{2, .Undo, "Undo", "Ctrl Z"},
 	{2, .Redo, "Redo", "Ctrl Y"},
+	{2, .Attributes, "Entity attributes", "Enter"},
+	{4, .Chapter_Mission, "Mission", ""},
+	{4, .Chapter_Intro, "Intro", ""},
+	{4, .Chapter_Win, "Outro (win)", ""},
+	{4, .Chapter_Loss, "Outro (loss)", ""},
+	{2, .Routes, "Waypoint tool", "Shift P"},
+	{4, .Environment_View, "Mission environment", "Ctrl E"},
 	{2, .Props, "Place object", "P"},
 	{2, .Remove_Prop, "Remove new object", "Delete"},
 	{2, .Search, "Find entity", "Ctrl F"},
 	{2, .Select, "Select", "Q"},
 	{2, .Move, "Move", "W"},
-	{2, .Copy_Position, "Copy position", "Ctrl C"},
-	{2, .Snap, "Snap to metre", "G"},
+	{2, .Copy_Entity, "Copy entity", "Ctrl C"},
+	{2, .Paste_Entity, "Paste entity", "Ctrl V"},
+	{2, .Duplicate, "Duplicate selection", "Ctrl D"},
+	{2, .Copy_Position, "Copy position", "Ctrl Shift C"},
+	{2, .Snap, "Toggle snapping", "G"},
+	{4, .Live_Preview, "Mission preview", "F5"},
 	{3, .Fit, "Fit all", "Home"},
 	{3, .Focus, "Focus selection", "F"},
 	{3, .Grid, "Toggle grid", ""},
@@ -38,8 +56,7 @@ commands := [?]Entry {
 	{3, .Scale_Up, "Larger interface", "Ctrl +"},
 	{3, .Scale_Down, "Smaller interface", "Ctrl -"},
 	{3, .Scale_Reset, "Reset interface scale", "Ctrl 0"},
-	{4, .Help, "Quick start", "F1"},
-	{4, .Palette, "Commands", "Ctrl K"},
+	{5, .Palette, "Commands", "Ctrl K"},
 }
 
 stop_input :: proc() {
@@ -60,16 +77,28 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 	if m.dragging {return}
 	v.status = ""
 	old := desk.menu
-	desk.settings = cmd == .Preferences_View || cmd == .Option || cmd == .Reset_Options
-	stop_input()
-	desk.welcome = false
-	if cmd == .Select ||
-	   cmd == .Move ||
-	   cmd == .Open ||
-	   cmd == .Row ||
-	   cmd == .New_Mission ||
-	   cmd == .Close {desk.placing = 0}
+	prepare_command(cmd)
 	#partial switch cmd {
+	case .Game_Folder, .Launch, .Play, .Visual_Script, .Sculpt, .Snap_Size:
+		tool_command(v, cmd)
+	case .Attributes:
+		open_attributes(v)
+	case .Chapter_Mission, .Chapter_Intro, .Chapter_Win, .Chapter_Loss:
+		switch_chapter(v, int(cmd) - int(Command.Chapter_Mission))
+	case .Environment_View, .Weather_Apply, .Weather_Adjust, .Time_Preset:
+		environment_command(v, cmd, arg)
+	case .Live_Preview:
+		begin_preview(v)
+	case .Routes:
+		waypoint_toggle(v)
+	case .Fold:
+		folded[arg] = !folded[arg]
+	case .New_Project:
+		begin_project(v)
+	case .Choose_Option:
+		choose_option(arg)
+	case .Settings_Tab:
+		preference_page = arg
 	case .Preferences_View:
 		return
 	case .Option:
@@ -95,6 +124,7 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 	case .Palette:
 		start_input(.Palette)
 	case .Close:
+		environment_open = false
 		desk.search = ""; desk.scroll = 0
 	case .Menu:
 		if old != arg {desk.menu = arg}
@@ -102,29 +132,8 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 		m.selected = arg
 	case .Help:
 		desk.welcome = true
-	case .Copy_Position:
-		if m.selected >= 0 {
-			p := m.points[m.selected].position
-			if sdl.SetClipboardText(fmt.ctprintf("[%.3f, %.3f, %.3f]", p.x, p.z, p.y)) {
-				v.status = "Copied east, north and elevation."
-			}
-		}
-	case .Coordinate:
-		if m.selected >= 0 {
-			desk.axis = arg
-			start_input(.Coordinate)
-			v.status = "Type a coordinate and press Enter. Esc cancels."
-		}
-	case .Adjust:
-		if m.selected >= 0 {
-			p := &m.points[m.selected]
-			before := p.position
-			axis := abs(arg) - 1
-			p.position[axis] += 1 if arg > 0 else -1
-			if abs(p.position[axis]) > 1e8 {p.position = before; return}
-			history.remember(&m.history, {m.selected, before, p.position})
-			refresh_bounds(m)
-		}
+	case .Copy_Entity, .Paste_Entity, .Duplicate, .Copy_Position, .Coordinate, .Adjust:
+		entity_command(v, cmd, arg)
 	case .Resize_Left, .Resize_Right:
 		desk.action = cmd
 	case:
@@ -171,7 +180,7 @@ view_command :: proc(v: ^Preview, cmd: Command) {
 	case .Right:
 		desk.no_right = !desk.no_right; desk.full = false
 	case .Zoom_In:
-		m.zoom = min(m.zoom * 1.5, 4096)
+		a := map_area(layout()); zoom_map(m, a.w, a.h, 1.5)
 	case .Zoom_Out:
 		m.zoom = max(m.zoom / 1.5, 0.001)
 	case .Overview:
@@ -179,28 +188,95 @@ view_command :: proc(v: ^Preview, cmd: Command) {
 	}
 }
 
-hotkeys := [3]string{"Ctrl K", "Q / W", "Home"}
 
 overlays :: proc(r: ^sdl.Renderer, v: ^Preview) {
+	if environment_open {environment_panel(r); return}
 	if desk.settings {preferences_panel(r); return}
 	if desk.typing == .Props {prop_menu(r); return}
 	if desk.menu != 0 || desk.typing == .Palette {desk.count = 0; command_list(r); return}
-	if !desk.welcome {return}
-	desk.count = 0
-	x, y := (desk.w - 416) / 2, (desk.h - 268) / 2
-	dialog_rect(r, x + 5, y + 6, 416, 268, Edge)
-	dialog_rect(r, x, y, 416, 268, Pane)
-	dialog_rect(r, x, y, 416, 268, Border, true)
-	brand(r, x + 20, y + 19)
-	ui_text(r, x + 54, y + 19, "Workbench", Ink, true)
-	button(r, {x + 372, y + 13, 32, 30}, .Cross, "", .Close)
-	dialog_rect(r, x, y + 55, 416, 1, Border)
-	ui_text(r, x + 20, y + 72, "Drop a mission folder, SQM, OBJ, PAA or PNG here.", Ink)
-	for row, i in ([]string{"Find commands", "Select or move entities", "Fit the map to all entities"}) {
-		ui_text(r, x + 20, y + 107 + i * 26, row, Soft)
-		ui_text(r, x + 320, y + 107 + i * 26, hotkeys[i], Ink)
+	if desk.welcome {setup_panel(r)}
+
+}
+
+
+entity_command :: proc(v: ^Preview, cmd: Command, arg: int) {
+	m := &v.scene
+	#partial switch cmd {
+	case .Copy_Entity:
+		copy_entity(v)
+	case .Paste_Entity:
+		paste_entity(v, false)
+	case .Duplicate:
+		if copy_entity(v) {paste_entity(v, true)}
+	case .Copy_Position:
+		if m.selected >= 0 {
+			p := m.points[m.selected].position
+			if sdl.SetClipboardText(fmt.ctprintf("[%.3f, %.3f, %.3f]", p.x, p.z, p.y)) {
+				v.status = "Copied east, north and elevation."
+			}
+		}
+	case .Coordinate:
+		if m.selected >= 0 {
+			desk.axis = arg
+			start_input(.Coordinate)
+			v.status = "Type a coordinate and press Enter. Esc cancels."
+		}
+	case .Adjust:
+		if m.selected >= 0 {
+			p := &m.points[m.selected]
+			before := p.position
+			axis := abs(arg) - 1
+			p.position[axis] += 1 if arg > 0 else -1
+			if abs(p.position[axis]) > 1e8 {p.position = before; return}
+			history.remember(&m.history, {m.selected, before, p.position})
+			refresh_bounds(m)
+		}
 	}
-	button(r, {x + 18, y + 210, 120, 36}, .Folder, "Open file", .Open, true)
-	button(r, {x + 148, y + 210, 144, 36}, .Plus, "New mission", .New_Mission)
-	button(r, {x + 294, y + 210, 108, 36}, .Map, "View map", .Close)
+}
+
+begin_preview :: proc(v: ^Preview) {
+	if desk.background == nil || !altis(v) || len(desk.heights) == 0 {
+		v.status = "Preview requires installed Altis terrain."
+		return
+	}
+	desk.before_preview = desk.mode
+	view_command(v, .Relief)
+	desk.placing = 0
+	desk.previewing = true
+}
+
+tool_command :: proc(v: ^Preview, cmd: Command) {
+	#partial switch cmd {
+	case .Game_Folder:
+		desk.welcome = true
+		choose_file(desk.window, false, true)
+	case .Launch:
+		launch_mission(v)
+	case .Play:
+		launch_scenario(v)
+	case .Visual_Script:
+		open_script(v)
+	case .Sculpt:
+		begin_sculpt(v)
+	case .Snap_Size:
+		cycle_snap()
+	}
+}
+
+prepare_command :: proc(cmd: Command) {
+	desk.settings =
+		cmd == .Choose_Option ||
+		cmd == .Settings_Tab ||
+		cmd == .Preferences_View ||
+		cmd == .Option ||
+		cmd == .Reset_Options
+	stop_input()
+	if desk.welcome && cmd != .Game_Folder {save_setup()}
+	desk.welcome = false
+	if cmd == .Select ||
+	   cmd == .Move ||
+	   cmd == .Open ||
+	   cmd == .Row ||
+	   cmd == .New_Mission ||
+	   cmd == .Close {desk.placing = 0}
 }

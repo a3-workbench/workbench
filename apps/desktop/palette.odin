@@ -5,7 +5,7 @@ import "core:fmt"
 import "core:strings"
 import sdl "vendor:sdl3"
 
-sections := [?]string{"", "File", "Edit", "View", "Help"}
+sections := [?]string{"", "File", "Edit", "View", "Scenario", "Help"}
 
 command_icon :: proc(cmd: Command) -> Icon {
 	for b in command_icons {if b.cmd == cmd {return b.id}}
@@ -27,6 +27,13 @@ command_icons := [?]struct {
 	{.Search, .Search},
 	{.Select, .Pointer},
 	{.Move, .Move},
+	{.Copy_Entity, .Copy},
+	{.Paste_Entity, .File},
+	{.Duplicate, .Copy},
+	{.Routes, .Pin},
+	{.Environment_View, .Sun},
+	{.Live_Preview, .Camera},
+	{.New_Project, .Folder},
 	{.Copy_Position, .Copy},
 	{.Snap, .Magnet},
 	{.Fit, .Maximize},
@@ -44,6 +51,11 @@ command_icons := [?]struct {
 	{.Scale_Down, .Minus},
 	{.Scale_Reset, .Rotate},
 	{.Help, .Help},
+	{.Attributes, .Settings},
+	{.Chapter_Mission, .Map},
+	{.Chapter_Intro, .Camera},
+	{.Chapter_Win, .Camera},
+	{.Chapter_Loss, .Camera},
 }
 
 keycap :: proc(r: ^sdl.Renderer, right, y: int, label: string) {
@@ -89,7 +101,7 @@ command_match :: proc(c: Entry, words: []string) -> bool {
 
 command_list :: proc(r: ^sdl.Renderer) {
 	palette := desk.typing == .Palette
-	x, y, w := 162 + (desk.menu - 1) * 53, 34, 282
+	x, y, w := menu_left(max(0, desk.menu - 1)), 34, 282
 	entries: [len(commands)]Entry
 	count := 0
 	words := strings.fields(desk.query, context.temp_allocator)
@@ -140,3 +152,4 @@ command_list :: proc(r: ^sdl.Renderer) {
 		}
 	}
 }
+menu_left :: proc(i: int) -> int {return 162 + i * 53 + (30 if i > 3 else 0)}

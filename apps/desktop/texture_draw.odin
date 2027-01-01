@@ -140,6 +140,7 @@ draw_preview :: proc(view: ^Preview, r: ^sdl.Renderer) -> bool {
 	if !ok {return false}
 	dialog_color(r, 0x171B20)
 	if !sdl.RenderClear(r) {return false}
+	if view.mod.active {return draw_mod(view, r, w, h)}
 	if view.model.active {return draw_model(view, r, w, h)}
 	if view.sound.active {return draw_audio(view, r, w, h)}
 	if view.texture == nil {return draw_map(view, r, w, h)}

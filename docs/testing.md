@@ -49,3 +49,7 @@ steps and results. If a required test cannot run, leave the release check open.
 ## Asset tests
 
 `make verify` runs texture round trips with HEMTT, then tests OBJ and FBX conversion in a separate Blender container. The scene and textures are synthetic. CI checks P3D headers, normals, UVs, virtual paths and failure cases. The desktop smoke tests use SDL software rendering without launching Arma 3.
+
+## Optional Altis integration
+
+Run `bash scripts/test-altis.sh "/path/to/Arma 3/Addons"` after building the Linux container. The test mounts local assets read-only and renders a scene in Kavala without launching the game. It checks visible geometry, texture sampling, picking, cache reuse and reduced detail settings. Never include the source game archives or personal mission files in fixtures.

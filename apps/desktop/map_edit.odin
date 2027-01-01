@@ -10,18 +10,22 @@ import sdl "vendor:sdl3"
 
 map_save :: proc(view: ^Preview) {
 	m := &view.scene
-	if !history.dirty(m.history) {view.status = "No changes to export."; return}
+	if !map_dirty(m^) {view.status = "No changes to export."; return}
 	current, ok := input.read(view.path, 32 << 20)
 	defer delete(current)
-	if !ok || string(current) != string(m.data) {
+	baseline := m.baseline if m.baseline != nil else m.data
+	if !ok || string(current) != string(baseline) {
 		view.status = "Source changed or unavailable. Check the original before exporting."
 		return
 	}
+	encoded, ready := encode_map(m)
+	if !ready {view.status = "Could not verify mission edits. No file written."; return}
+	defer delete(encoded)
 	stem := view.path[:len(view.path) - 4]
 	for n in 1 ..= 999 {
 		path := fmt.tprintf("%s-edit-%d.sqm", stem, n)
 		if os.exists(path) {continue}
-		err := scene.export_copy(path, string(m.data), m.points[:], m.original_count)
+		err := scene.write_copy(path, encoded)
 		if err == .Exists {continue}
 		if err !=
 		   .None {view.status = "Export failed. Check permissions and mission data."; return}
@@ -29,6 +33,10 @@ map_save :: proc(view: ^Preview) {
 		view.exported = fmt.aprintf("Saved %s", os.base(path))
 		view.status = view.exported
 		m.history.saved = m.history.cursor
+		m.env.saved = m.env.current
+		m.chapter_dirty = false
+		m.saved_revision = m.edit_revision
+		waypoint_saved()
 		return
 	}
 	view.status = "No free export name beside the mission."
@@ -102,5 +110,12 @@ map_key :: proc(view: ^Preview, key: sdl.KeyboardEvent) {
 }
 
 map_dirty :: proc(m: Mission_Map) -> bool {
-	return history.dirty(m.history) || (m.dragging && m.points[m.selected].position != m.start)
+	return(
+		m.edit_revision != m.saved_revision ||
+		waypoint_dirty() ||
+		m.chapter_dirty ||
+		m.env.current != m.env.saved ||
+		history.dirty(m.history) ||
+		(m.dragging && m.points[m.selected].position != m.start) \
+	)
 }

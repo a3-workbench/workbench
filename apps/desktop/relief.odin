@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/raster"
 import "core:math"
 import sdl "vendor:sdl3"
 
@@ -9,6 +10,7 @@ Relief_Cells :: 4096
 Relief_Near :: 1.0
 
 Relief_Camera :: struct {
+	frame:                                 ^raster.Frame,
 	eye, forward, right:                   [2]f64,
 	altitude, sine, cosine, focal, radius: f64,
 	half_w, half_h, mid_x, mid_y:          f64,
@@ -162,6 +164,7 @@ relief_triangle :: proc(c: ^Relief_Camera, out: ^[dynamic]sdl.Vertex, a, b, d: ^
 	if a.mask & b.mask & d.mask != 0 {return}
 	mask := a.mask | b.mask | d.mask
 	if mask == 0 {
+		if c.frame != nil {terrain_depth(c.frame, a.node, b.node, d.node)}
 		append(out, a.vertex, b.vertex, d.vertex)
 		return
 	}
@@ -193,6 +196,7 @@ relief_triangle :: proc(c: ^Relief_Camera, out: ^[dynamic]sdl.Vertex, a, b, d: ^
 	}
 	root := relief_vertex(c, polygon[0])
 	for j in 2 ..< count {
+		if c.frame != nil {terrain_depth(c.frame, polygon[0], polygon[j - 1], polygon[j])}
 		append(out, root, relief_vertex(c, polygon[j - 1]), relief_vertex(c, polygon[j]))
 	}
 }
@@ -277,10 +281,12 @@ relief_draw :: proc(
 	heights: []f32,
 	center: [2]f64,
 	distance, yaw, pitch: f64,
+	frame: ^raster.Frame = nil,
 ) -> bool {
 	if r == nil || tex == nil {return false}
 	c, ok := relief_camera(a, heights, center, distance, yaw, pitch)
 	if !ok {return false}
+	c.frame = frame
 	// Limit the sweep to the terrain footprint and the camera's vertical field.
 	tangent := c.half_h / c.focal
 	nearest := min(0.0, c.altitude * (c.cosine - tangent * c.sine) / (c.sine + tangent * c.cosine))
@@ -296,5 +302,16 @@ relief_draw :: proc(
 	return(
 		relief_sweep(r, tex, &c, heights, farthest, 0, &vertices) &&
 		relief_sweep(r, tex, &c, heights, nearest, 0, &vertices) \
+	)
+}
+
+terrain_depth :: proc(f: ^raster.Frame, a, b, d: Relief_Node) {
+	raster.surface(
+		f,
+		{f32(a[0]), f32(a[1]), f32(a[2])},
+		{f32(b[0]), f32(b[1]), f32(b[2])},
+		{f32(d[0]), f32(d[1]), f32(d[2])},
+		0,
+		{},
 	)
 }

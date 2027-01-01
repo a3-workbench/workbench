@@ -4,6 +4,7 @@ package main
 import "../../core/names"
 import "core:fmt"
 import "core:os"
+import "core:thread"
 import sdl "vendor:sdl3"
 
 main :: proc() {
@@ -68,10 +69,14 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 	if len(os.args) == 2 && os.args[1] == "--texture-smoke" {
 		return texture_smoke(renderer)
 	}
-	load_world(renderer)
+	addons := ""
+	if len(os.args) == 1 ||
+	   os.args[1][0:min(len(os.args[1]), 2)] != "--" {addons = configured_addons()}
+	load_world(renderer, addons)
 	defer delete(desk.heights)
 	defer names.destroy(&display_names)
 	defer destroy_previews()
+	defer release_scenery(&scenery)
 	defer if desk.background != nil {sdl.DestroyTexture(desk.background)}
 	view := Preview {
 		scene = Mission_Map {
@@ -102,11 +107,15 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 	closing := false
 	for {
 		if !draw_preview(view, renderer) {return false}
+		if smoke && view.mod.active {return mod_smoke(view, renderer)}
 		if smoke && view.model.active {return model_smoke(view, renderer)}
 		if smoke {return map_smoke(view, renderer)}
 		free_all(context.temp_allocator)
 		event: sdl.Event
-		if !sdl.WaitEvent(&event) {return false}
+		if scenery.worker != nil {
+			if thread.is_done(scenery.worker) {finish_scenery(&scenery); continue}
+			if !sdl.WaitEventTimeout(&event, 40) {continue}
+		} else if !sdl.WaitEventTimeout(&event, 25 if view.mod.job.running else 1000) {continue}
 		// Merge motion only within a continuous drag. Never consume a click or key.
 		if event.type == .MOUSE_MOTION {
 			next: sdl.Event
@@ -120,7 +129,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 		}
 		if path, handled := picker_result(&event); handled {
 			if path != "" {
-				if creating_mission() {
+				if choosing_folder() {set_game_folder(renderer, path)} else if creating_mission() {
 					create_mission(view, path)
 				} else {
 					open_document(view, renderer, path)
@@ -129,6 +138,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 			continue
 		}
+		if project_event(view, renderer, &event) {continue}
 		#partial switch event.type {
 		case .QUIT, .WINDOW_CLOSE_REQUESTED:
 			if closing || !(map_dirty(view.scene) || view.texture_dirty) {return true}

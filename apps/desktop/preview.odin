@@ -6,10 +6,12 @@ import "../../core/paa"
 import tex "../../core/texture"
 import "../../core/workspace"
 import "core:fmt"
+import "core:os"
 import "core:strings"
 import sdl "vendor:sdl3"
 
 Preview :: struct {
+	mod:            Mod_View,
 	model:          Model_View,
 	sound:          Audio_View,
 	scene:          Mission_Map,
@@ -23,11 +25,18 @@ Preview :: struct {
 }
 
 destroy_preview :: proc(view: ^Preview) {
+	destroy_mod(&view.mod)
 	destroy_model(&view.model)
 	destroy_audio(&view.sound)
 	if view.texture != nil {sdl.DestroyTexture(view.texture)}
 	delete(view.source.pixels)
 	history.destroy(&view.scene.history)
+	waypoint_reset()
+	close_script()
+	reset_sculpt()
+	destroy_attribute_edits(&view.scene)
+	delete(view.scene.baseline)
+	delete(view.scene.duplicates)
 	delete(view.scene.data)
 	delete(view.scene.points)
 	delete(view.path)
@@ -58,8 +67,14 @@ preview_upload :: proc(
 }
 
 open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
+	if view.mod.job.running {view.status = "Stop the active build before changing projects."; return false}
+	if strings.equal_fold(os.base(path), "project.toml") &&
+	   strings.equal_fold(os.base(os.dir(path)), ".hemtt") {
+		root := os.dir(os.dir(path))
+		return open_mod(view, "." if root == "" else root)
+	}
 	ext := strings.to_lower(path[max(0, len(path) - 4):], context.temp_allocator)
-	if ext == ".obj" {return open_model(view, path)}
+	if ext == ".obj" || ext == ".p3d" {return open_model(view, path)}
 	if ext == ".wav" {return open_audio(view, path)}
 	if ext == ".sqm" {return open_map(view, path)}
 	if ext == ".paa" || ext == ".png" {
@@ -87,9 +102,9 @@ open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 	case .Addon:
 		status = "Arma 3 addon"
 	case .HEMTT:
-		status = "HEMTT project"
+		return open_mod(view, path)
 	case .Unknown:
-		view.status = "Choose a mission, addon, PNG or PAA texture."
+		view.status = "Choose a mission, addon, texture, OBJ, P3D or WAV."
 		return false
 	}
 	destroy_preview(view)
@@ -102,7 +117,11 @@ open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 }
 
 preview_event :: proc(view: ^Preview, r: ^sdl.Renderer, event: ^sdl.Event) {
-	if event.type == .KEY_DOWN && appearance_key(event.key) {return}
+	if !attributes_open() &&
+	   !script_open() &&
+	   event.type == .KEY_DOWN &&
+	   appearance_key(event.key) {return}
+	if view.mod.active {mod_event(view, r, event); return}
 	if view.model.active {model_event(view, r, event); return}
 	if view.sound.active {audio_event(view, r, event); return}
 	if view.texture == nil {desk_event(view, r, event); return}

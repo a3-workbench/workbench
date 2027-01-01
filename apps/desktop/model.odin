@@ -3,6 +3,7 @@ package main
 
 import "../../core/input"
 import "../../core/mesh"
+import "../../core/odol"
 import "core:fmt"
 import "core:os"
 import "core:strings"
@@ -11,6 +12,7 @@ import sdl "vendor:sdl3"
 Model_View :: struct {
 	active, dragging, stale, partial: bool,
 	width, height:                    int,
+	format:                           string,
 	geometry:                         mesh.Mesh,
 	camera:                           mesh.Camera,
 	frame:                            ^sdl.Texture,
@@ -33,14 +35,40 @@ reset_model :: proc(m: ^Model_View) {
 
 open_model :: proc(v: ^Preview, path: string) -> bool {
 	data, read := input.read(path, 32 << 20)
-	if !read {v.status = "Cannot read OBJ (32 MiB limit)."; return false}
+	if !read {v.status = "Cannot read model (32 MiB limit)."; return false}
 	defer delete(data)
-	obj, ok := mesh.parse(string(data))
-	if !ok {v.status = "Invalid OBJ geometry or over 500,000 vertices or triangles."; return false}
+	return open_model_bytes(v, path, data)
+}
+
+open_model_bytes :: proc(v: ^Preview, path: string, data: []u8) -> bool {
+	if len(data) < 4 ||
+	   len(data) > 32 << 20 {v.status = "Invalid model size (32 MiB limit)."; return false}
+	obj: mesh.Mesh
+	ok: bool
+	format := "OBJ"
+	if len(path) >= 4 && strings.equal_fold(path[len(path) - 4:], ".p3d") {
+		switch string(data[:4]) {
+		case "ODOL":
+			format = "P3D   ODOL"
+			obj, ok = odol.parse(data)
+		case "MLOD":
+			format = "P3D   MLOD"
+			obj, ok = mesh.parse_mlod(data)
+		}
+		if !ok || !mesh.fit_preview(&obj) {
+			mesh.destroy(&obj)
+			v.status = "Cannot preview P3D. Expected an ODOL v73 or MLOD visual mesh."
+			return false
+		}
+	} else {
+		obj, ok = mesh.parse(string(data))
+		if !ok {v.status = "Invalid OBJ geometry or over 500,000 vertices or triangles."; return false}
+	}
 	name := strings.clone(path)
 	destroy_preview(v)
 	v.path = name
 	v.model.geometry = obj
+	v.model.format = format
 	v.model.active = true
 	reset_model(&v.model)
 	desk.welcome = false
@@ -129,7 +157,13 @@ draw_model :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	stats := fmt.tprintf("%d vertices    %d triangles", len(obj.vertices), len(obj.faces))
 	ui_text(r, 300, 47, stats, Soft, false, max(0, w - 312))
 	size := obj.size
-	ui_text(r, 16, 90, fmt.tprintf("OBJ    %.3f × %.3f × %.3f", size.x, size.y, size.z), Soft)
+	ui_text(
+		r,
+		16,
+		90,
+		fmt.tprintf("%s    %.3f × %.3f × %.3f", m.format, size.x, size.y, size.z),
+		Soft,
+	)
 	dialog_rect(r, 0, h - 28, w, 28, Pane)
 	hint := "Drag to orbit     Scroll to zoom     F   Fit     W   Edges     Ctrl+O   Open"
 	if m.partial {hint = "Partial preview. Zoom out or simplify the mesh."}

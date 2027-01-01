@@ -52,15 +52,8 @@ role_name :: proc(p: mission.Entity) -> string {
 
 draw_symbol :: proc(r: ^sdl.Renderer, p: mission.Entity, x, y: int, selected: bool) {
 	color := Gold if selected else point_color(p.kind)
-	if player_slot(p) || character(p) || p.kind == "Trigger" {
-		dialog_rect(r, x - 10, y - 10, 21, 21, Edge)
-		icon(r, x - 8, y - 8, entity_icon(p), color)
-		return
-	}
-	sizes := [3]int{4, 6, 2}
-	size := sizes[desk.prefs.marker]
-	dialog_rect(r, x - size - 2, y - size - 2, 2 * size + 5, 2 * size + 5, Edge)
-	dialog_rect(r, x - size, y - size, 2 * size + 1, 2 * size + 1, color)
+	sizes := [3]int{18, 22, 15}
+	map_icon(r, x, y, entity_icon(p), color, sizes[desk.prefs.marker])
 }
 
 area_radii :: proc(p: mission.Entity) -> (f64, f64) {

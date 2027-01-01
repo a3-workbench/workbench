@@ -266,8 +266,8 @@ def icons():
     rect(5.5, 5.5, 14, 14)
     line((2.5, 10), (2, 10), (2, 2), (10, 2), (10, 2.5))
     yield tile()
-    draw.arc((pt(1.5, 1.5), pt(14.5, 14.5)), -80, 221, fill=255, width=STROKE)
-    line((2.5, 1.5), (2.5, 6), (7, 6))
+    draw.arc((pt(1.3, 1.3), pt(14.7, 14.7)), -157, 147, fill=255, width=STROKE)
+    line((1.8, 2.4), (1.8, 6.4), (5.8, 6.4))
     yield tile()
     line((2, 4), (14, 4))
     line((6, 3), (6, 1.8), (10, 1.8), (10, 3))
@@ -297,8 +297,10 @@ def icons():
     yield tile()
 
     # Film camera with lens hood, used for the terrain viewport on the overview.
-    rect(1.5, 4, 10, 12, 1)
-    line((10, 7), (14.5, 4.5), (14.5, 11.5), (10, 9))
+    draw.rounded_rectangle((pt(0.7, 3.3), pt(10.3, 12.7)), radius=1.5 * SCALE, fill=255)
+    draw.polygon(
+        [pt(11.6, 6.1), pt(15.4, 3.7), pt(15.4, 12.3), pt(11.6, 9.9)], fill=255
+    )
     yield tile()
 
 

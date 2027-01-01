@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: MPL-2.0
+package main
+
+import "../../core/sqf"
+import "core:strings"
+import sdl "vendor:sdl3"
+
+Script_View :: struct {
+	visible, filename:        bool,
+	row, scroll, code_scroll: int,
+	blocks:                   [dynamic]sqf.Block,
+	audience:                 sqf.Audience,
+	editor, name:             Attribute_Panel,
+	message, source:          string,
+}
+
+script_view: Script_View
+script_labels := [sqf.Kind]string {
+	.Hint     = "Hint",
+	.Chat     = "Chat",
+	.Log      = "Log",
+	.Wait     = "Wait",
+	.Fade_Out = "Fade out",
+	.Fade_In  = "Fade in",
+	.Hour     = "Time",
+	.Overcast = "Overcast",
+	.Rain     = "Rain",
+	.Fog      = "Fog",
+}
+script_values := [sqf.Kind]string {
+	.Hint     = "Mission started",
+	.Chat     = "Ready",
+	.Log      = "Checkpoint",
+	.Wait     = "1",
+	.Fade_Out = "2",
+	.Fade_In  = "2",
+	.Hour     = "12",
+	.Overcast = "0.5",
+	.Rain     = "0.3",
+	.Fog      = "0.1",
+}
+script_audiences := [sqf.Audience]string {
+	.Client = "Clients",
+	.Server = "Server",
+	.All    = "All machines",
+}
+
+script_open :: proc() -> bool {return script_view.visible}
+
+hide_script :: proc() {
+	if script_open() && desk.window != nil {_ = sdl.StopTextInput(desk.window)}
+	script_view.visible = false
+}
+
+close_script :: proc() {
+	hide_script()
+	s := &script_view
+	for block in s.blocks {delete(block.value)}
+	delete(s.blocks)
+	delete(s.source)
+	delete(s.editor.editor.data)
+	delete(s.name.editor.data)
+	s^ = {}
+}
+
+open_script :: proc(v: ^Preview) {
+	stop_input()
+	desk.action = .None
+	s := &script_view
+	if len(s.name.editor.data) == 0 {script_input(&s.name.editor, "sequence.sqf")}
+	if len(s.blocks) == 0 {script_add(s, .Hint)}
+	s.visible = true
+	s.message = ""
+	if desk.window != nil {_ = sdl.StartTextInput(desk.window)}
+}
+
+script_input :: proc(b: ^Attribute_Input, value: string) {
+	clear(&b.data)
+	append(&b.data, ..transmute([]u8)value)
+	b.mark = 0
+	b.caret = len(b.data)
+}
+
+script_refresh :: proc(s: ^Script_View) {
+	delete(s.source)
+	s.source, _ = sqf.generate(s.blocks[:], s.audience)
+	s.message = ""
+	s.code_scroll = 0
+}
+
+script_select :: proc(s: ^Script_View, index: int) {
+	s.row = clamp(index, 0, max(0, len(s.blocks) - 1))
+	s.filename = false
+	s.editor.searching = false
+	if len(s.blocks) >
+	   0 {script_input(&s.editor.editor, s.blocks[s.row].value)} else {script_input(&s.editor.editor, "")}
+	s.message = ""
+}
+
+script_add :: proc(s: ^Script_View, kind: sqf.Kind) {
+	if len(s.blocks) >= 128 {s.message = "Sequence limit reached."; return}
+	append(&s.blocks, sqf.Block{kind, strings.clone(script_values[kind])})
+	script_select(s, len(s.blocks) - 1)
+	script_refresh(s)
+}
+
+script_reorder :: proc(s: ^Script_View, delta: int) {
+	if len(s.blocks) == 0 {return}
+	if delta == 0 {
+		delete(s.blocks[s.row].value)
+		ordered_remove(&s.blocks, s.row)
+		script_select(s, s.row)
+	} else {
+		idx := clamp(s.row + delta, 0, len(s.blocks) - 1)
+		s.blocks[s.row], s.blocks[idx] = s.blocks[idx], s.blocks[s.row]
+		script_select(s, idx)
+	}
+	script_refresh(s)
+}
+
+script_edit :: proc(s: ^Script_View) {
+	if s.filename || len(s.blocks) == 0 {return}
+	block := &s.blocks[s.row]
+	next := string(s.editor.editor.data[:])
+	if next != block.value {
+		delete(block.value)
+		block.value = strings.clone(next)
+		script_refresh(s)
+	}
+	if !sqf.valid(block^) {s.message = "Invalid value. Check the range or length."}
+}
+
+script_save :: proc(v: ^Preview, s: ^Script_View) {
+	name := string(s.name.editor.data[:])
+	if sqf.export_file(v.path, name, s.blocks[:], s.audience) {
+		s.message = "Saved beside the mission."
+	} else {s.message = "Check mission, steps and unused .sqf filename."}
+}
+
+script_copy :: proc(s: ^Script_View) {
+	if s.source == "" {s.message = "Add valid steps first."; return}
+	text := strings.clone_to_cstring(s.source)
+	defer delete(text)
+	s.message = "Copied SQF." if sdl.SetClipboardText(text) else "Clipboard unavailable."
+}
+
+script_key :: proc(v: ^Preview, s: ^Script_View, k: sdl.KeyboardEvent, g: Script_Layout) {
+	ctrl := k.mod & sdl.KMOD_CTRL != {}
+	switch {
+	case k.scancode == .ESCAPE:
+		hide_script(); return
+	case ctrl && k.scancode == .S:
+		script_save(v, s); return
+	case ctrl && k.scancode == .F:
+		return
+	case ctrl && k.scancode == .UP:
+		script_reorder(s, -1)
+	case ctrl && k.scancode == .DOWN:
+		script_reorder(s, 1)
+	case ctrl && k.scancode == .DELETE:
+		script_reorder(s, 0)
+	case k.scancode == .UP:
+		script_select(s, s.row - 1)
+	case k.scancode == .DOWN || k.scancode == .RETURN:
+		script_select(s, s.row + 1)
+	case k.scancode == .TAB:
+		s.filename = !s.filename
+
+		return
+	case k.scancode == .KP_ENTER || k.scancode == .PAGEUP || k.scancode == .PAGEDOWN:
+		return
+	case:
+		attribute_key(v, &s.name if s.filename else &s.editor, k, g.rows)
+		script_edit(s)
+		return
+	}
+	s.scroll = clamp(s.scroll, max(0, s.row - g.rows + 1), s.row)
+}
+
+script_event :: proc(v: ^Preview, e: ^sdl.Event, x, y: int) -> bool {
+	if !script_open() {return false}
+	s := &script_view
+	g := script_layout(desk.w, desk.h)
+	#partial switch e.type {
+	case .KEY_DOWN:
+		script_key(v, s, e.key, g)
+	case .TEXT_INPUT:
+		attribute_edit(&s.name if s.filename else &s.editor, string(e.text.text))
+		script_edit(s)
+	case .MOUSE_MOTION:
+		desk.x, desk.y = int(e.motion.x), int(e.motion.y)
+	case .MOUSE_BUTTON_DOWN:
+		desk.x, desk.y = int(e.button.x), int(e.button.y)
+		if e.button.button == sdl.BUTTON_LEFT {script_click(v, s, g)}
+	case .MOUSE_WHEEL:
+		desk.x, desk.y = x, y
+		step := int(e.wheel.y * 3)
+		if inside(g.preview) {s.code_scroll = max(0, s.code_scroll - step)} else {
+			s.scroll = clamp(s.scroll - step, 0, max(0, len(s.blocks) - g.rows))
+		}
+	}
+	return true
+}

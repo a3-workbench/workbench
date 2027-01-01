@@ -7,6 +7,7 @@ import "core:strconv"
 // Track only the root entity array and the editor's item allocator. Other
 // scopes (e.g. links, addon metadata and markers) have separate counters.
 Insertion :: struct {
+	duplicate:                                 ^Duplicate_Text,
 	version, provider, items:                  Token,
 	editor_seen, provider_seen, entities_seen: bool,
 	count, close, next:                        int,

@@ -18,14 +18,17 @@ Thumbnail_Source :: struct {
 previews: struct {
 	archives: [dynamic]string,
 	entries:  map[string]Thumbnail_Source,
+	slots:    [2]Thumbnail_Cache,
+}
+
+Thumbnail_Cache :: struct {
 	selected: string,
 	texture:  ^sdl.Texture,
 	w, h:     int,
 }
 
 destroy_previews :: proc() {
-	if previews.texture != nil {sdl.DestroyTexture(previews.texture)}
-	delete(previews.selected)
+	for slot in previews.slots {if slot.texture != nil {sdl.DestroyTexture(slot.texture)}; delete(slot.selected)}
 	for key in previews.entries {delete(key)}
 	delete(previews.entries)
 	for path in previews.archives {delete(path)}
@@ -80,7 +83,7 @@ load_previews :: proc(addons: string) {
 	}
 }
 
-load_thumbnail :: proc(r: ^sdl.Renderer, source: Thumbnail_Source) {
+load_thumbnail :: proc(r: ^sdl.Renderer, source: Thumbnail_Source, slot: ^Thumbnail_Cache) {
 	f, open_err := os.open(source.archive)
 	if open_err != nil {return}
 	defer os.close(f)
@@ -107,22 +110,23 @@ load_thumbnail :: proc(r: ^sdl.Renderer, source: Thumbnail_Source) {
 		return
 	}
 	sdl.SetTextureScaleMode(texture, .LINEAR)
-	previews.texture = texture
-	previews.w, previews.h = w, h
+	slot.texture = texture
+	slot.w, slot.h = w, h
 }
 
-thumbnail :: proc(r: ^sdl.Renderer, class: string, box: Region) -> bool {
+thumbnail :: proc(r: ^sdl.Renderer, class: string, box: Region, hover := false) -> bool {
+	slot := &previews.slots[1 if hover else 0]
 	if box.w <= 0 || box.h <= 0 || len(class) > 256 {return false}
 	key := strings.to_lower(class, context.temp_allocator)
-	if key != previews.selected {
-		if previews.texture != nil {sdl.DestroyTexture(previews.texture); previews.texture = nil}
-		delete(previews.selected)
-		previews.selected = strings.clone(key)
-		if src, found := previews.entries[key]; found {load_thumbnail(r, src)}
+	if key != slot.selected {
+		if slot.texture != nil {sdl.DestroyTexture(slot.texture); slot.texture = nil}
+		delete(slot.selected)
+		slot.selected = strings.clone(key)
+		if src, found := previews.entries[key]; found {load_thumbnail(r, src, slot)}
 	}
-	if previews.texture == nil {return false}
-	scale := min(f32(box.w) / f32(previews.w), f32(box.h) / f32(previews.h))
-	w, h := f32(previews.w) * scale, f32(previews.h) * scale
+	if slot.texture == nil {return false}
+	scale := min(f32(box.w) / f32(slot.w), f32(box.h) / f32(slot.h))
+	w, h := f32(slot.w) * scale, f32(slot.h) * scale
 	dst := sdl.FRect{f32(box.x) + (f32(box.w) - w) / 2, f32(box.y) + (f32(box.h) - h) / 2, w, h}
-	return sdl.RenderTexture(r, previews.texture, nil, &dst)
+	return sdl.RenderTexture(r, slot.texture, nil, &dst)
 }

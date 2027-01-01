@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
-import "core:math"
 import sdl "vendor:sdl3"
 
 grab_object :: proc(m: ^Mission_Map, a: Region, index: int) {
 	m.selected = index
-	desk.scroll = max(0, index - 4)
+	reveal_selection = true
 	if !desk.move {return}
 	hit, ok := terrain_hit(a, desk.heights, desk.camera, desk.x, desk.y)
 	if !ok {return}
@@ -33,7 +32,7 @@ camera_drag :: proc(m: ^Mission_Map, e: ^sdl.Event, a: Region) {
 		if !ok {return}
 		x := m.start.x + (hit.x - m.hit.x)
 		z := m.start.z + (hit.z - m.hit.z)
-		if desk.snap {x = math.round(x); z = math.round(z)}
+		if desk.snap {x = snap_position(x); z = snap_position(z)}
 		ground, valid := on_ground(x, z)
 		initial, _ := on_ground(m.start.x, m.start.z)
 		if valid {m.points[m.selected].position = {x, m.start.y + (ground - initial), z}}

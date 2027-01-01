@@ -7,6 +7,7 @@ import "core:fmt"
 import "core:os"
 
 main :: proc() {
+	if len(os.args) >= 2 && os.args[1] == "new" {os.exit(run_project(os.args[2:]))}
 	if len(os.args) >= 2 && os.args[1] == "audio" {os.exit(run_audio(os.args[2:]))}
 	if len(os.args) >= 2 && os.args[1] == "publish" {os.exit(run_publish(os.args[2:]))}
 	if len(os.args) >= 2 && os.args[1] == "model" {
@@ -51,6 +52,7 @@ main :: proc() {
 	}
 	fmt.println("Usage: a3wb inspect <directory>")
 	fmt.println("       a3wb inspect <mission.sqm>")
+	fmt.println("       a3wb new <mission|mod|terrain> <name> <parent-folder>")
 	fmt.println("       a3wb new-mission <new.sqm>")
 	fmt.println("       a3wb place <mission.sqm> <class> <east> <elevation> <north> <new.sqm>")
 	fmt.println("       a3wb entities <mission.sqm>")

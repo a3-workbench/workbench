@@ -64,24 +64,28 @@ load_altis_texture :: proc(r: ^sdl.Renderer, path: string) {
 	) {sdl.DestroyTexture(atlas); delete(heights); return}
 	sdl.SetTextureScaleMode(atlas, .LINEAR)
 	if desk.background != nil {sdl.DestroyTexture(desk.background)}
+	reset_sculpt()
 	delete(desk.heights)
 	desk.heights = heights
 	desk.background = atlas
+	release_scenery(&scenery)
+	scenery.data.path = strings.clone(path)
+	scenery.root = scenery.data.path
 }
 
 ground :: proc(r: ^sdl.Renderer, a: Region, center: [2]f64, scale: f64, satellite: bool) {
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1A2026)
 	if !satellite || desk.background == nil {return}
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1B2F3D)
-	size := 30720 * scale
-	dest := sdl.FRect {
-		f32(f64(a.x + a.w / 2) - center.x * scale),
-		f32(f64(a.y + a.h / 2) - (30720 - center.y) * scale),
-		f32(size),
-		f32(size),
+	origin := [2]f64 {
+		f64(a.x + a.w / 2) - center.x * scale,
+		f64(a.y + a.h / 2) - (30720 - center.y) * scale,
 	}
+	size := f64(desk.background.w)
+	src, dest, ok := map_crop(a, origin, size, 30720 * scale / size)
+	if !ok {return}
 	sdl.SetTextureScaleMode(desk.background, .NEAREST if desk.prefs.filter == 1 else .LINEAR)
-	sdl.RenderTexture(r, desk.background, nil, &dest)
+	sdl.RenderTexture(r, desk.background, &src, &dest)
 }
 
 grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
@@ -111,6 +115,13 @@ grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
 draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	desk.w = w; desk.h = h; desk.count = 0
 	frame := layout()
+	if desk.previewing {
+		perspective(view, r, {0, 0, w, h})
+		icon(r, 14, 14, .Camera, Ink)
+		ui_text(r, 40, 13, "Mission preview     Esc to exit", Ink, true)
+		return sdl.RenderPresent(r)
+	}
+	hovered = 0
 	if desk.mode != .Relief {plan_view(view, r, map_area(frame))}
 	if desk.mode == .Split || desk.mode == .Relief {perspective(view, r, camera_area(frame))}
 	toolbar(r, view)
@@ -118,7 +129,13 @@ draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	inspector(r, view, frame)
 	bottom_bar(r, view, map_area(frame))
 	placement_cursor(r, frame)
+	hover_tip(r, view, frame)
+	draw_waypoints(r, view)
 	overlays(r, view)
+	draw_project(r)
+	if attributes_open() {draw_attributes(r, w, h)}
+	if script_open() {draw_script(r, w, h)}
+	if sculpt.active {draw_sculpt(r, view)}
 	return sdl.RenderPresent(r)
 }
 
@@ -127,6 +144,7 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 	scale := map_scale(m, a.w, a.h)
 	sdl.SetRenderClipRect(r, &sdl.Rect{i32(a.x), i32(a.y), i32(a.w), i32(a.h)})
 	ground(r, a, m.center, scale, desk.satellite)
+	if desk.satellite {detail_map(r, a, m.center, scale)}
 	spacing := grid(r, m, a, scale)
 	for p, i in m.points {
 		x, y := project(p, m.center, scale, a.w, a.h)
@@ -134,15 +152,15 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 		if x < 0 || y < 0 || x > a.w || y > a.h || i == m.selected {continue}
 		x += a.x; y += a.y
 		draw_symbol(r, p, x, y, false)
+		if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = i + 1}
 	}
 	if m.selected >= 0 {
 		p := m.points[m.selected]
 		x, y := project(p, m.center, scale, a.w, a.h)
 		if x >= 0 && x <= a.w && y >= 0 && y <= a.h {
 			x += a.x; y += a.y
-			dialog_rect(r, x - 11, y - 11, 23, 23, Edge)
-			dialog_rect(r, x - 11, y - 11, 23, 23, Gold, true)
-			icon(r, x - 8, y - 8, entity_icon(p), Gold)
+			map_icon(r, x, y, entity_icon(p), Gold, 22)
+			if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = m.selected + 1}
 			label := entity_name(p)
 			lw := min(ui_width(label), max(1, a.w / 2 - 40))
 			lx := x + 16 if x + lw + 36 < a.x + a.w else x - lw - 32

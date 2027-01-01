@@ -9,12 +9,13 @@ import sdl "vendor:sdl3"
 // the single pending path outlive the window. Queued events own no pointers.
 @(private = "file")
 picker_filters := [?]sdl.DialogFileFilter {
-	{"Workbench files", "sqm;paa;png;a3dialog;obj;wav"},
+	{"Workbench files", "sqm;paa;png;a3dialog;obj;p3d;wav;toml"},
 	{"Arma 3 missions", "sqm"},
 	{"Textures", "paa;png"},
-	{"Wavefront models", "obj"},
+	{"3D models", "obj;p3d"},
 	{"PCM audio", "wav"},
 	{"Dialog layouts", "a3dialog"},
+	{"HEMTT project", "toml"},
 	{"All files", "*"},
 }
 
@@ -22,13 +23,14 @@ picker_filters := [?]sdl.DialogFileFilter {
 picker: struct {
 	message: u32,
 	create:  bool,
+	folder:  bool,
 	busy:    bool,
 	// Covers even a 32,767-code-unit Windows path encoded as UTF-8.
 	bytes:   [128 * 1024]u8,
 }
 
 // Call from the main thread. Duplicate requests are ignored until consumed.
-choose_file :: proc(window: ^sdl.Window, create := false) {
+choose_file :: proc(window: ^sdl.Window, create := false, folder := false) {
 	if sync.atomic_load(&picker.busy) {return}
 	if picker.message == 0 {
 		picker.message = sdl.RegisterEvents(1)
@@ -38,7 +40,9 @@ choose_file :: proc(window: ^sdl.Window, create := false) {
 		}
 	}
 	picker.create = create
+	picker.folder = folder
 	sync.atomic_store(&picker.busy, true)
+	if folder {sdl.ShowOpenFolderDialog(picker_callback, nil, window, nil, false); return}
 	if create {
 		sdl.ShowSaveFileDialog(picker_callback, nil, window, &picker_filters[1], 1, "mission.sqm")
 		return
@@ -87,3 +91,4 @@ picker_result :: proc(event: ^sdl.Event) -> (path: string, handled: bool) {
 	return strings.clone(string(picker.bytes[:n])), true
 }
 creating_mission :: proc() -> bool {return picker.create}
+choosing_folder :: proc() -> bool {return picker.folder}

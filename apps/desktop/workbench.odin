@@ -22,6 +22,25 @@ Region :: struct {
 }
 Command :: enum {
 	None,
+	Fold,
+	New_Project,
+	Routes,
+	Attributes,
+	Game_Folder,
+	Launch,
+	Play,
+	Snap_Size,
+	Sculpt,
+	Visual_Script,
+	Chapter_Mission,
+	Chapter_Intro,
+	Chapter_Win,
+	Chapter_Loss,
+	Environment_View,
+	Weather_Apply,
+	Weather_Adjust,
+	Time_Preset,
+	Live_Preview,
 	Open,
 	Save,
 	Undo,
@@ -52,9 +71,14 @@ Command :: enum {
 	Resize_Left,
 	Resize_Right,
 	Copy_Position,
+	Copy_Entity,
+	Paste_Entity,
+	Duplicate,
 	Coordinate,
 	Theme,
 	Preferences_View,
+	Choose_Option,
+	Settings_Tab,
 	Option,
 	Reset_Options,
 	Scale_Up,
@@ -71,6 +95,8 @@ Button :: struct {
 	arg: int,
 }
 Desk :: struct {
+	before_preview:                                                Command,
+	previewing:                                                    bool,
 	settings:                                                      bool,
 	prefs:                                                         Preferences,
 	placing:                                                       int,
@@ -137,8 +163,8 @@ title_bar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 	dialog_rect(r, 0, 0, w, 36, Edge)
 	brand(r, 13, 8)
 	ui_text(r, 43, 9, "Workbench", Ink, true)
-	for title, i in ([]string{"File", "Edit", "View", "Help"}) {
-		b := Region{162 + i * 53, 3, 52, 30}
+	for title, i in sections[1:] {
+		b := Region{menu_left(i), 3, menu_left(i + 1) - menu_left(i) - 1, 30}
 		if register(b, .Menu, i + 1) ||
 		   desk.menu == i + 1 {dialog_rect(r, b.x, b.y, b.w, b.h, Raised)}
 		ui_text(r, b.x + 10, 9, title, Ink)
@@ -147,10 +173,12 @@ title_bar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 		name := os.base(os.dir(v.path))
 		if v.path == "" {name = "Mission editor"}
 		name, _ = strings.replace_all(name, "%20", " ", context.temp_allocator)
-		mid := min(w - 650, ui_width(name))
-		ui_text(r, max(396, (w - mid) / 2), 9, name, Soft, false, mid)
+		if v.scene.chapter !=
+		   0 {name = fmt.tprintf("%s    %s", chapter_title(v.scene.chapter), name)}
+		mid := min(w - 710, ui_width(name))
+		ui_text(r, max(470, (w - mid) / 2), 9, name, Soft, false, mid)
 	}
-	if w > 610 {
+	if w > 685 {
 		b := Region{w - 219, 5, 207, 26}
 		dialog_rect(r, b.x, b.y, b.w, b.h, Border if register(b, .Palette) else Raised)
 		icon(r, b.x + 8, 10, .Search, Soft)
@@ -179,44 +207,54 @@ toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 	)
 	button(r, {235, 40, 83, 31}, .Pointer, "Select", .Select, !desk.move && desk.placing == 0)
 	button(r, {319, 40, 78, 31}, .Move, "Move", .Move, desk.move && desk.placing == 0)
-	if w > 700 {
-		button(r, {412, 40, 86, 31}, .Magnet, "1 m", .Snap, desk.snap)
-		button(r, {499, 40, 75, 31}, .Grid, "Grid", .Grid, desk.grid)
+	if w >= 640 {
+		button(r, {412, 40, 82, 31}, .Magnet, snap_labels[snap_index], .Snap, desk.snap)
+		if w >= 705 {button(r, {494, 40, 32, 31}, .Grid, "", .Grid, desk.grid)}
 	}
-	if w > 910 {
+	right := w - 47
+	button(r, {right, 40, 34, 31}, .Settings, "", .Preferences_View, desk.settings)
+	if w >= 970 {
+		right -= 82
+		button(r, {right, 40, 34, 31}, .PanelLeft, "", .Left, !desk.no_left && !desk.full)
+		button(r, {right + 38, 40, 34, 31}, .PanelRight, "", .Right, !desk.no_right && !desk.full)
+	}
+	if w >= 890 {
+		right -= 89
+		button(r, {right, 40, 80, 31}, .Camera, "Eden", .Launch, false, len(m.data) > 0)
+	}
+	if w >=
+	   1230 {right -= 82; button(r, {right, 40, 78, 31}, .Flag, "Play", .Play, false, len(m.data) > 0)}
+	left := 543
+	if len(desk.heights) > 0 && altis(v) && right - left >= 200 {
+		view_switch(r, left, 42)
+		left += 208
+	}
+	if right - left >= 96 {
+		button(r, {left, 40, 84, 31}, .Plus, "Place", .Props, desk.placing > 0, len(m.data) > 0)
+		left += 88
+	}
+	tools := [7]Command {
+		.Routes,
+		.Environment_View,
+		.Live_Preview,
+		.Visual_Script,
+		.Sculpt,
+		.Fit,
+		.Satellite,
+	}
+	icons := [7]Icon{.Pin, .Sun, .Eye, .Command, .Layers, .Maximize, .Globe}
+	for cmd, i in tools {
+		if left + 36 > right {break}
 		button(
 			r,
-			{578, 40, 104, 31},
-			.Globe,
-			"Satellite",
-			.Satellite,
-			desk.satellite && desk.background != nil,
-			desk.background != nil && altis(v),
+			{left, 40, 34, 31},
+			icons[i],
+			"",
+			cmd,
+			cmd == .Satellite && desk.satellite && desk.background != nil,
 		)
-		button(r, {694, 40, 70, 31}, .Maximize, "Fit", .Fit)
-		button(r, {764, 40, 84, 31}, .Focus, "Focus", .Focus, false, m.selected >= 0)
+		left += 36
 	}
-	if w > 1160 && len(desk.heights) > 0 && altis(v) {
-		button(
-			r,
-			{862, 40, 64, 31},
-			.Map,
-			"2D",
-			.Map_View,
-			desk.mode != .Relief && desk.mode != .Split,
-		)
-		button(r, {928, 40, 64, 31}, .Box, "3D", .Relief, desk.mode == .Relief)
-		button(r, {994, 40, 78, 31}, .Layout, "Split", .Split, desk.mode == .Split)
-	}
-	if w > 1290 || (w > 1060 && (len(desk.heights) == 0 || !altis(v))) {
-		x := 1082 if w > 1290 else 862
-		button(r, {x, 40, 86, 31}, .Plus, "Place", .Props, desk.placing > 0, len(m.data) > 0)
-	}
-	if w > 1000 {
-		button(r, {w - 83, 40, 32, 31}, .PanelLeft, "", .Left, !desk.no_left && !desk.full)
-		button(r, {w - 45, 40, 32, 31}, .PanelRight, "", .Right, !desk.no_right && !desk.full)
-	}
-	if w > 1220 {button(r, {w - 123, 40, 32, 31}, .Settings, "", .Preferences_View, desk.settings)}
 	for x in ([]int{150, 227, 404}) {dialog_rect(r, x, 45, 1, 21, Border)}
 }
 
@@ -247,21 +285,35 @@ bottom_bar :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 			camera_area(layout()),
 		) {msg = "Drag to orbit    Right drag to pan    Wheel to zoom"}
 	}
-	ui_text(r, 12, y + 5, msg, Soft, false, max(0, desk.w - 330))
-	if desk.w > 650 {
-		m := v.scene
-		scale := map_scale(&m, a.w, a.h)
-		pos := m.center + [2]f64{f64(desk.x - a.x - a.w / 2), f64(a.y + a.h / 2 - desk.y)} / scale
-		if inside(a) && desk.mode != .Relief {
-			ui_text(r, desk.w - 310, y + 5, fmt.tprintf("E  %.1f     N  %.1f", pos.x, pos.y), Soft)
+	right := draw_metrics(r, y)
+	m := &v.scene
+	dirty := map_dirty(m^)
+	state := "Modified" if dirty else "Saved" if v.exported != "" else "Ready"
+	right -= ui_width(state, true)
+	ui_text(r, right, y + 5, state, Gold if dirty else Accent, true)
+	if inside(a) && desk.mode != .Relief {
+		pos := point_on_map(m, a)
+		label := fmt.tprintf("E  %.1f     N  %.1f", pos.x, pos.z)
+		width := ui_width(label)
+		if right - width >= 340 {
+			right -= width + 22
+			ui_text(r, right, y + 5, label, Soft)
 		}
-		ui_text(
-			r,
-			desk.w - 104,
-			y + 5,
-			"Modified" if map_dirty(m) else "Saved" if v.exported != "" else "Ready",
-			Gold if map_dirty(m) else Accent,
-			true,
-		)
+	}
+	ui_text(r, 12, y + 5, msg, Soft, false, max(0, right - 34))
+}
+
+view_switch :: proc(r: ^sdl.Renderer, x, y: int) {
+	dialog_rect(r, x, y, 194, 27, Edge)
+	for cmd, i in ([3]Command{.Map_View, .Relief, .Split}) {
+		labels := [3]string{"2D", "3D", "Split"}
+		icons := [3]Icon{.Map, .Box, .Layout}
+		b := Region{x + 2 + i * 61, y + 2, 60 if i < 2 else 68, 23}
+		active := desk.mode == cmd || (i == 0 && desk.mode == .None)
+		hover := register(b, cmd)
+		if active || hover {dialog_rect(r, b.x, b.y, b.w, b.h, Chosen if active else Raised)}
+		color := Accent if active else Soft
+		icon(r, b.x + 7, b.y + 3, icons[i], color)
+		ui_text(r, b.x + 29, b.y + 2, labels[i], color, active)
 	}
 }

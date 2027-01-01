@@ -5,6 +5,7 @@ import "../mission"
 import "core:strings"
 
 Scope :: enum {
+	Intel,
 	Root,
 	Editor,
 	Provider,
@@ -21,6 +22,7 @@ Child :: struct {
 }
 
 scope_for :: proc(scope: Scope, name: string) -> Scope {
+	if scope == .Mission && strings.equal_fold(name, "Intel") {return .Intel}
 	if scope == .Item && name == "Attributes" {return .Attributes}
 	if scope == .Item && name == "PositionInfo" {return .Position_Info}
 	if scope == .Root && name == "EditorData" {return .Editor}
@@ -40,6 +42,7 @@ scalar :: proc(r: ^Reader, scope: Scope, item: ^Item) {
 	kind := octet(r)
 	name := text(r)
 	if r.err != .None {return}
+	if r.intel != nil && scope == .Intel && intel_scalar(r, name, kind) {return}
 	if r.layout != nil && layout_scalar(r, scope, name, kind) {return}
 	if scope == .Attributes {display_scalar(r, item, name, kind); return}
 	if scope == .Root && name == "version" {
@@ -76,6 +79,7 @@ body :: proc(r: ^Reader, scope: Scope, depth: int, parent: ^Item = nil) {
 	if r.layout != nil && parent_name != "" {r.err = .Unsupported; return}
 	start := r.at
 	entries := count(r)
+	if r.intel != nil {intel_begin(r, scope, start, entries)}
 	if r.layout != nil {begin_class(r, scope, depth, start, entries)}
 	children: [dynamic]Child
 	defer delete(children)
@@ -99,6 +103,7 @@ body :: proc(r: ^Reader, scope: Scope, depth: int, parent: ^Item = nil) {
 				r.err = .Malformed
 				return
 			}
+			if r.intel != nil {append(&r.intel.refs, Reference{r.at - 4, offset})}
 			child := scope_for(scope, name)
 			if r.layout != nil {record_child(r, scope, child, name, offset, len(children))}
 			if child == .Mission {
@@ -109,10 +114,7 @@ body :: proc(r: ^Reader, scope: Scope, depth: int, parent: ^Item = nil) {
 				seen_mission = true
 			}
 			r.summary.classes += 1
-			if r.summary.classes > 100_000 {
-				r.err = .Limit
-				return
-			}
+			if r.summary.classes > 100_000 {r.err = .Limit; return}
 			append(&children, Child{offset, child})
 		case 1:
 			scalar(r, scope, parent if scope == .Attributes else &item)
@@ -132,6 +134,7 @@ body :: proc(r: ^Reader, scope: Scope, depth: int, parent: ^Item = nil) {
 	}
 	end := word(r)
 	if r.err != .None {return}
+	if r.intel != nil {intel_end(r, scope, end)}
 	if r.layout != nil {record_end(r, scope, depth, end, entries, len(children))}
 	for child in children {
 		if child.offset != r.at {
@@ -143,7 +146,8 @@ body :: proc(r: ^Reader, scope: Scope, depth: int, parent: ^Item = nil) {
 	}
 	if end != r.at {r.err = .Malformed}
 	if r.err == .None &&
-	   scope == .Item {mission.apply_display(&item.entity, item.display); finish_item(r, &item)}
+	   scope ==
+		   .Item {mission.apply_display(&item.entity, item.display); finish_item(r, &item, depth)}
 }
 
 // Read-only structural inspection of Eden version 54 with an empty enum table.
@@ -156,6 +160,7 @@ parse :: proc(
 	entities: ^[dynamic]Entity,
 	edit: ^Edit = nil,
 	layout: ^Layout = nil,
+	intel: ^Intel_Layout = nil,
 ) -> (
 	Summary,
 	Error,
@@ -164,6 +169,7 @@ parse :: proc(
 	if len(source) < 20 {return {}, .Truncated}
 	if source[:12] != "\x00raP\x00\x00\x00\x00\x08\x00\x00\x00" {return {}, .Unsupported}
 	r := Reader {
+		intel    = intel,
 		data     = source,
 		layout   = layout,
 		at       = 12,

@@ -9,23 +9,35 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Mission_Map :: struct {
-	original_count, next_id: int,
-	from_camera:             bool,
-	hit:                     [3]f64,
-	data:                    []u8,
-	points:                  [dynamic]mission.Entity,
-	center, origin, span:    [2]f64,
-	zoom:                    f64,
-	selected:                int,
-	pan, dragging:           bool,
-	start:                   [3]f64,
-	anchor:                  [2]f64,
-	history:                 history.History,
+	chapter:                       int,
+	baseline:                      []u8,
+	chapter_dirty:                 bool,
+	edits:                         [dynamic]Attribute_Edit,
+	edit_revision, saved_revision: int,
+	clipboard:                     Entity_Clipboard,
+	duplicates:                    map[int]int,
+	env:                           Environment,
+	original_count, next_id:       int,
+	from_camera:                   bool,
+	hit:                           [3]f64,
+	data:                          []u8,
+	points:                        [dynamic]mission.Entity,
+	center, origin, span:          [2]f64,
+	zoom:                          f64,
+	selected:                      int,
+	pan, dragging:                 bool,
+	start:                         [3]f64,
+	anchor:                        [2]f64,
+	history:                       history.History,
 }
 
 open_map :: proc(view: ^Preview, path: string) -> bool {
 	data, ok := input.read(path, 32 << 20)
 	if !ok {view.status = "Cannot read mission (32 MiB limit)."; return false}
+	return open_data(view, path, data)
+}
+
+open_data :: proc(view: ^Preview, path: string, data: []u8) -> bool {
 	points, err := scene.read(string(data))
 	if err != .None {delete(data); view.status = "Cannot parse mission."; return false}
 	next := Mission_Map {
@@ -41,6 +53,8 @@ open_map :: proc(view: ^Preview, path: string) -> bool {
 			delete(points); delete(data); view.status = "Invalid map coordinate."; return false
 		}
 	}
+	intel, readable := scene.read_intel(string(data))
+	next.env = {intel, intel, intel, readable}
 	map_bounds(&next)
 	next.center = next.origin
 	name := strings.clone(path)
@@ -77,9 +91,10 @@ map_bounds :: proc(m: ^Mission_Map) {
 }
 
 map_scale :: proc(m: ^Mission_Map, w, h: int) -> f64 {
-	return(
+	return min(
+		64,
 		min(f64(max(1, w - 90)) / max(50, m.span.x), f64(max(1, h - 146)) / max(50, m.span.y)) *
-		m.zoom \
+		m.zoom,
 	)
 }
 
@@ -109,7 +124,7 @@ map_pointer :: proc(m: ^Mission_Map, e: ^sdl.Event, area: Region) {
 		if m.dragging || !inside(area) {return}
 		delta := e.wheel.y
 		if e.wheel.direction == .FLIPPED {delta = -delta}
-		m.zoom = clamp(m.zoom * (1 + 0.2 * f64(clamp(delta, -3, 3))), 0.001, 4096)
+		zoom_map(m, w, h, 1 + 0.2 * f64(clamp(delta, -3, 3)))
 		offset := [2]f64{f64(x - w / 2), f64(h / 2 - y)}
 		m.center += offset * (1 / scale - 1 / map_scale(m, w, h))
 	case .MOUSE_BUTTON_DOWN:
@@ -123,7 +138,7 @@ map_pointer :: proc(m: ^Mission_Map, e: ^sdl.Event, area: Region) {
 			return
 		}
 		if m.selected < 0 {m.pan = true; return}
-		desk.scroll = max(0, m.selected - 4)
+		reveal_selection = true
 		if desk.move {
 			m.dragging = true
 			m.anchor = {f64(x), f64(y)}
@@ -137,8 +152,8 @@ map_pointer :: proc(m: ^Mission_Map, e: ^sdl.Event, area: Region) {
 			p.position.x = clamp(m.start.x + dx / scale, -1e8, 1e8)
 			p.position.z = clamp(m.start.z + dz / scale, -1e8, 1e8)
 			if desk.snap && (dx != 0 || dz != 0) {
-				p.position.x = f64(int(p.position.x + (0.5 if p.position.x >= 0 else -0.5)))
-				p.position.z = f64(int(p.position.z + (0.5 if p.position.z >= 0 else -0.5)))
+				p.position.x = snap_position(p.position.x)
+				p.position.z = snap_position(p.position.z)
 			}
 		}
 	case .MOUSE_BUTTON_UP, .WINDOW_FOCUS_LOST:
@@ -151,4 +166,9 @@ focus_point :: proc(m: ^Mission_Map) {
 	pos := m.points[m.selected].position
 	m.center = {pos.x, pos.z}
 	m.zoom = max(m.zoom, min(1024, max(m.span.x, m.span.y) / 500))
+}
+
+zoom_map :: proc(m: ^Mission_Map, w, h: int, factor: f64) {
+	scale := map_scale(m, w, h)
+	m.zoom = clamp(m.zoom * min(factor, 64 / scale), 0.001, 4096)
 }

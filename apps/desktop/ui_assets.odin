@@ -157,3 +157,21 @@ icon :: proc(r: ^sdl.Renderer, x, y: int, id: Icon, color: int) {
 	sdl.SetTextureColorMod(ui_atlas, u8(rgb >> 16), u8(rgb >> 8), u8(rgb))
 	ui_tile(r, x, y, UI_ICONS + int(id), 16, 16)
 }
+
+// Outline follows the glyph alpha, so map detail remains visible through it.
+map_icon :: proc(r: ^sdl.Renderer, x, y: int, id: Icon, color, size: int, angle := 0.0) {
+	if ui_atlas == nil {return}
+	i := UI_ICONS + int(id)
+	src := sdl.FRect{f32(i % UI_COLS * 24), f32(i / UI_COLS * 20), 16, 16}
+	dest := sdl.FRect{f32(x) - f32(size) * 0.5, f32(y) - f32(size) * 0.5, f32(size), f32(size)}
+	sdl.SetTextureColorMod(ui_atlas, 14, 16, 18)
+	for offset in ([4][2]f32{{-1, 0}, {0, 1}, {1, 0}, {0, -1}}) {
+		shadow := dest
+		shadow.x += offset.x
+		shadow.y += offset.y
+		sdl.RenderTextureRotated(r, ui_atlas, &src, &shadow, angle, nil, {})
+	}
+	rgb := theme_color(color)
+	sdl.SetTextureColorMod(ui_atlas, u8(rgb >> 16), u8(rgb >> 8), u8(rgb))
+	sdl.RenderTextureRotated(r, ui_atlas, &src, &dest, angle, nil, {})
+}

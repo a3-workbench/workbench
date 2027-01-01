@@ -16,6 +16,7 @@ Summary :: struct {
 }
 
 Reader :: struct {
+	intel:    ^Intel_Layout,
 	layout:   ^Layout,
 	data:     string,
 	at:       int,

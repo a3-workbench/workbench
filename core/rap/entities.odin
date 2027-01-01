@@ -6,6 +6,7 @@ import "../mission"
 Entity :: mission.Entity
 
 Item :: struct {
+	id_offset:                         int,
 	display:                           mission.Display,
 	entity:                            Entity,
 	seen_type, seen_class, positioned: bool,
@@ -31,6 +32,7 @@ map_scalar :: proc(r: ^Reader, item: ^Item, name: string, kind: u8) {
 			r.err = .Malformed
 			return
 		}
+		item.id_offset = r.at
 		item.entity.id = word(r)
 		if item.entity.id > 0x7fff_ffff {r.err = .Malformed}
 	case "type":

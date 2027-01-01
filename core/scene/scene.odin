@@ -127,14 +127,22 @@ export_copy :: proc(
 	points: []mission.Entity,
 	original_count := -1,
 ) -> Error {
+	encoded, status := serialize(source, points, original_count)
+	if status != .None {return status}
+	defer delete(encoded)
+	return write_copy(path, encoded)
+}
+
+write_copy :: proc(path, encoded: string) -> Error {
 	if len(path) < 5 ||
 	   strings.index_byte(path, 0) >= 0 ||
 	   !strings.equal_fold(path[len(path) - 4:], ".sqm") {
 		return .Invalid_Path
 	}
-	encoded, status := serialize(source, points, original_count)
-	if status != .None {return status}
-	defer delete(encoded)
+	if len(encoded) > 32 << 20 {return .Encode_Failed}
+	checked, problem := read(encoded)
+	if problem != .None {return .Encode_Failed}
+	delete(checked)
 	file, err := os.open(path, {.Write, .Create, .Excl})
 	if err == .Exist {return .Exists}
 	if err != nil {return .Write_Failed}

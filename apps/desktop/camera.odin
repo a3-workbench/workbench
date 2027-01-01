@@ -29,7 +29,7 @@ center_camera :: proc(m: ^Mission_Map, all := false) {
 	if !all && m.selected >= 0 {
 		p := m.points[m.selected].position
 		center = {p.x, p.z}
-		distance = 900
+		distance = 225
 	}
 	if center.x < 100 || center.y < 100 || center.x > 30620 || center.y > 30620 {
 		center = m.origin
@@ -71,10 +71,17 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 		}
 	case .MOUSE_WHEEL:
 		delta := e.wheel.y if e.wheel.direction != .FLIPPED else -e.wheel.y
-		c.distance = clamp(c.distance * (1 - 0.15 * f64(clamp(delta, -3, 3))), 140, 29000)
+		c.distance = clamp(c.distance * (1 - 0.15 * f64(clamp(delta, -3, 3))), 25, 29000)
 	case .MOUSE_BUTTON_DOWN:
 		if e.button.button == sdl.BUTTON_LEFT {
+			if desk.previewing {c.orbit = true; return true}
 			c.orbit = true
+			if id := screen_object(a);
+			   id & Mission_Bit != 0 &&
+			   int(id &~ Mission_Bit) <
+				   len(
+					   v.scene.points,
+				   ) {grab_object(&v.scene, a, int(id &~ Mission_Bit)); c.orbit = false; return true}
 			for p, i in v.scene.points {
 				x, y, ok := relief_project(
 					a,
@@ -99,10 +106,29 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	sdl.SetRenderClipRect(r, &sdl.Rect{i32(a.x), i32(a.y), i32(a.w), i32(a.h)})
 	defer sdl.SetRenderClipRect(r, nil)
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1B2F3D)
-	if !relief_draw(r, a, desk.background, desk.heights, c.center, c.distance, c.yaw, c.pitch) {
+	if c.distance <= scene_cutoff() {update_placements(&scenery, &v.scene)}
+	frame, show := scene_begin(&scenery, a, c)
+	if !relief_draw(
+		r,
+		a,
+		desk.background,
+		desk.heights,
+		c.center,
+		c.distance,
+		c.yaw,
+		c.pitch,
+		frame,
+	) {
 		ui_text(r, a.x + 15, a.y + 15, "Terrain rendering failed", Gold)
 		return
 	}
+	if show &&
+	   !scene_present(
+			   &scenery,
+			   r,
+			   a,
+		   ) {ui_text(r, a.x + 15, a.y + 15, "Object rendering failed", Gold)}
+	if desk.previewing {preview_light(r, &v.scene, a); return}
 	for p, i in v.scene.points {
 		x, y, ok := relief_project(
 			a,
@@ -115,8 +141,11 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 		)
 		if !ok {continue}
 		draw_symbol(r, p, x, y, i == v.scene.selected)
+		if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = i + 1}
 	}
 	tag := fmt.tprintf("Altis    %.0f m    %.0f°", c.distance, c.pitch * 180 / math.PI)
+	if scenery.worker !=
+	   nil {tag = fmt.tprintf("%s    Loading objects", tag)} else if show {tag = fmt.tprintf("%s    %d objects", tag, scenery.drawn)}
 	dialog_rect(r, a.x + 12, a.y + a.h - 42, ui_width(tag) + 22, 30, Pane)
 	ui_text(r, a.x + 23, a.y + a.h - 36, tag, Ink)
 }

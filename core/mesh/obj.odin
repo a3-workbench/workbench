@@ -88,18 +88,23 @@ parse_into :: proc(m: ^Mesh, source: string) -> (ok: bool) {
 			if !face(m, line) {return}
 		}
 	}
-	if len(m.faces) == 0 {return}
+	return fit_preview(m)
+}
+
+// Apply only to a preview copy. Retain unscaled dimensions for the inspector.
+fit_preview :: proc(m: ^Mesh) -> bool {
+	if len(m.faces) == 0 || len(m.vertices) < 3 {return false}
 	lo, hi := m.vertices[0], m.vertices[0]
 	for p in m.vertices {
 		for i in 0 ..< 3 {
+			if !(abs(p[i]) <= 1e10) {return false}
 			lo[i] = min(lo[i], p[i])
 			hi[i] = max(hi[i], p[i])
 		}
 	}
 	m.size = hi - lo
 	span := max(m.size.x, m.size.y, m.size.z)
-	if span < 1e-12 {return}
+	if span < 1e-12 {return false}
 	for &p in m.vertices {p = (p - (lo + hi) * 0.5) / span}
-	ok = true
-	return
+	return true
 }
