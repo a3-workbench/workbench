@@ -26,7 +26,7 @@ an existing waypoint in memory. It never opens or writes files.
 The reader follows `Mission`, `Entities` and numbered `Item` classes through
 layers and groups. It requires distinct nonnegative entity IDs, quoted
 `dataType` values and a direct `position[]` triple for each waypoint.
-It accepts UTF-8 with an optional BOM, doubled quotes in strings, decimal
+It accepts UTF-8 with an optional BOM, doubled quotes, multiline string expressions, decimal
 numbers, arrays and comments. Only numeric tokens with changed values are
 replaced. Other fields, links, comments and line endings stay byte-identical.
 
