@@ -57,7 +57,8 @@ text :: proc(obj: json.Object, key: string) -> string {
 }
 
 handle :: proc(s: ^Server, line: string) -> string {
-	if !utf8.valid_string(line) ||
+	if !bounded_depth(line) ||
+	   !utf8.valid_string(line) ||
 	   strings.index_byte(line, 0) >= 0 {return rpc_error("null", -32700, "Parse error")}
 	raw, err := json.parse(line, .JSON, true, context.temp_allocator)
 	if err != nil {return rpc_error("null", -32700, "Parse error")}
@@ -147,4 +148,30 @@ serve :: proc(s: ^Server) -> int {
 		if err == .EOF || n == 0 && err == nil {return 0}
 		if err != nil {return 1}
 	}
+}
+
+// Reject extreme nesting before the recursive JSON decoder sees it. The
+// decoder still validates syntax. Brackets inside escaped strings are text.
+bounded_depth :: proc(line: string) -> bool {
+	depth := 0
+	quoted, escaped := false, false
+	for c in transmute([]u8)line {
+		if quoted {
+			if escaped {escaped = false; continue}
+			if c == '\\' {escaped = true}
+			if c == '"' {quoted = false}
+			continue
+		}
+		switch c {
+		case '"':
+			quoted = true
+		case '{', '[':
+			depth += 1
+			if depth > 32 {return false}
+		case '}', ']':
+			depth -= 1
+			if depth < 0 {return false}
+		}
+	}
+	return depth == 0 && !quoted
 }

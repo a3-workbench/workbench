@@ -33,6 +33,20 @@ catalogue := [?]Tool {
 		false,
 	},
 	{
+		"routes",
+		"List Eden groups and counts. Supply group_id to list that group's waypoints in mission order.",
+		"path",
+		"group_id offset limit",
+		false,
+	},
+	{
+		"attributes",
+		"Read mission date and weather, or supply id to page through an entity's fields by path substring.",
+		"path",
+		"id contains offset limit",
+		false,
+	},
+	{
 		"classes",
 		"Search installed Arma class names by substring and exact config group. Returns class, group and archive.",
 		"",
@@ -67,6 +81,13 @@ catalogue := [?]Tool {
 		"id class",
 		true,
 	},
+	{
+		"edit_waypoint",
+		"New SQM copy. Append with east, elevation, north (default type Move), or update id's supplied fields only. Move via edit_mission.",
+		"path output group_id",
+		"id east elevation north type speed combat formation",
+		true,
+	},
 }
 
 lookup :: proc(s: ^Server, name: string) -> (Tool, bool) {
@@ -81,7 +102,7 @@ lookup :: proc(s: ^Server, name: string) -> (Tool, bool) {
 
 kind_of :: proc(key: string) -> string {
 	switch key {
-	case "id", "offset", "limit":
+	case "id", "group_id", "offset", "limit":
 		return "integer"
 	case "east", "north", "elevation", "radius":
 		return "number"
@@ -177,6 +198,8 @@ call :: proc(s: ^Server, d: Tool, a: json.Object) -> (string, bool) {
 		return scaffold(s, a)
 	case "write_text":
 		return write_text(s, a)
+	case "routes", "attributes", "edit_waypoint":
+		return mission_detail(s, d.name, a, offset, limit)
 	case "edit_mission":
 		return edit(s, a)
 	}

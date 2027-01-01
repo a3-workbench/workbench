@@ -39,6 +39,11 @@ templates :: proc(t: ^testing.T) {
 				mission.validate(string(bytes)) == .None &&
 				strings.has_suffix(path, ".Altis"),
 			)
+			units, problem := mission.map_entities(string(bytes))
+			defer delete(units)
+			testing.expect(t, problem == .None && len(units) == 1)
+			if len(units) ==
+			   1 {testing.expect(t, units[0].object_type == "B_Soldier_F" && units[0].player == "PLAYER COMMANDER")}
 			testing.expect(t, os.is_file(fmt.tprintf("%s/initServer.sqf", path)))
 		} else {
 			testing.expect_value(t, workspace.detect(path), .HEMTT)

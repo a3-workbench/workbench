@@ -28,3 +28,17 @@ paths :: proc(t: ^testing.T) {
 	testing.expect(t, safe(".hemtt/project.toml"))
 	testing.expect(t, !supported("hidden.biprivatekey"))
 }
+
+@(test)
+bounded_requests :: proc(t: ^testing.T) {
+	testing.expect(t, bounded_depth(`{"text":"\"[[[}{{}{{{"}`))
+	testing.expect(
+		t,
+		!bounded_depth(`[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]`),
+	)
+	s: Server
+	defer destroy(&s)
+	_, allowed := lookup(&s, "edit_waypoint")
+	testing.expect(t, !allowed)
+	testing.expect(t, strings.contains(tools(&s), "attributes"))
+}

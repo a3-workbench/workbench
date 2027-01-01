@@ -8,6 +8,51 @@ import tempfile
 from pathlib import Path
 
 
+def check_routes(tool, root):
+    path = "Test.Altis/mission.sqm"
+    before = (root / path).read_bytes()
+    assert json.loads(tool("attributes", path=path))["year"] == 2035
+    fields = json.loads(tool("attributes", path=path, id=0, contains="isPlayer"))
+    assert fields["fields"] == [
+        {"path": "Attributes/isPlayer", "numeric": True, "value": "1"}
+    ], fields
+    assert json.loads(tool("routes", path=path))["groups"] == [
+        {"id": 1, "members": 1, "waypoints": 0}
+    ]
+    args = {"path": path, "group_id": 1, "east": 120, "north": 240, "elevation": 3}
+    tool("edit_waypoint", **args, output="wp.sqm", speed="FULL")
+    args["path"] = "wp.sqm"
+    tool("edit_waypoint", **args, output="wp2.sqm", type="Cycle")
+    edit = {"path": "wp2.sqm", "group_id": 1, "id": 2}
+    tool("edit_waypoint", **edit, output="wp3.sqm", type="Hold", combat="SAFE")
+    page = json.loads(tool("routes", path="wp3.sqm", group_id=1, limit=1))
+    assert page["total"] == 2
+    assert page["waypoints"] == [
+        {"id": 2, "type": "Hold", "speed": "FULL", "combat": "SAFE", "formation": ""}
+    ], page
+    last = json.loads(tool("routes", path="wp3.sqm", group_id=1, offset=1))
+    assert last["waypoints"][0]["type"] == "Cycle"
+    first = json.loads(tool("routes", path="wp.sqm", group_id=1))
+    assert first["waypoints"][0]["type"] == "Move"
+    for changes in [
+        {},
+        {"id": 0, "type": "Move"},
+        {"id": -1, "type": "Move"},
+        {"group_id": 0, "type": "Hold"},
+        {"type": 'Move"; init="bad'},
+        {"formation": "X" * 65},
+        {"east": 4, "type": "Hold"},
+    ]:
+        tool("edit_waypoint", True, output="blocked.sqm", **(edit | changes))
+    tool("edit_waypoint", True, **edit, output=path, type="Hold")
+    tool("edit_waypoint", True, **edit, output="escape/new.sqm", type="Hold")
+    tool("edit_waypoint", True, **edit, output="new.sqf", type="Hold")
+    tool("routes", True, path=path, group_id=2)
+    tool("attributes", True, path=path, id=-1)
+    assert not (root / "blocked.sqm").exists()
+    assert (root / path).read_bytes() == before
+
+
 def run(root, *options):
     command = [sys.argv[1], "mcp", "--root", str(root), *options]
     with subprocess.Popen(
@@ -43,6 +88,8 @@ def run(root, *options):
         child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
         desc = request(1, "tools/list", {})["result"]["tools"]
         names = {t["name"] for t in desc}
+        assert {"routes", "attributes"} <= names
+        assert ("edit_waypoint" in names) == ("--write" in options)
         assert ("write_text" in names) == ("--write" in options)
         assert ("map" in names) == ("--addons" in options)
         for t in desc:
@@ -85,7 +132,7 @@ def run(root, *options):
                 "edit_mission",
                 path="a.sqm",
                 output="b.sqm",
-                id=0,
+                id=2,
                 east=105.75,
                 elevation=1,
                 north=220,
@@ -100,6 +147,7 @@ def run(root, *options):
                 )["total"]
                 == 0
             )
+            check_routes(tool, root)
             tool("write_text", True, output="../test.sqf", text="invalid")
             tool("write_text", True, output="escape/new.sqf", text="invalid")
             tool("read_text", True, path="escape/outside.sqf")
@@ -127,3 +175,4 @@ with tempfile.TemporaryDirectory() as tmp:
     run(root)
     run(root, "--write", *sys.argv[2:])
     assert not (Path(tmp) / "new.sqf").exists()
+    assert not (Path(tmp) / "new.sqm").exists()
