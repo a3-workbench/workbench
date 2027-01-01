@@ -104,3 +104,13 @@ The automated Steam Flatpak run on Linux with Proton reported two graph ticks, a
 ### Parallel software rendering
 
 Three alternating serial and parallel runs of the Kavala orbit fixture on a Ryzen 9 5900X gave median wall times of 74.15 and 66.41 ms per frame. CPU time rose from about 76 to 82 ms and resident memory from 429 to 441 MiB. All 19 sampled color and picking buffers matched. Small surfaces below 160,000 pixels stay serial.
+
+### Windows installer
+
+After `make package`, run the following on Linux with the absolute path to a trusted Proton installation. The test mounts only its `files` directory read-only and runs the installer in an offline container with a disposable prefix and virtual display.
+
+```sh
+bash scripts/verify-nsis.sh "/path/to/Proton - Experimental/files"
+```
+
+The test compares the installed files with the portable ZIP, checks the Desktop and Start Menu shortcuts, creates and edits a mission, exercises the texture and dialog tools, reinstalls the same version and uninstalls. A local file must survive removal. The native Windows CI job also checks the uninstall registry entry. Verify upgrades from the previous released version separately.
