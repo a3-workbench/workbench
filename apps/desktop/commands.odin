@@ -70,7 +70,7 @@ commands := [?]Entry {
 }
 
 stop_input :: proc() {
-	if desk.typing != .None {_ = sdl.StopTextInput(desk.window)}
+	if desk.typing != .None {end_typing(desk.window)}
 	desk.typing = .None; desk.query = ""; desk.menu = 0
 }
 
@@ -79,7 +79,7 @@ start_input :: proc(cmd: Command) {
 	desk.typing = cmd
 	desk.choice = 0
 	if cmd == .Search {desk.scroll = 0; desk.search = ""}
-	_ = sdl.StartTextInput(desk.window)
+	begin_typing(desk.window)
 }
 
 execute :: proc(v: ^Preview, cmd: Command, arg := 0) {

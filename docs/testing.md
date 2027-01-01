@@ -41,6 +41,8 @@ There is no public HTTP service in the current build.
 
 ## Native release checks
 
+`make verify` runs the Linux editors in isolated Xvfb and headless Weston sessions. The test compares generated HPP files and exercises keyboard input on compositors without the Wayland text input protocol.
+
 Test the built packages on Linux with X11 and Wayland and on an isolated
 Windows runner or VM. Cross-compilation alone cannot verify installation,
 graphics drivers or Steam integration. Record the commit, package, platform,

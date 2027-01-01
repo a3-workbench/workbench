@@ -30,7 +30,7 @@ script_audiences := [sqf.Audience]string {
 script_open :: proc() -> bool {return script_view.visible}
 
 hide_script :: proc() {
-	if script_open() && desk.window != nil {_ = sdl.StopTextInput(desk.window)}
+	if script_open() && desk.window != nil {end_typing(desk.window)}
 	script_view.graph.drag = .None
 	script_view.visible = false
 }
@@ -55,7 +55,7 @@ open_script :: proc(v: ^Preview) {
 	if len(s.blocks) == 0 {script_add(s, .Hint)}
 	s.visible = true
 	s.message = ""
-	if desk.window != nil {_ = sdl.StartTextInput(desk.window)}
+	if desk.window != nil {begin_typing(desk.window)}
 }
 
 script_input :: proc(b: ^Attribute_Input, value: string) {

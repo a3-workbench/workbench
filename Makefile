@@ -33,6 +33,7 @@ dast:
 	bash ci/dast.sh
 
 verify: check test lint linux windows dast
+	bash scripts/verify-display.sh
 	bash scripts/verify-model.sh
 
 .PHONY: package

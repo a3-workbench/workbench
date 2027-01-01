@@ -91,7 +91,7 @@ dialog_property_hit :: proc(e: ^Dialog_Editor, x, y: int) -> bool {
 	for field in ([]Dialog_Field{.Class, .IDD, .IDC}) {
 		b := dialog_field_box(field)
 		if x < b.x || x >= b.x + b.w || field == .IDC && e.index < 0 {continue}
-		if !sdl.StartTextInput(e.window) {return false}
+		begin_typing(e.window)
 		e.field = field
 		e.length = copy(e.draft[:], dialog_value(e, field))
 		e.replace = true
@@ -127,7 +127,7 @@ dialog_accept_field :: proc(e: ^Dialog_Editor, cancel := false) -> bool {
 		}
 		dialog.remember(&e.history, &before, &e.doc)
 	}
-	_ = sdl.StopTextInput(e.window)
+	end_typing(e.window)
 	e.field = .None
 	e.status = ""
 	return true

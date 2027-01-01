@@ -158,6 +158,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 			continue
 		}
+		fallback_text(&event)
 		if shell_event(view, renderer, &event) {continue}
 		if project_event(view, renderer, &event) {continue}
 		#partial switch event.type {

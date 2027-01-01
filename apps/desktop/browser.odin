@@ -130,7 +130,7 @@ filter_browser :: proc() {
 
 close_browser :: proc() {
 	browser.active = false
-	_ = sdl.StopTextInput(desk.window)
+	end_typing(desk.window)
 }
 
 open_browser :: proc(v: ^Preview, classes: bool) {
@@ -138,7 +138,7 @@ open_browser :: proc(v: ^Preview, classes: bool) {
 	b.active, b.classes, b.n = true, classes, 0
 	desk.welcome = false
 	stop_input()
-	_ = sdl.StartTextInput(desk.window)
+	begin_typing(desk.window)
 	if classes {
 		if scenery.root != "" && b.scan.root != scenery.root {
 			finish_classes()

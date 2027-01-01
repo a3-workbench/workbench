@@ -4,7 +4,6 @@ package main
 import "core:fmt"
 import "core:os"
 import "core:strings"
-import sdl "vendor:sdl3"
 
 Anim_Kind :: enum {
 	Stand,
@@ -61,8 +60,7 @@ anim_editor: Anim_Editor
 anim_focus :: proc(a: ^Anim_Editor, field: Anim_Field) {
 	a.field = field
 	if desk.window == nil {return}
-	if field ==
-	   .None {_ = sdl.StopTextInput(desk.window)} else {_ = sdl.StartTextInput(desk.window)}
+	if field == .None {end_typing(desk.window)} else {begin_typing(desk.window)}
 }
 
 hide_anim :: proc() {

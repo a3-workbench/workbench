@@ -7,7 +7,7 @@ import sdl "vendor:sdl3"
 dialog_commit :: proc(e: ^Dialog_Editor) {
 	if !e.dragging && !e.editing {return}
 	if e.editing {
-		_ = sdl.StopTextInput(e.window)
+		end_typing(e.window)
 		e.status = ""
 	}
 	e.editing = false
@@ -88,7 +88,8 @@ dialog_action :: proc(e: ^Dialog_Editor, button: int) {
 	case 7:
 		dialog_export(e)
 	case 8:
-		if e.index >= 0 && sdl.StartTextInput(e.window) {
+		if e.index >= 0 {
+			begin_typing(e.window)
 			e.editing = true
 			e.before = e.doc
 			e.status = "Enter to apply. Escape to cancel."

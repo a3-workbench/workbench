@@ -37,7 +37,7 @@ begin_project :: proc(v: ^Preview) {
 	project_form = {
 		active = true,
 	}
-	_ = sdl.StartTextInput(desk.window)
+	begin_typing(desk.window)
 }
 
 project_picked :: proc "c" (_: rawptr, files: [^]cstring, _: i32) {
@@ -142,7 +142,7 @@ project_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 			}
 		}
 	}
-	if !form.active {_ = sdl.StopTextInput(desk.window)}
+	if !form.active {end_typing(desk.window)}
 	return true
 }
 

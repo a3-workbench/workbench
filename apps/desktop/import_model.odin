@@ -31,7 +31,7 @@ close_import :: proc() {
 		thread.join(importer.worker)
 		thread.destroy(importer.worker)
 	}
-	if desk.window != nil {_ = sdl.StopTextInput(desk.window)}
+	if desk.window != nil {end_typing(desk.window)}
 	for field in importer.fields {delete(field.data)}
 	delete(importer.source)
 	delete(importer.output)
@@ -78,7 +78,7 @@ open_import :: proc(v: ^Preview, path: string) {
 		output = output,
 		obj    = strings.equal_fold(os.ext(path), ".obj"),
 	}
-	if desk.window != nil {_ = sdl.StartTextInput(desk.window)}
+	if desk.window != nil {begin_typing(desk.window)}
 }
 
 // The UI owns the source, destination and input strings. While conversion

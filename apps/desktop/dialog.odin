@@ -53,12 +53,14 @@ run_dialog :: proc(
 	sdl.SetWindowTitle(window, "A3 Workbench   Dialog editor")
 	sdl.SetWindowSize(window, 1080, 612)
 	if !sdl.SetRenderLogicalPresentation(renderer, 1080, 612, .LETTERBOX) {return false}
+	defer end_typing(window)
 	if smoke {return dialog_smoke(&e, renderer)}
 	for {
 		if !dialog_draw(&e, renderer) {return false}
 		free_all(context.temp_allocator)
 		event: sdl.Event
 		if !sdl.WaitEvent(&event) {return false}
+		fallback_text(&event)
 		sdl.ConvertEventToRenderCoordinates(renderer, &event)
 		if dialog_event(&e, &event) {return true}
 	}
@@ -95,6 +97,16 @@ dialog_smoke :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) -> bool {
 		b := dialog_field_box(field)
 		dialog_pointer_down(e, b.x + 4, b.y + 4)
 		if e.field != field {return false}
+		if fallback_window != nil && field == .Class {
+			key: sdl.Event
+			key.type = .KEY_DOWN
+			key.key.scancode = .A
+			fallback_text(&key)
+			if key.type != .TEXT_INPUT || string(key.text.text) != "a" {return false}
+			dialog_event(e, &key)
+			if e.length != 1 || e.draft[0] != 97 {return false}
+			e.replace = true
+		}
 		value := "WorkbenchPanel" if field == .Class else "8021"
 		dialog_property_input(e, value)
 		if !dialog_accept_field(e) || dialog_value(e, field) != value {return false}

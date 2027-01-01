@@ -4,7 +4,6 @@ package main
 import "../../core/mission"
 import "../../core/scene"
 import "core:strings"
-import sdl "vendor:sdl3"
 
 Attribute_Panel :: struct {
 	source:                  string,
@@ -23,7 +22,7 @@ attributes_open :: proc() -> bool {return attribute_panel.source != ""}
 
 close_attributes :: proc() {
 	if !attributes_open() {return}
-	if desk.window != nil {_ = sdl.StopTextInput(desk.window)}
+	if desk.window != nil {end_typing(desk.window)}
 	a := &attribute_panel
 	delete(a.source)
 	mission.destroy_attributes(a.fields)
@@ -57,7 +56,7 @@ open_attributes :: proc(v: ^Preview) {
 		searching = true,
 	}
 	filter_attributes(&attribute_panel)
-	if desk.window != nil {_ = sdl.StartTextInput(desk.window)}
+	if desk.window != nil {begin_typing(desk.window)}
 }
 
 attribute_choice :: proc(a: ^Attribute_Panel) -> ^mission.Attribute {

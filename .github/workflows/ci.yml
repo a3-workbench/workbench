@@ -43,6 +43,9 @@ jobs:
         with:
           persist-credentials: false
       - run: make ${{ matrix.target }}
+      - name: Exercise X11 and Wayland in Podman
+        if: matrix.target == 'linux'
+        run: bash scripts/verify-display.sh
       - name: Verify model export in Blender
         if: matrix.target == 'linux'
         run: bash scripts/verify-model.sh
