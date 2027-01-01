@@ -23,6 +23,7 @@ Terrain_Data :: struct {
 }
 
 Scenery :: struct {
+	rows:         [3]Row_Worker,
 	images:       map[string]Surface_Image,
 	base:         Terrain_Layer,
 	placements:   [dynamic]Placed_Model,
@@ -81,6 +82,7 @@ finish_scenery :: proc(s: ^Scenery) {
 }
 
 release_scenery :: proc(s: ^Scenery) {
+	stop_rows(s)
 	finish_scenery(s)
 	for &shape in s.cache {free_shape(s, &shape)}
 	delete(s.cache)
@@ -225,7 +227,7 @@ scene_present :: proc(s: ^Scenery, r: ^sdl.Renderer, a: Region) -> bool {
 		begin_sun(&s.sun, c)
 		draw_placements(s, &cam)
 		draw_world(s, &cam)
-		atmosphere(s, &cam)
+		world_rows(s, &cam, atmosphere)
 		if s.texture == nil {
 			s.texture = sdl.CreateTexture(r, .RGBA32, .STREAMING, i32(a.w), i32(a.h))
 			if s.texture == nil {return false}

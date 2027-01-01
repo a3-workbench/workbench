@@ -89,6 +89,11 @@ detail_map :: proc(r: ^sdl.Renderer, a: Region, center: [2]f64, scale: f64) {
 detail_surface :: proc(s: ^Scenery, c: ^Relief_Camera) {
 	p := &s.patch
 	if !prepare_patch(p, s.root, s.camera.center) {return}
+	world_rows(s, c, paint_rows)
+}
+
+paint_rows :: proc(s: ^Scenery, c: ^Relief_Camera, first, end: int) {
+	p := &s.patch
 	raster.paint_ground(
 		&s.canvas,
 		p.image,
@@ -99,5 +104,7 @@ detail_surface :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		f32(c.focal),
 		f32(c.sine),
 		f32(c.cosine),
+		first,
+		end,
 	)
 }

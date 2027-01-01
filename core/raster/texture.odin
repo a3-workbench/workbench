@@ -36,9 +36,12 @@ paint_ground :: proc(
 	img: paa.Image,
 	origin, eye, forward, right: UV,
 	focal, sine, cosine: f32,
+	first := 0,
+	end := -1,
 ) {
 	if img.width < 2 || img.height < 2 || len(img.pixels) != 4 * img.width * img.height {return}
-	for y in 0 ..< f.height {
+	limit := f.height if end < 0 else min(end, f.height)
+	for y in max(0, first) ..< limit {
 		down := (f32(y) + 0.5 - f32(f.height) * 0.5) / focal
 		base := forward * (cosine - down * sine)
 		for x in 0 ..< f.width {

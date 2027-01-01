@@ -113,7 +113,7 @@ sun_occlusion :: proc(s: ^Sun_Map, world: raster.Point) -> f32 {
 
 // Recover world positions from reciprocal depth. Only affect the colour
 // buffer, leaving the picking and terrain-intersection data untouched.
-atmosphere :: proc(s: ^Scenery, c: ^Relief_Camera) {
+atmosphere :: proc(s: ^Scenery, c: ^Relief_Camera, first, end: int) {
 	density := [3]f32{0.00042, 0.0011, 0}
 	haze := density[desk.prefs.haze]
 	if haze == 0 && !s.sun.active {return}
@@ -123,7 +123,7 @@ atmosphere :: proc(s: ^Scenery, c: ^Relief_Camera) {
 	forward := [2]f32{f32(c.forward.x), f32(c.forward.y)}
 	eye := [2]f32{f32(c.eye.x), f32(c.eye.y)}
 	focal := f32(c.focal)
-	for y in 0 ..< f.height {
+	for y in first ..< end {
 		down := (f32(y) + 0.5 - f32(c.half_h)) / focal
 		base := forward * (cosine - down * sine)
 		for x in 0 ..< f.width {
