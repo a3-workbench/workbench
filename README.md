@@ -17,11 +17,13 @@ The preview renders static scenery. Gameplay runs in Arma 3.
 ## Tools
 
 - Create missions, mods and terrain projects with Ctrl+Shift+N or `a3wb new`.
-- Check, build and release addons with [HEMTT](docs/hemtt.md).
+- Browse classes, paint faces and sequence animations in [Desktop tools](docs/desktop-tools.md).
+- Format SQF, lint, build and release addons with [HEMTT](docs/hemtt.md).
 - Inspect [PBOs](docs/pbo.md) and [binary missions](docs/rap.md).
 - Edit [textures](docs/textures.md), [audio](docs/tools.md#audio) and [dialogs](docs/dialogs.md).
 - Preview [3D models](docs/models.md) and convert OBJ or FBX to editable P3D with Blender.
 - Stage a [Workshop manifest](docs/tools.md#workshop) or query a [local wiki](docs/workbench-wiki.md).
+- Inspect or create local projects through [MCP](docs/mcp.md).
 
 ## Development
 
