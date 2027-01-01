@@ -46,7 +46,8 @@ decode :: proc(data: []u8) -> (Image, Error) {
 	if len(rest) < 9 {return {}, .Truncated}
 	if le16(rest) != 0 {return {}, .Palette}
 	width, height := le16(rest[2:]), le16(rest[4:])
-	if width & 0x8000 != 0 {return {}, .LZO}
+	compressed := width & 0x8000 != 0
+	width &= 0x7fff
 	// Bound output memory to 64 MiB even with forged dimensions.
 	if width == 0 || height == 0 || width > 8192 || height > 8192 || width * height > 4096 * 4096 {
 		return {}, .Dimensions
@@ -54,9 +55,17 @@ decode :: proc(data: []u8) -> (Image, Error) {
 	length := le24(rest[6:])
 	stride := dxt5 ? 16 : 8
 	cols, rows := (width + 3) / 4, (height + 3) / 4
-	if length != cols * rows * stride {return {}, .Size_Mismatch}
+	expected := cols * rows * stride
+	if !compressed && length != expected {return {}, .Size_Mismatch}
 	if length > len(rest) - 9 {return {}, .Truncated}
 	blocks := rest[9:9 + length]
+	scratch: []u8
+	defer delete(scratch)
+	if compressed {
+		scratch = make([]u8, expected)
+		if !unpack_lzo1x(blocks, scratch) {return {}, .LZO}
+		blocks = scratch
+	}
 
 	image := Image{width, height, make([]u8, width * height * 4)}
 	for y in 0 ..< rows {

@@ -7,6 +7,9 @@ import "core:fmt"
 import "core:os"
 
 main :: proc() {
+	if len(os.args) == 3 && (os.args[1] == "check" || os.args[1] == "build") {
+		os.exit(run_hemtt(os.args[1], os.args[2]))
+	}
 	if len(os.args) == 8 && os.args[1] == "move-waypoint" {
 		os.exit(move_waypoint(os.args[2:]))
 	}
@@ -23,12 +26,16 @@ main :: proc() {
 		return
 	}
 	if len(os.args) == 3 && os.args[1] == "inspect" {
+		if os.is_file(os.args[2]) {os.exit(inspect_mission(os.args[2]))}
 		kind := workspace.detect(os.args[2])
 		fmt.println(kind)
 		if kind == .Unknown {os.exit(1)}
 		return
 	}
 	fmt.println("Usage: a3wb inspect <directory>")
+	fmt.println("       a3wb inspect <mission.sqm>")
+	fmt.println("       a3wb check <project>")
+	fmt.println("       a3wb build <project>")
 	fmt.println("       a3wb list <archive.pbo>")
 	fmt.println("       a3wb move-waypoint <mission.sqm> <id> <east> <height> <north> <new.sqm>")
 	if len(os.args) != 2 || os.args[1] != "--help" {os.exit(2)}

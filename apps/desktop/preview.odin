@@ -26,7 +26,7 @@ open_path :: proc(view: ^Preview, renderer: ^sdl.Renderer, path: string) -> bool
 		image, err := paa.decode(data)
 		if err != .None {
 			fmt.eprintln("PAA:", err)
-			view.status = "Unsupported or damaged PAA. Try DXT1 or DXT5 without LZO."
+			view.status = "Unsupported or damaged PAA. Expected a DXT1 or DXT5 texture."
 			return false
 		}
 		defer delete(image.pixels)

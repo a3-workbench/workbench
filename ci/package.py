@@ -5,14 +5,19 @@ import zipfile
 from pathlib import Path
 
 TARGETS = {
-    "linux": ["a3wb", "a3-workbench", "libSDL3.so.0"],
-    "windows": ["a3wb.exe", "a3-workbench.exe", "SDL3.dll"],
+    "linux": ["a3wb", "a3-workbench", "libSDL3.so.0", "hemtt"],
+    "windows": ["a3wb.exe", "a3-workbench.exe", "SDL3.dll", "hemtt.exe"],
 }
 
 
 def package(target):
     root = Path("dist") / target
-    files = TARGETS[target] + ["LICENSE-Odin.txt", "LICENSE-SDL3.txt"]
+    files = TARGETS[target] + [
+        "LICENSE-Odin.txt",
+        "LICENSE-SDL3.txt",
+        "LICENSE-HEMTT.txt",
+        "HEMTT-source.tar.gz",
+    ]
     archive = root.parent / f"a3-workbench-{target}-x86_64.zip"
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as output:
         for name in files:

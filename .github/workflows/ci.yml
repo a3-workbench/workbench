@@ -72,6 +72,8 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive a3-workbench-windows-x86_64.zip -DestinationPath app
+          .\app\hemtt.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "HEMTT failed" }
           .\app\a3wb.exe --help
           if ($LASTEXITCODE -ne 0) { throw "CLI failed" }
           $env:SDL_VIDEO_DRIVER = "dummy"

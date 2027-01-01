@@ -12,6 +12,8 @@ Run `make linux` or `make windows` on Linux with rootless Podman. Outputs
 go to `dist/linux` or `dist/windows`. See [Build instructions](docs/build.md).
 
 - Identify a mission, addon or HEMTT project with `a3wb inspect <directory>`.
+- Validate text mission syntax and [inspect binary missions](docs/rap.md) with `a3wb inspect mission.sqm`.
+- [Check and build an addon](docs/hemtt.md) with bundled HEMTT.
 - [List a PBO](docs/pbo.md) without extracting its contents.
 - Drop a [PAA texture](docs/paa.md) onto the desktop window to preview it.
 - [Move a waypoint](docs/mission.md) in a separate copy of a text mission.
