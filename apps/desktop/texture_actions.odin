@@ -24,6 +24,19 @@ Texture_Actions :: [?]string {
 	"100%",
 	"200%",
 	"Source",
+	"Undo",
+	"Redo",
+	"-",
+	"+",
+	"RGBA",
+	"RGB",
+	"R",
+	"G",
+	"B",
+	"A",
+	"",
+	"",
+	"Apply",
 }
 
 
@@ -39,7 +52,10 @@ texture_click :: proc(view: ^Preview, r: ^sdl.Renderer, w, h, x, y, clicks: int)
 }
 
 texture_action :: proc(view: ^Preview, r: ^sdl.Renderer, index: int) {
+	s := &view.tex_view
+	next := s.history[s.cursor]
 	options := view.options
+	if index < 26 {s.field = 0}
 	switch index {
 	case 0:
 		options.flip_x = !options.flip_x
@@ -74,24 +90,34 @@ texture_action :: proc(view: ^Preview, r: ^sdl.Renderer, index: int) {
 		}
 	case 15:
 		options.alpha = nil
+	case 16, 17:
+		i := s.cursor + (-1 if index == 16 else 1)
+		if i >= 0 && i <= s.last {_ = texture_apply(view, r, s.history[i], s.channel, i)}
+		return
+	case 18, 19:
+		next.level += -1 if index == 18 else 1
+		if next.level < 0 || next.level >= texture_levels(s) {return}
+		options.width, options.height = 0, 0
+	case 20, 21, 22, 23, 24, 25:
+		_ = texture_apply(view, r, next, index - 20)
+		return
+	case 26, 27:
+		texture_dimensions(view, index - 25)
+		return
+	case 28:
+		if s.field == 0 {return}
+		if !texture.valid_size(
+			s.dims.x,
+			s.dims.y,
+		) {view.status = "Use 1–8192 pixels per side, at most 16 megapixels."; return}
+		options.width, options.height = s.dims.x, s.dims.y
 	case:
 		return
 	}
-	result, valid := texture.edit(view.source, options)
-	if !valid {view.status = "Edit failed."; return}
-	defer delete(result.pixels)
-	if !preview_upload(
-		view,
-		r,
-		result.pixels[:],
-		result.width,
-		result.height,
-	) {view.status = "Texture upload failed."; return}
-	view.options = options
-	view.texture_dirty =
-		options.flip_x || options.flip_y || options.alpha != nil || options.width > 0
-	if index == 5 {view.zoom = 1}
-	view.status = index == 5 ? "Original restored." : "Export a copy to keep your edits."
+	next.options = options
+	if index == 5 {
+		if texture_apply(view, r, {}, 0) {view.zoom = 1; view.status = "Original restored."}
+	} else {_ = texture_apply(view, r, next, s.channel)}
 }
 
 texture_export :: proc(view: ^Preview, as_paa: bool) -> string {
@@ -100,7 +126,7 @@ texture_export :: proc(view: ^Preview, as_paa: bool) -> string {
 	defer delete(result.pixels)
 	w, h := result.width, result.height
 	if as_paa && (w < 4 || h < 4 || (w & (w - 1)) != 0 || (h & (h - 1)) != 0) {
-		return "PAA needs powers of two of at least 4 px. Resize with a3wb texture."
+		return "PAA needs powers of two of at least 4 px. Use the resize fields."
 	}
 	encoded: [dynamic]u8
 	defer delete(encoded)
@@ -118,6 +144,7 @@ texture_export :: proc(view: ^Preview, as_paa: bool) -> string {
 		}
 		if message != "" {return message}
 		view.texture_dirty = false
+		view.tex_view.saved = view.tex_view.history[view.tex_view.cursor]
 		view.exported = fmt.aprintf("Saved %s", os.base(path))
 		return view.exported
 	}

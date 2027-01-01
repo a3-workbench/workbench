@@ -11,6 +11,7 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Preview :: struct {
+	tex_view:       Texture_View,
 	mod:            Mod_View,
 	model:          Model_View,
 	sound:          Audio_View,
@@ -30,6 +31,7 @@ destroy_preview :: proc(view: ^Preview) {
 	destroy_audio(&view.sound)
 	if view.texture != nil {sdl.DestroyTexture(view.texture)}
 	delete(view.source.pixels)
+	delete(view.tex_view.data)
 	history.destroy(&view.scene.history)
 	waypoint_reset()
 	close_script()
@@ -79,12 +81,13 @@ open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 	if ext == ".wav" {return open_audio(view, path)}
 	if ext == ".sqm" {return open_map(view, path)}
 	if ext == ".paa" || ext == ".png" {
-		src, err := tex.load(path)
+		src, data, err := texture_source(path)
 		if err != "" {view.status = err; return false}
 		next := Preview {
 			source = src,
-			path   = strings.clone(path),
-			zoom   = 1,
+			tex_view = Texture_View{data = data},
+			path = strings.clone(path),
+			zoom = 1,
 			status = "Scroll to zoom. Double-click to fit.",
 		}
 		if !preview_upload(&next, r, src.pixels) {
@@ -126,6 +129,7 @@ preview_event :: proc(view: ^Preview, r: ^sdl.Renderer, event: ^sdl.Event) {
 	if view.model.active {model_event(view, r, event); return}
 	if view.sound.active {audio_event(view, r, event); return}
 	if view.texture == nil {desk_event(view, r, event); return}
+	if event.type == .KEY_DOWN {texture_key(view, r, event.key); return}
 	if event.type == .MOUSE_MOTION {
 		if sdl.ConvertEventToRenderCoordinates(r, event) {
 			desk.x = int(event.motion.x)

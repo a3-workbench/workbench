@@ -11,11 +11,19 @@ texture_smoke :: proc(r: ^sdl.Renderer) -> bool {
 	if err != nil {return false}
 	defer os.remove_all(root)
 	path := fmt.tprintf("%s/check.paa", root)
-	fixture := []u8{1, 255, 0, 0, 4, 0, 4, 0, 8, 0, 0, 0, 248, 31, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0}
+	// odinfmt: disable
+	fixture := []u8{
+		1, 255, 0, 0,
+		4, 0, 4, 0, 8, 0, 0, 0, 248, 31, 0, 1, 0, 0, 0,
+		2, 0, 2, 0, 8, 0, 0, 31, 0, 0, 0, 0, 0, 0, 0,
+		0, 0, 0, 0, 0, 0,
+	}
+	// odinfmt: enable
 	if os.write_entire_file(path, fixture) != nil {return false}
 	view: Preview
 	defer destroy_preview(&view)
 	if !open_path(&view, r, path) || !draw_preview(&view, r) {return false}
+	if !texture_edit_smoke(&view, r) {return false}
 	event: sdl.Event
 	event.type = .MOUSE_WHEEL
 	event.wheel.y = 1
@@ -48,4 +56,28 @@ texture_smoke :: proc(r: ^sdl.Renderer) -> bool {
 	defer delete(original.pixels)
 	if !open_path(&view, r, path) {return false}
 	return original.pixels[2] == 255 && original.pixels[3] == 255 && draw_preview(&view, r)
+}
+
+texture_edit_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
+	texture_action(v, r, 19)
+	if v.source.width != 2 || v.source.pixels[2] != 255 {return false}
+	texture_action(v, r, 16)
+	if v.source.width != 4 {return false}
+	texture_action(v, r, 17)
+	if v.source.width != 2 {return false}
+	texture_action(v, r, 5)
+	for i in 20 ..= 25 {texture_action(v, r, i)}
+	if v.tex_view.channel != 5 || v.texture_dirty {return false}
+	texture_action(v, r, 26)
+	for code in ([5]sdl.Scancode{._1, ._6, .TAB, ._8, .RETURN}) {
+		texture_key(v, r, {scancode = code})
+	}
+	if v.options.width != 16 || v.options.height != 8 {return false}
+	texture_key(v, r, {scancode = .Z, mod = sdl.KMOD_CTRL})
+	if v.options.width != 0 {return false}
+	texture_action(v, r, 0)
+	texture_action(v, r, 17)
+	if !v.options.flip_x || v.options.width != 0 {return false}
+	texture_action(v, r, 5)
+	return true
 }

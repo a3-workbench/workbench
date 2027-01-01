@@ -6,10 +6,22 @@ Choose **Open**, drop a PNG or PAA file onto the window, or run
 `a3-workbench sign_co.paa`. Scroll to zoom and double-click the image
 to fit it. The checkerboard shows transparency.
 
+Use the mip buttons or Page Up and Page Down to inspect stored PAA
+levels. Switching levels keeps flip and alpha changes and restores the
+selected level’s native dimensions. Export uses the selected level.
+**RGBA** shows transparency, **RGB** ignores it, and **R**, **G**, **B**
+and **A** show individual channels in grayscale. Channel isolation affects
+only the preview.
+
 Use **Resize** in the inspector to sample the source at 25%, 50%, 100%
 or 200%. Each preset works from the original dimensions, rounded to
 the nearest whole pixel. The toolbar shows the resulting size. Changing
-the zoom does not affect the exported image.
+the zoom does not affect the exported image. For exact dimensions, click a
+size field, type the width, press Tab and enter the height. Press Enter
+or click **Apply**. Escape cancels the pending size.
+
+Use **Undo** (Ctrl+Z) and **Redo** (Ctrl+Y or Ctrl+Shift+Z) to move through
+up to 32 edits, including mip changes and resets.
 
 **Flip X** mirrors the image horizontally. **Flip Y** mirrors it vertically.
 The alpha buttons replace the original alpha values with a uniform value,
