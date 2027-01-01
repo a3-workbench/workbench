@@ -4,10 +4,12 @@ package main
 import "../../core/paa"
 import tex "../../core/texture"
 import "../../core/workspace"
+import "core:fmt"
 import "core:strings"
 import sdl "vendor:sdl3"
 
 Preview :: struct {
+	scene:          Mission_Map,
 	texture:        ^sdl.Texture,
 	source:         paa.Image,
 	options:        tex.Edit,
@@ -19,6 +21,8 @@ Preview :: struct {
 destroy_preview :: proc(view: ^Preview) {
 	if view.texture != nil {sdl.DestroyTexture(view.texture)}
 	delete(view.source.pixels)
+	delete(view.scene.data)
+	delete(view.scene.points)
 	delete(view.path)
 	delete(view.exported)
 	view^ = {}
@@ -41,6 +45,7 @@ preview_upload :: proc(view: ^Preview, r: ^sdl.Renderer, pixels: []u8) -> bool {
 
 open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 	ext := strings.to_lower(path[max(0, len(path) - 4):], context.temp_allocator)
+	if ext == ".sqm" {return open_map(view, path)}
 	if ext == ".paa" || ext == ".png" {
 		src, err := tex.load(path)
 		if err != "" {view.status = err; return false}
@@ -62,7 +67,7 @@ open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 	status: string
 	switch workspace.detect(path) {
 	case .Mission:
-		status = "Eden mission"
+		return open_map(view, fmt.tprintf("%s/mission.sqm", path))
 	case .Addon:
 		status = "Arma 3 addon"
 	case .HEMTT:
@@ -77,6 +82,7 @@ open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 }
 
 preview_event :: proc(view: ^Preview, r: ^sdl.Renderer, event: ^sdl.Event) {
+	if view.scene.data != nil {map_event(&view.scene, r, event); return}
 	if view.texture == nil {return}
 	if event.type == .MOUSE_WHEEL {
 		y := event.wheel.y

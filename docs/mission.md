@@ -1,3 +1,16 @@
+# Mission map
+
+Open a mission directory or its `mission.sqm` file in the desktop app.
+Drag empty space to pan, scroll to zoom at the pointer and double-click
+to fit all positions. Click a point for its ID and coordinates. Press Tab
+to cycle through overlapping entities. The inset shows the visible area.
+
+The read-only grid uses metres, with north at the top. Markers are green,
+triggers purple, waypoints gold and other entities blue. Entities without
+coordinates are omitted. The map uses positions in the file and has no
+terrain layer or simulation of scripted changes. Text and binary Eden v54
+missions are supported within the reader limits below.
+
 # Text mission editing
 
 Create a separate copy with a new position for waypoint 42. Coordinates use

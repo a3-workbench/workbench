@@ -8,6 +8,7 @@ Scope :: enum {
 	Mission,
 	Entities,
 	Item,
+	Position_Info,
 	Other,
 }
 Child :: struct {
@@ -16,6 +17,7 @@ Child :: struct {
 }
 
 scope_for :: proc(scope: Scope, name: string) -> Scope {
+	if scope == .Item && name == "PositionInfo" {return .Position_Info}
 	if scope == .Root && name == "Mission" {return .Mission}
 	if (scope == .Mission || scope == .Item) && name == "Entities" {return .Entities}
 	if scope == .Entities && len(name) > 4 && strings.has_prefix(name, "Item") {
@@ -27,7 +29,7 @@ scope_for :: proc(scope: Scope, name: string) -> Scope {
 	return .Other
 }
 
-scalar :: proc(r: ^Reader, scope: Scope, seen: ^bool) {
+scalar :: proc(r: ^Reader, scope: Scope, item: ^Item) {
 	kind := octet(r)
 	name := text(r)
 	if r.err != .None {return}
@@ -39,13 +41,16 @@ scalar :: proc(r: ^Reader, scope: Scope, seen: ^bool) {
 		r.summary.version = word(r)
 		if r.err == .None && r.summary.version != 54 {r.err = .Unsupported}
 	} else if scope == .Item && name == "dataType" {
-		if kind != 0 || seen^ {
+		if kind != 0 || item.seen_type {
 			r.err = .Malformed
 			return
 		}
-		seen^ = true
-		if text(r) == "Waypoint" {r.summary.waypoints += 1}
+		item.seen_type = true
+		item.entity.kind = text(r)
+		if item.entity.kind == "Waypoint" {r.summary.waypoints += 1}
 		r.summary.entities += 1
+	} else if scope == .Item && r.entities != nil {
+		map_scalar(r, item, name, kind)
 	} else {
 		skip_value(r, kind, 0)
 	}
@@ -53,7 +58,7 @@ scalar :: proc(r: ^Reader, scope: Scope, seen: ^bool) {
 
 // Eden writes child bodies consecutively in declaration order. Check each
 // absolute offset against the cursor instead of seeking to untrusted offsets.
-body :: proc(r: ^Reader, scope: Scope, depth: int) {
+body :: proc(r: ^Reader, scope: Scope, depth: int, parent: ^Item = nil) {
 	if depth > 128 {
 		r.err = .Limit
 		return
@@ -62,7 +67,10 @@ body :: proc(r: ^Reader, scope: Scope, depth: int) {
 	entries := count(r)
 	children: [dynamic]Child
 	defer delete(children)
-	seen_type, seen_mission := false, false
+	item := Item {
+		entity = Entity{id = -1},
+	}
+	seen_mission := false
 	for _ in 0 ..< entries {
 		entry := octet(r)
 		if r.err != .None {return}
@@ -90,10 +98,9 @@ body :: proc(r: ^Reader, scope: Scope, depth: int) {
 			}
 			append(&children, Child{offset, child})
 		case 1:
-			scalar(r, scope, &seen_type)
+			scalar(r, scope, &item)
 		case 2:
-			text(r)
-			skip_value(r, 3, 0)
+			array_property(r, scope, &item, parent)
 		case 3, 4:
 			text(r)
 		case:
@@ -102,7 +109,7 @@ body :: proc(r: ^Reader, scope: Scope, depth: int) {
 		if r.err != .None {return}
 	}
 	if r.err != .None {return}
-	if scope == .Root && !seen_mission || scope == .Item && !seen_type {
+	if scope == .Root && !seen_mission || scope == .Item && !item.seen_type {
 		r.err = .Malformed
 		return
 	}
@@ -113,21 +120,27 @@ body :: proc(r: ^Reader, scope: Scope, depth: int) {
 			r.err = .Malformed
 			return
 		}
-		body(r, child.scope, depth + 1)
+		body(r, child.scope, depth + 1, &item)
 		if r.err != .None {return}
 	}
 	if end != r.at {r.err = .Malformed}
+	if r.err == .None && scope == .Item && item.positioned {append(r.entities, item.entity)}
 }
 
 // Read-only structural inspection of Eden version 54 with an empty enum table.
 inspect :: proc(source: string) -> (Summary, Error) {
+	return parse(source, nil)
+}
+
+parse :: proc(source: string, entities: ^[dynamic]Entity) -> (Summary, Error) {
 	if len(source) > 64 * 1024 * 1024 {return {}, .Limit}
 	if len(source) < 20 {return {}, .Truncated}
 	if source[:12] != "\x00raP\x00\x00\x00\x00\x08\x00\x00\x00" {return {}, .Unsupported}
 	r := Reader {
-		data   = source,
-		at     = 12,
-		budget = 1_000_000,
+		data     = source,
+		at       = 12,
+		budget   = 1_000_000,
+		entities = entities,
 	}
 	end := word(&r)
 	if end > len(source) - 4 {return {}, .Truncated}

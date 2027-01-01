@@ -15,14 +15,15 @@ Error :: enum {
 }
 
 Parser :: struct {
-	source:  string,
-	at:      int,
-	token:   Token,
-	err:     Error,
-	mission: bool,
-	ids:     map[int]bool,
-	target:  int,
-	result:  [3]Token,
+	source:   string,
+	at:       int,
+	token:    Token,
+	err:      Error,
+	mission:  bool,
+	ids:      map[int]bool,
+	target:   int,
+	result:   [3]Token,
+	entities: ^[dynamic]Entity,
 }
 
 Scope :: enum {
@@ -30,13 +31,33 @@ Scope :: enum {
 	Mission,
 	Entities,
 	Item,
+	Position_Info,
 	Other,
 }
 
 Item :: struct {
-	id:       Token,
-	kind:     Token,
-	position: [3]Token,
+	id:          Token,
+	kind:        Token,
+	object_type: string,
+	position:    [3]Token,
+}
+
+Entity :: struct {
+	id:                int,
+	kind, object_type: string,
+	position:          [3]f64, // East, elevation, north.
+}
+
+// Strings borrow source. The caller owns the array. Ignore unpositioned
+// groups and layers, but still visit their nested Entities blocks.
+map_entities :: proc(source: string) -> ([dynamic]Entity, Error) {
+	result: [dynamic]Entity
+	_, err := parse(source, -1, &result)
+	if err != .None {
+		delete(result)
+		return nil, err
+	}
+	return result, .None
 }
 
 child_scope :: proc(p: ^Parser, parent: Scope, name: string) -> Scope {
@@ -46,6 +67,7 @@ child_scope :: proc(p: ^Parser, parent: Scope, name: string) -> Scope {
 		return .Mission
 	}
 	if (parent == .Mission || parent == .Item) && name == "Entities" {return .Entities}
+	if parent == .Item && name == "PositionInfo" && p.entities != nil {return .Position_Info}
 	if parent == .Entities && strings.has_prefix(name, "Item") && len(name) > 4 {
 		for i := 4; i < len(name); i += 1 {
 			if !digit(name[i]) {return .Other}
@@ -60,23 +82,37 @@ finish_item :: proc(p: ^Parser, item: Item) {
 		p.err = .Syntax
 		return
 	}
-	n: int
-	id, ok := strconv.parse_int(item.id.text, 10, &n)
-	if !ok || n != len(item.id.text) || id < 0 || id > 0x7fffffff {
-		p.err = .Syntax
+	id := -1
+	if item.id.text != "" || p.entities == nil {
+		n: int
+		ok: bool
+		id, ok = strconv.parse_int(item.id.text, 10, &n)
+		if !ok || n != len(item.id.text) || id < 0 || id > 0x7fffffff {
+			p.err = .Syntax
+			return
+		}
+		if p.ids[id] {
+			p.err = .Duplicate
+			return
+		}
+		p.ids[id] = true
+	}
+	if item.kind.text != `"Waypoint"` && (p.entities == nil || item.position[0].text == "") {
 		return
 	}
-	if p.ids[id] {
-		p.err = .Duplicate
-		return
-	}
-	p.ids[id] = true
-	if item.kind.text != `"Waypoint"` {return}
-	for token in item.position {
-		if _, valid := number(token.text); !valid {
+	position: [3]f64
+	for token, i in item.position {
+		v, valid := number(token.text)
+		if !valid {
 			p.err = .Invalid_Position
 			return
 		}
+		position[i] = v
+	}
+	if p.entities != nil {
+		kind := item.kind.text
+		append(p.entities, Entity{id, kind[1:len(kind) - 1], item.object_type, position})
+		return
 	}
 	if id == p.target {p.result = item.position}
 }
@@ -148,12 +184,15 @@ property :: proc(p: ^Parser, item: ^Item, key: string, depth: int) {
 			}
 			field^ = p.token
 		}
+		if item != nil && key == "type" && len(p.token.text) >= 2 && p.token.text[0] == '"' {
+			item.object_type = p.token.text[1:len(p.token.text) - 1]
+		}
 		value(p, depth)
 	}
 	expect(p, ";")
 }
 
-parse_block :: proc(p: ^Parser, scope: Scope, depth: int) {
+parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
 	if depth > 128 {
 		p.err = .Unsupported
 		return
@@ -170,23 +209,26 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int) {
 		if is_class {
 			expect(p, "{")
 			if p.err != .None {return}
-			parse_block(p, child_scope(p, scope, name), depth + 1)
+			parse_block(p, child_scope(p, scope, name), depth + 1, &item)
 			expect(p, "}")
 			expect(p, ";")
 		} else {
-			property(p, &item if scope == .Item else nil, name, depth)
+			target := &item if scope == .Item else nil
+			if scope == .Position_Info && name == "position" {target = parent}
+			property(p, target, name, depth)
 		}
 	}
 	if p.err == .None && scope == .Item {finish_item(p, item)}
 }
 
-parse :: proc(source: string, id: int) -> ([3]Token, Error) {
+parse :: proc(source: string, id: int, entities: ^[dynamic]Entity = nil) -> ([3]Token, Error) {
 	if strings.index_byte(source, 0) >= 0 || !utf8.valid_string(source) {
 		return {}, .Unsupported
 	}
 	p := Parser {
-		source = source,
-		target = id,
+		source   = source,
+		target   = id,
+		entities = entities,
 	}
 	defer delete(p.ids)
 	if strings.has_prefix(source, "\xEF\xBB\xBF") {p.at = 3}
