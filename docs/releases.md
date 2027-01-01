@@ -4,7 +4,7 @@ The Release workflow runs at 04:17 UTC. It checks for `nightly-<full commit SHA>
 before building. An existing tag skips the run. A failed lookup stops it.
 Nightlies are development prereleases. They do not move a shared tag.
 
-Use **Actions**, **Release**, **Run workflow** on `main` for a manual run.
+Use **Actions**, **Release**, **Run workflow** on `master` for a manual run.
 
 - **verify** runs the checks and creates attested workflow artifacts only.
 - **nightly** publishes a prerelease if this commit has no nightly tag.

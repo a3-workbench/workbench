@@ -11,6 +11,7 @@ route on the map, then run the mission in Arma 3 and inspect the results.
 Run `make linux` or `make windows` on Linux with rootless Podman. Outputs
 go to `dist/linux` or `dist/windows`. See [Build instructions](docs/build.md).
 
+- Connect an agent to a [local wiki archive](docs/workbench-wiki.md) with `a3wb wiki`.
 - Identify a mission, addon or HEMTT project with `a3wb inspect <directory>`.
 - Validate text mission syntax and [inspect binary missions](docs/rap.md) with `a3wb inspect mission.sqm`.
 - [Check and build an addon](docs/hemtt.md) with bundled HEMTT.
@@ -23,3 +24,5 @@ The 3D mission editor is still in development.
 [Issues](https://github.com/a3-workbench/workbench/issues) · [Testing](docs/testing.md) · [Releases](docs/releases.md)
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
+
+A3 Workbench is an independent community project. Bohemia Interactive does not sponsor or endorse it. Game files and wiki archives are not included.

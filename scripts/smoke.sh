@@ -22,3 +22,43 @@ export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software
 out/a3-workbench --smoke-test tile.paa
 head -c 6 tile.paa >bad.paa
 if out/a3-workbench --smoke-test bad.paa; then exit 1; fi
+
+# Run the stdio adapter without any wiki data or network access.
+(
+  fixture=$(mktemp -d)
+  trap 'rm -rf "$fixture"' EXIT
+  mkdir "$fixture/tool kit" "$fixture/bin"
+  cp out/a3wb "$fixture/bin/"
+  cd "$fixture"
+  export ARMA_WIKI_ZIM="$PWD/guide #1.zim" ARMA_WIKI_INDEX="$PWD/cache file.gz"
+  cat >"tool kit/arma-wiki-mcp" <<'SERVER'
+#!/bin/sh
+set -eu
+[ "$ARMA_WIKI_ZIM" = "$PWD/guide #1.zim" ]
+[ "$ARMA_WIKI_INDEX" = "$PWD/cache file.gz" ]
+if [ "$#" -ne 0 ]; then
+  [ "$#" = 1 ] && [ "$1" = -check ] || exit 9
+  echo checked
+  exit 0
+fi
+IFS= read -r input
+[ "$input" = '{"jsonrpc":"2.0","id":1,"method":"ping"}' ]
+echo diagnostic >&2
+echo '{"jsonrpc":"2.0","id":1,"result":{}}'
+SERVER
+  chmod +x "tool kit/arma-wiki-mcp"
+  PATH=.:"$fixture/tool kit" bin/a3wb wiki --check >result
+  grep -Fxq checked result
+  status=0
+  PATH=":.:tool kit" bin/a3wb wiki --check 2>err || status=$?
+  [[ $status == 127 ]]
+  PATH=. bin/a3wb wiki --help >help.txt
+  grep -q ARMA_WIKI_ZIM help.txt
+  cp "tool kit/arma-wiki-mcp" bin/
+  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' | PATH=. bin/a3wb wiki >reply 2>err
+  [[ $(cat reply) == '{"jsonrpc":"2.0","id":1,"result":{}}' ]]
+  grep -Fxq diagnostic err
+  status=0
+  bin/a3wb wiki -rebuild-index 2>err || status=$?
+  [[ $status == 2 ]]
+)

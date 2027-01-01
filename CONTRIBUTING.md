@@ -6,7 +6,7 @@ follow the [private reporting process](SECURITY.md).
 
 ## Development
 
-Create a branch from `main`. Keep each change focused enough to review and test
+Create a branch from `master`. Keep each change focused enough to review and test
 on its own. Use Podman for the development toolchain and automated tests.
 Run desktop integration checks on Linux or an isolated Windows machine.
 
@@ -24,7 +24,11 @@ content, document the required addon, version and steps to reproduce it.
 
 ## Pull requests
 
-Open a pull request against `main` and link the issue. Explain the change from
+Use Conventional Commits such as `feat(cli): inspect a mission` or
+`fix(paa): reject truncated blocks`. Use the same form for PR titles.
+
+
+Open a pull request against `master` and link the issue. Explain the change from
 the modder's perspective. Include the commands you ran, the results and any
 checks you could not run.
 

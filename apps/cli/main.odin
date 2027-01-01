@@ -7,6 +7,7 @@ import "core:fmt"
 import "core:os"
 
 main :: proc() {
+	if len(os.args) >= 2 && os.args[1] == "wiki" {os.exit(run_wiki(os.args[2:]))}
 	if len(os.args) == 3 && (os.args[1] == "check" || os.args[1] == "build") {
 		os.exit(run_hemtt(os.args[1], os.args[2]))
 	}
@@ -36,6 +37,7 @@ main :: proc() {
 	fmt.println("       a3wb inspect <mission.sqm>")
 	fmt.println("       a3wb check <project>")
 	fmt.println("       a3wb build <project>")
+	fmt.println("       a3wb wiki [--check | --help]")
 	fmt.println("       a3wb list <archive.pbo>")
 	fmt.println("       a3wb move-waypoint <mission.sqm> <id> <east> <height> <north> <new.sqm>")
 	if len(os.args) != 2 || os.args[1] != "--help" {os.exit(2)}
