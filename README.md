@@ -12,6 +12,7 @@ Run `make linux` or `make windows` on Linux with rootless Podman. Outputs
 go to `dist/linux` or `dist/windows`. See [Build instructions](docs/build.md).
 
 - Connect an agent to a [local wiki archive](docs/workbench-wiki.md) with `a3wb wiki`.
+- [View mission positions](docs/mission.md) on a 2D grid with a minimap.
 - Identify a mission, addon or HEMTT project with `a3wb inspect <directory>`.
 - Validate text mission syntax and [inspect binary missions](docs/rap.md) with `a3wb inspect mission.sqm`.
 - [Check and build an addon](docs/hemtt.md) with bundled HEMTT.

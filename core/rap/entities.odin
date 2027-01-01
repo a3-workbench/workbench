@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: MPL-2.0
+package rap
+
+Entity :: struct {
+	id:                int, // -1 if absent
+	kind, object_type: string,
+	position:          [3]f64, // east, elevation, north
+}
+
+Item :: struct {
+	entity:                            Entity,
+	seen_type, seen_class, positioned: bool,
+}
+
+// Only positioned entities are returned, including children of groups and layers.
+// Delete the array after use. String fields borrow the source buffer.
+map_entities :: proc(source: string) -> ([dynamic]Entity, Error) {
+	entities: [dynamic]Entity
+	_, err := parse(source, &entities)
+	if err != .None {
+		delete(entities)
+		return nil, err
+	}
+	return entities, .None
+}
+
+map_scalar :: proc(r: ^Reader, item: ^Item, name: string, kind: u8) {
+	switch name {
+	case "id":
+		if kind != 2 || item.entity.id != -1 {
+			r.err = .Malformed
+			return
+		}
+		item.entity.id = word(r)
+		if item.entity.id > 0x7fff_ffff {r.err = .Malformed}
+	case "type":
+		if item.seen_class {
+			r.err = .Malformed
+			return
+		}
+		item.seen_class = true
+		if kind == 0 {
+			item.entity.object_type = text(r)
+		} else {
+			// A non-object can have a numeric type rather than a class name.
+			skip_value(r, kind, 0)
+		}
+	case:
+		skip_value(r, kind, 0)
+	}
+}
+
+array_property :: proc(r: ^Reader, scope: Scope, item, parent: ^Item) {
+	name := text(r)
+	if r.entities == nil || name != "position" || (scope != .Item && scope != .Position_Info) {
+		skip_value(r, 3, 0)
+		return
+	}
+	target := parent if scope == .Position_Info else item
+	length := count(r)
+	if r.err != .None {return}
+	if target == nil || target.positioned || length != 3 {
+		r.err = .Malformed
+		return
+	}
+	for &value in target.entity.position {
+		kind := octet(r)
+		if r.err != .None {return}
+		if kind != 1 && kind != 2 {
+			r.err = .Malformed
+			return
+		}
+		bits := u32(word(r))
+		if r.err != .None {return}
+		if kind == 1 {
+			// Reject NaNs and infinities before any coordinate conversion.
+			if bits & 0x7f80_0000 == 0x7f80_0000 {
+				r.err = .Malformed
+				return
+			}
+			value = f64(transmute(f32)bits)
+		} else {
+			value = f64(i32(bits))
+		}
+	}
+	target.positioned = true
+}

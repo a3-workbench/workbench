@@ -40,6 +40,7 @@ draw_preview :: proc(view: Preview, r: ^sdl.Renderer) -> bool {
 	w, h := int(rw), int(rh)
 	dialog_color(r, 0x171B20)
 	if !sdl.RenderClear(r) {return false}
+	if view.scene.data != nil {return draw_map(view, r, w, h)}
 	if view.texture == nil {
 		dialog_text(r, 18, 18, view.status)
 		return sdl.RenderPresent(r)

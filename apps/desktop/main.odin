@@ -45,6 +45,10 @@ run :: proc() -> bool {
 		fmt.eprintln(view.status)
 		return false
 	}
+	if smoke &&
+	   view.scene.data != nil &&
+	   len(view.scene.points) > 0 &&
+	   !map_smoke(&view, renderer) {return false}
 	for {
 		if !draw_preview(view, renderer) {return false}
 		if smoke {return true}
@@ -56,7 +60,12 @@ run :: proc() -> bool {
 			return true
 		case .DROP_FILE:
 			open_path(&view, renderer, string(event.drop.data))
-		case .MOUSE_WHEEL, .MOUSE_BUTTON_DOWN:
+		case .MOUSE_WHEEL,
+		     .MOUSE_BUTTON_DOWN,
+		     .MOUSE_BUTTON_UP,
+		     .MOUSE_MOTION,
+		     .KEY_DOWN,
+		     .WINDOW_FOCUS_LOST:
 			preview_event(&view, renderer, &event)
 		}
 	}

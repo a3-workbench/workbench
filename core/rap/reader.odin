@@ -16,11 +16,12 @@ Summary :: struct {
 }
 
 Reader :: struct {
-	data:    string,
-	at:      int,
-	err:     Error,
-	budget:  int,
-	summary: Summary,
+	data:     string,
+	at:       int,
+	err:      Error,
+	budget:   int,
+	summary:  Summary,
+	entities: ^[dynamic]Entity,
 }
 
 octet :: proc(r: ^Reader) -> u8 {

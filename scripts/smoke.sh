@@ -20,6 +20,8 @@ if out/a3wb move-waypoint mission.sqm 999 0 0 0 missing.sqm; then exit 1; fi
 printf '\001\377\0\0\004\0\004\0\010\0\0\0\370\037\0\344\0\0\0' >tile.paa
 export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software
 out/a3-workbench --smoke-test tile.paa
+out/a3-workbench --smoke-test mission.sqm
+out/a3-workbench --smoke-test .
 head -c 6 tile.paa >bad.paa
 if out/a3-workbench --smoke-test bad.paa; then exit 1; fi
 
