@@ -1,0 +1,13 @@
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Preserve binary game data and byte-exact test fixtures.
+*.paa binary
+*.pbo binary
+*.p3d binary
+*.wrp binary
+*.rtm binary
+*.bin binary
+tests/fixtures/** -text

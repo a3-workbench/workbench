@@ -1,0 +1,8 @@
+/dist/
+/.build/
+*.pdb
+*.rpt
+
+/.tools/
+__pycache__/
+.ruff_cache/

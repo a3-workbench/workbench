@@ -1,0 +1,15 @@
+FROM docker.io/library/ubuntu:26.04@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates curl clang libsdl3-dev gcc-mingw-w64-x86-64-posix \
+    && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL --retry 3 https://github.com/odin-lang/Odin/releases/download/dev-2026-12a/odin-linux-amd64-dev-2026-12a-christmas.tar.gz -o /tmp/odin.tgz \
+    && echo '891edd28dd430925b1d22de0d73e731eb9a74d049bf16ee50244e970b94c00c3  /tmp/odin.tgz' | sha256sum -c - \
+    && mkdir /opt/odin && tar -xzf /tmp/odin.tgz --strip-components=1 -C /opt/odin \
+    && rm /tmp/odin.tgz
+ENV PATH=/opt/odin:$PATH
+RUN odin version
+RUN curl -fsSL --retry 3 https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-devel-3.4.22-mingw.tar.gz -o /tmp/sdl.tgz \
+    && echo "ae41d22d9ce52214e9d691415caaa1205d9e3eedd0a903a87b0202dba73975c0  /tmp/sdl.tgz" | sha256sum -c - \
+    && mkdir /opt/sdl && tar -xzf /tmp/sdl.tgz --strip-components=1 -C /opt/sdl \
+    && rm /tmp/sdl.tgz
+WORKDIR /src
