@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: MPL-2.0
+package main
+
+import "core:strings"
+import "core:sync"
+import sdl "vendor:sdl3"
+
+// SDL keeps the filters until the asynchronous callback. Both the filters and
+// the single pending path outlive the window. Queued events own no pointers.
+@(private = "file")
+picker_filters := [?]sdl.DialogFileFilter {
+	{"Workbench files", "sqm;paa;png;a3dialog"},
+	{"Arma 3 missions", "sqm"},
+	{"Textures", "paa;png"},
+	{"Dialog layouts", "a3dialog"},
+	{"All files", "*"},
+}
+
+@(private = "file")
+picker: struct {
+	message: u32,
+	busy:    bool,
+	// Covers even a 32,767-code-unit Windows path encoded as UTF-8.
+	bytes:   [128 * 1024]u8,
+}
+
+// Call from the main thread. Duplicate requests are ignored until consumed.
+choose_file :: proc(window: ^sdl.Window) {
+	if sync.atomic_load(&picker.busy) {return}
+	if picker.message == 0 {
+		picker.message = sdl.RegisterEvents(1)
+		if picker.message == 0 {
+			sdl.LogError(0, "Cannot register file picker event: %s", sdl.GetError())
+			return
+		}
+	}
+	sync.atomic_store(&picker.busy, true)
+	sdl.ShowOpenFileDialog(
+		picker_callback,
+		nil,
+		window,
+		raw_data(picker_filters[:]),
+		len(picker_filters),
+		nil,
+		false,
+	)
+}
+
+// SDL can invoke this on a foreign thread. Copy the borrowed UTF-8 bytes
+// before returning. SDL_PushEvent hands the result to the main thread.
+@(private = "file")
+picker_callback :: proc "c" (_: rawptr, files: [^]cstring, _: i32) {
+	event: sdl.Event
+	event.type = sdl.EventType(picker.message)
+	if files == nil {
+		sdl.LogError(0, "Cannot open file dialog: %s", sdl.GetError())
+	} else if files[0] != nil {
+		n := sdl.strnlen(files[0], len(picker.bytes))
+		if n < len(picker.bytes) {
+			sdl.memcpy(&picker.bytes[0], rawptr(files[0]), n)
+			event.user.code = i32(n)
+		} else {
+			sdl.LogError(0, "Selected file path exceeds the editor limit")
+		}
+	}
+	if !sdl.PushEvent(&event) {
+		sync.atomic_store(&picker.busy, false)
+	}
+}
+
+// Delete the returned path after processing it. A cancellation or failure
+// produces an empty path and leaves the current document unchanged.
+picker_result :: proc(event: ^sdl.Event) -> (path: string, handled: bool) {
+	if picker.message == 0 || u32(event.type) != picker.message {return "", false}
+	if !sync.atomic_load(&picker.busy) {return "", true}
+	defer sync.atomic_store(&picker.busy, false)
+	n := int(event.user.code)
+	if n <= 0 || n >= len(picker.bytes) {return "", true}
+	return strings.clone(string(picker.bytes[:n])), true
+}

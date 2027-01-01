@@ -7,15 +7,35 @@ import "core:image/png"
 import "core:os"
 import sdl "vendor:sdl3"
 
-Texture_Actions :: [8]string {
+Texture_Actions :: [?]string {
 	"Flip X",
 	"Flip Y",
-	"Alpha -",
-	"Alpha +",
+	"",
+	"",
 	"Fit",
 	"Reset",
-	"Export PNG",
-	"Export PAA",
+	"PNG",
+	"PAA",
+	"Open",
+	"",
+	"",
+	"25%",
+	"50%",
+	"100%",
+	"200%",
+	"Source",
+}
+
+
+texture_click :: proc(view: ^Preview, r: ^sdl.Renderer, w, h, x, y, clicks: int) {
+	for _, i in Texture_Actions {
+		b := texture_region(w, i)
+		if x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h {
+			texture_action(view, r, i)
+			return
+		}
+	}
+	if clicks == 2 && y >= 76 && y < h - 28 && x < w - 252 {view.zoom = 1}
 }
 
 texture_action :: proc(view: ^Preview, r: ^sdl.Renderer, index: int) {
@@ -38,14 +58,38 @@ texture_action :: proc(view: ^Preview, r: ^sdl.Renderer, index: int) {
 		view.exported = ""
 		view.status = texture_export(view, index == 7)
 		return
+	case 8:
+		choose_file(desk.window)
+		return
+	case 9, 10:
+		view.zoom = clamp(view.zoom * (0.8 if index == 9 else 1.25), 0.1, 32)
+		return
+	case 11, 12, 13, 14:
+		scale := 25 << uint(index - 11)
+		options.width = max(1, (view.source.width * scale + 50) / 100)
+		options.height = max(1, (view.source.height * scale + 50) / 100)
+		if !texture.valid_size(options.width, options.height) {
+			view.status = "Resize exceeds the maximum texture dimensions."
+			return
+		}
+	case 15:
+		options.alpha = nil
 	case:
 		return
 	}
 	result, valid := texture.edit(view.source, options)
 	if !valid {view.status = "Edit failed."; return}
 	defer delete(result.pixels)
-	if !preview_upload(view, r, result.pixels[:]) {view.status = "Texture upload failed."; return}
+	if !preview_upload(
+		view,
+		r,
+		result.pixels[:],
+		result.width,
+		result.height,
+	) {view.status = "Texture upload failed."; return}
 	view.options = options
+	view.texture_dirty =
+		options.flip_x || options.flip_y || options.alpha != nil || options.width > 0
 	if index == 5 {view.zoom = 1}
 	view.status = index == 5 ? "Original restored." : "Export a copy to keep your edits."
 }
@@ -73,6 +117,7 @@ texture_export :: proc(view: ^Preview, as_paa: bool) -> string {
 			message = texture.write_new(path, encoded[:])
 		}
 		if message != "" {return message}
+		view.texture_dirty = false
 		view.exported = fmt.aprintf("Saved %s", os.base(path))
 		return view.exported
 	}

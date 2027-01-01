@@ -81,7 +81,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "CLI failed" }
           $env:SDL_VIDEO_DRIVER = "dummy"
           $env:SDL_RENDER_DRIVER = "software"
-          foreach ($mode in @("--smoke-test", "--texture-smoke", "--dialog-smoke panel.a3dialog")) {
+          'version=54; class Mission { class Entities { class Item0 { id=1; dataType="Waypoint"; position[]={1,2,3}; }; }; };' |
+            Set-Content -Path mission.sqm -Encoding ascii
+          foreach ($mode in @("--smoke-test mission.sqm", "--edit-smoke mission.sqm", "--texture-smoke", "--dialog-smoke panel.a3dialog")) {
             $p = Start-Process .\app\a3-workbench.exe -ArgumentList $mode -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "SDL failed for $mode" }
           }

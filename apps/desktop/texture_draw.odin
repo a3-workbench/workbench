@@ -5,61 +5,159 @@ import "core:fmt"
 import "core:os"
 import sdl "vendor:sdl3"
 
-texture_columns :: proc(w: int) -> int {return clamp((w - 12) / 94, 1, len(Texture_Actions))}
-
-texture_bar_height :: proc(w: int) -> int {
-	cols := texture_columns(w)
-	return 40 + 34 * ((len(Texture_Actions) + cols - 1) / cols)
+// Drawing and pointer hit tests use the same rectangles.
+texture_region :: proc(w, i: int) -> Region {
+	x := w - 236
+	switch i {
+	case 0, 1:
+		return {x + 113 * i, 167, 107, 30}
+	case 2:
+		return {x, 305, 32, 30}
+	case 3:
+		return {x + 102, 305, 32, 30}
+	case 4:
+		return {120, 40, 66, 31}
+	case 5:
+		return {278, 40, 86, 31}
+	case 6, 7:
+		return {x + (i - 6) * 113, 397, 107, 31}
+	case 8:
+		return {9, 40, 85, 31}
+	case 9, 10:
+		return {190 + (i - 9) * 35, 40, 32, 31}
+	case 11, 12, 13, 14:
+		return {x + (i - 11) * 56, 235, 52, 30}
+	case 15:
+		return {x + 140, 305, 80, 30}
+	}
+	return {}
 }
 
 texture_button :: proc(w, index: int) -> (int, int) {
-	cols := texture_columns(w)
-	return 10 + 94 * (index % cols), 34 + 34 * (index / cols)
+	b := texture_region(w, index)
+	return b.x, b.y
 }
 
-texture_toolbar :: proc(view: Preview, r: ^sdl.Renderer, w: int) {
-	dialog_rect(r, 0, 0, w, texture_bar_height(w), 0x24292F)
-	dialog_text(r, 12, 13, os.base(view.path), D_Text, max(0, (w - 250) / 8))
-	alpha := "Source"
-	if a, ok := view.options.alpha.?; ok {alpha = fmt.tprintf("%d", a)}
-	details := fmt.tprintf("%d x %d  Alpha %s", view.source.width, view.source.height, alpha)
-	dialog_text(r, w - 12 - len(details) * 8, 13, details, D_Muted)
-	for name, i in Texture_Actions {
-		x, y := texture_button(w, i)
-		active := i == 0 && view.options.flip_x || i == 1 && view.options.flip_y
-		bg := i >= 6 ? 0x365A73 : 0x343C44
-		dialog_rect(r, x, y, 88, 28, bg)
-		if active {dialog_rect(r, x, y, 88, 28, D_Accent, true)}
-		dialog_text(r, x + (88 - len(name) * 8) / 2, y + 10, name, active ? D_Accent : D_Text)
+texture_size :: proc(v: ^Preview) -> (int, int) {
+	if v.options.width > 0 {return v.options.width, v.options.height}
+	return v.source.width, v.source.height
+}
+
+texture_controls :: proc(v: ^Preview, r: ^sdl.Renderer, w: int) {
+	icons := [len(Texture_Actions)]Icon {
+		.Rotate,
+		.Rotate,
+		.Minus,
+		.Plus,
+		.Maximize,
+		.Undo,
+		.Save,
+		.Save,
+		.Folder,
+		.ZoomOut,
+		.ZoomIn,
+		.Grid,
+		.Grid,
+		.Grid,
+		.Grid,
+		.Image,
+	}
+	for title, i in Texture_Actions {
+		b := texture_region(w, i)
+		active :=
+			i == 0 && v.options.flip_x ||
+			i == 1 && v.options.flip_y ||
+			i == 15 && v.options.alpha == nil
+		if i >= 11 && i <= 14 {
+			scale := 25 << uint(i - 11)
+			tw, th := texture_size(v)
+			active =
+				tw == max(1, (v.source.width * scale + 50) / 100) &&
+				th == max(1, (v.source.height * scale + 50) / 100)
+		}
+		color := Ink
+		bg := Raised
+		if i == 4 || i == 5 || i == 8 || i == 9 || i == 10 {bg = Pane}
+		if inside(b) {bg = Border}
+		if active {bg = Chosen; color = Accent}
+		if i == 7 {bg = 0xA3EFDA if inside(b) else Accent; color = Edge}
+		dialog_rect(r, b.x, b.y, b.w, b.h, bg)
+		with_icon := i >= 2 && i <= 10
+		width := ui_width(title)
+		if with_icon {width += 16 if title == "" else 24}
+		offset := b.x + (b.w - width) / 2
+		if with_icon {icon(r, offset, b.y + 7, icons[i], color); offset += 24}
+		if title != "" {ui_text(r, offset, b.y + 6, title, color)}
 	}
 }
 
-draw_preview :: proc(view: Preview, r: ^sdl.Renderer) -> bool {
-	rw, rh: i32
-	if !sdl.GetRenderOutputSize(r, &rw, &rh) {return false}
-	w, h := int(rw), int(rh)
+texture_toolbar :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) {
+	dialog_rect(r, 0, 0, w, 36, Edge)
+	brand(r, 13, 8)
+	ui_text(r, 46, 9, "A3 Workbench", Ink, true)
+	icon(r, 178, 10, .Image, Accent)
+	ui_text(r, 203, 9, os.base(v.path), Ink, false, w - 355)
+	ui_text(r, w - 119, 9, "Texture editor", Soft)
+	dialog_rect(r, 0, 36, w, 39, Pane)
+	dialog_rect(r, 0, 75, w, 1, Edge)
+	for x in ([2]int{105, 266}) {dialog_rect(r, x, 45, 1, 21, Border)}
+	dialog_rect(r, 0, h - 28, w, 28, Edge)
+	ui_text(r, 12, h - 23, v.status, Soft, false, w - 40)
+	tw, th := texture_size(v)
+	info := fmt.tprintf("%d × %d px", tw, th)
+	ui_text(r, w - 16 - ui_width(info), 46, info, Ink)
+	if w > 640 {
+		ui_text(r, w - 235, 46, fmt.tprintf("Fit × %.2f", v.zoom), Soft)
+	}
+}
+
+texture_inspector :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) {
+	x := w - 252
+	dialog_rect(r, x, 76, 252, h - 104, Pane)
+	dialog_rect(r, x, 76, 1, h - 104, Edge)
+	icon(r, x + 16, 89, .Settings, Soft)
+	ui_text(r, x + 42, 88, "Inspector", Ink, true)
+	dialog_rect(r, x, 114, 252, 1, Edge)
+	ui_text(r, x + 16, 130, "Source", Soft)
+	source := fmt.tprintf("%d × %d px", v.source.width, v.source.height)
+	ui_text(r, w - 16 - ui_width(source), 130, source, Ink)
+	ui_text(r, x + 16, 211, "Resize", Soft)
+	ui_text(r, x + 16, 281, "Alpha", Soft)
+	dialog_rect(r, x + 16, 305, 134, 30, Edge)
+	value := "Auto"
+	if alpha, ok := v.options.alpha.?; ok {value = fmt.tprintf("%d", alpha)}
+	ui_text(r, x + 83 - ui_width(value) / 2, 311, value, Ink)
+	dialog_rect(r, x + 16, 353, 220, 1, Border)
+	ui_text(r, x + 16, 369, "Export a copy", Ink, true)
+	if h > 512 {
+		ui_text(r, x + 16, 440, "Copies stay beside the source.", Soft)
+	}
+	texture_controls(v, r, w)
+}
+
+draw_preview :: proc(view: ^Preview, r: ^sdl.Renderer) -> bool {
+	w, h, ok := display_size(r)
+	if !ok {return false}
 	dialog_color(r, 0x171B20)
 	if !sdl.RenderClear(r) {return false}
-	if view.scene.data != nil {return draw_map(view, r, w, h)}
-	if view.texture == nil {
-		dialog_text(r, 18, 18, view.status)
-		return sdl.RenderPresent(r)
-	}
-	top := texture_bar_height(w)
-	available := h - top - 32
-	if w > 32 && available > 32 {
-		sw, sh := f32(view.source.width), f32(view.source.height)
-		fit := min(f32(w - 32) / sw, f32(available - 32) / sh)
+	if view.texture == nil {return draw_map(view, r, w, h)}
+	desk.count = 0
+	top := 76
+	available := h - top - 28
+	viewport := w - 252
+	if viewport > 48 && available > 48 {
+		tw, th := texture_size(view)
+		sw, sh := f32(tw), f32(th)
+		fit := min(f32(viewport - 48) / sw, f32(available - 48) / sh)
 		width, height := sw * fit * view.zoom, sh * fit * view.zoom
 		rect := sdl.FRect {
-			(f32(w) - width) / 2,
+			(f32(viewport) - width) / 2,
 			f32(top) + (f32(available) - height) / 2,
 			width,
 			height,
 		}
-		// Clip the transparency grid to the visible part of the texture.
-		left, right := max(0, int(rect.x)), min(w, int(rect.x + width))
-		start, end := max(top, int(rect.y)), min(h - 32, int(rect.y + height))
+		left, right := max(0, int(rect.x)), min(viewport, int(rect.x + width))
+		start, end := max(top, int(rect.y)), min(h - 28, int(rect.y + height))
 		dialog_rect(r, left, start, right - left, end - start, 0x343941)
 		for y := start; y < end; y += 16 {
 			for x := left + 16 * (((y - start) / 16) % 2); x < right; x += 32 {
@@ -68,9 +166,7 @@ draw_preview :: proc(view: Preview, r: ^sdl.Renderer) -> bool {
 		}
 		if !sdl.RenderTexture(r, view.texture, nil, &rect) {return false}
 	}
-	texture_toolbar(view, r, w)
-	dialog_rect(r, 0, h - 32, w, 32, 0x24292F)
-	dialog_text(r, 12, h - 20, view.status, D_Text, max(0, (w - 110) / 8))
-	dialog_text(r, w - 92, h - 20, fmt.tprintf("Fit x%.2f", view.zoom), D_Muted)
+	texture_toolbar(view, r, w, h)
+	texture_inspector(view, r, w, h)
 	return sdl.RenderPresent(r)
 }

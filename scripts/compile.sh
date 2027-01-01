@@ -73,4 +73,4 @@ else
   build_windows desktop a3-workbench -mwindows -L"$sdl/lib" -lSDL3
   x86_64-w64-mingw32-objdump -p out/a3-workbench.exe | grep 'DLL Name: SDL3.dll'
 fi
-cp apps/desktop/font/LICENSE-DejaVu.txt out/
+cp apps/desktop/art/LICENSE-*.txt out/

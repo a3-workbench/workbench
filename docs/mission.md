@@ -1,20 +1,83 @@
-# Mission map
+# Mission editor
 
-Open a mission directory or its `mission.sqm` file in the desktop app.
-Drag empty space to pan, scroll to zoom at the pointer and double-click
-to fit all positions. Click a point for its ID and coordinates. Press Tab
-to cycle through overlapping entities. The inset shows the visible area.
+Open `mission.sqm` with Ctrl+O or drop its folder on the window. The editor
+reads text and binary Eden v54 missions. Coordinates are in metres. North
+is at the top of the map.
 
-The read-only grid uses metres, with north at the top. Markers are green,
-triggers purple, waypoints gold and other entities blue. Entities without
-coordinates are omitted. The map uses positions in the file and has no
-terrain layer or simulation of scripted changes. Text and binary Eden v54
-missions are supported within the reader limits below.
+| Action | Control |
+| --- | --- |
+| Find an entity by class, type or ID | Ctrl+F |
+| Cycle through overlapping entities | Tab |
+| Select or move a point | Q or W, then left drag |
+| Snap a drag to metres | G |
+| Cancel a drag or coordinate edit | Esc |
+| Move one metre or ten metres | Arrow key or Shift+Arrow key |
+| Enter a coordinate | Click a value in the inspector, type and press Enter |
+| Copy east, north and elevation | Ctrl+C |
+| Undo or redo | Ctrl+Z or Ctrl+Y |
+| Save a numbered SQM copy | Ctrl+S |
+| Pan or zoom | Middle drag or wheel |
+| Frame selection or fit all | F or Home |
+| Switch between map, terrain and split views | 1, 2 or 3 |
+| Hide or restore both panels | Space |
+| Find commands | Ctrl+K |
+| Change theme | Ctrl+T |
+| Increase, decrease or reset UI scale | Ctrl+Plus, Ctrl+Minus or Ctrl+0 |
+| Show the quick start panel | F1 |
 
-# Text mission editing
+Drag either panel divider to resize it. The overview recenters the view
+when clicked. Panels collapse at narrow widths. UI scale adjusts in 25%
+steps up to 200% within the available space. Settings last for the session.
 
-Create a separate copy with a new position for waypoint 42. Coordinates use
-file order in metres, east, elevation, north.
+## Altis terrain
+
+Drop your installed Arma 3 `Addons` folder into the mission window or set
+`A3WB_ADDONS` to its absolute path before starting Workbench. Open the
+mission from a directory whose name ends in `.Altis`. Other worlds use
+the coordinate grid.
+
+The terrain view reads the local satellite texture archives and the elevation
+grid in `map_altis.pbo`. The editor shades water using the elevation data.
+Drag in the terrain view to orbit, right drag to pan and scroll to change
+distance. In split view each camera navigates independently. Selecting a
+point in either view updates the inspector. Use the map or the inspector
+to move it. The terrain view draws position markers over the terrain.
+Buildings, vegetation, character models and marker occlusion are pending.
+
+## Saving
+
+Workbench creates `mission-edit-1.sqm`, then `mission-edit-2.sqm` and so on.
+It checks for external changes to the source before exporting. It never
+replaces the original. Edits affect positions only. Moving on the map
+preserves the stored elevation. Terrain following, simulation and live
+Eden synchronization are pending. Check the exported file in a separate
+copy of the mission folder before using it in game.
+
+## Mission commands
+
+List positioned entities in a text or binary mission. Each line is a JSON
+object. Coordinates are in metres, ordered east, elevation, north.
+
+```sh
+a3wb entities mission.sqm
+```
+
+```json
+{"id":7,"kind":"Object","object_type":"Example_Scout","position":[100,2,150]}
+```
+
+Move entity 7 and write a new mission file in the original format.
+
+```sh
+a3wb move-entity mission.sqm 7 120 2 170 moved.sqm
+```
+
+Both commands require unique nonnegative IDs on positioned entities.
+The destination must be a new `.sqm` file. Missing targets and invalid
+coordinates fail before writing. Binary coordinates can round to single
+precision. Edits use the values stored in the mission file.
+
+For text missions, use `move-waypoint` to restrict the edit to a waypoint.
 
 ```sh
 a3wb move-waypoint mission.sqm 42 1250 20 750 edited.sqm

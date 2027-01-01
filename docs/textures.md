@@ -2,16 +2,22 @@
 
 ## Desktop
 
-Drop a PNG or PAA file onto the window, or open it with
+Choose **Open**, drop a PNG or PAA file onto the window, or run
 `a3-workbench sign_co.paa`. Scroll to zoom and double-click the image
 to fit it. The checkerboard shows transparency.
 
+Use **Resize** in the inspector to sample the source at 25%, 50%, 100%
+or 200%. Each preset works from the original dimensions, rounded to
+the nearest whole pixel. The toolbar shows the resulting size. Changing
+the zoom does not affect the exported image.
+
 **Flip X** mirrors the image horizontally. **Flip Y** mirrors it vertically.
 The alpha buttons replace the original alpha values with a uniform value,
-starting at 255 and changing by 17 per click. **Reset** restores the pixels
+starting at 255 and changing by 17 per click. **Source** restores the
+original alpha while keeping other changes. **Reset** restores the pixels
 and zoom from when the file opened.
 
-**Export PNG** and **Export PAA** save a numbered copy beside the source,
+Choose **PNG** or **PAA** under **Export a copy** to save a numbered file
 such as `sign_co-edit-1.png`. Export before opening another file or closing
 the window. Edits are held in memory until then. PAA export requires HEMTT.
 

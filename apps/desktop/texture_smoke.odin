@@ -15,7 +15,7 @@ texture_smoke :: proc(r: ^sdl.Renderer) -> bool {
 	if os.write_entire_file(path, fixture) != nil {return false}
 	view: Preview
 	defer destroy_preview(&view)
-	if !open_path(&view, r, path) || !draw_preview(view, r) {return false}
+	if !open_path(&view, r, path) || !draw_preview(&view, r) {return false}
 	event: sdl.Event
 	event.type = .MOUSE_WHEEL
 	event.wheel.y = 1
@@ -23,7 +23,7 @@ texture_smoke :: proc(r: ^sdl.Renderer) -> bool {
 	if view.zoom <= 1 {return false}
 	w, h: i32
 	if !sdl.GetRenderOutputSize(r, &w, &h) {return false}
-	actions := [6]int{0, 1, 2, 6, 6, 5}
+	actions := [8]int{0, 1, 2, 6, 14, 6, 5, 4}
 	for i in actions {
 		x, y := texture_button(int(w), i)
 		event = {}
@@ -32,7 +32,7 @@ texture_smoke :: proc(r: ^sdl.Renderer) -> bool {
 		event.button.x = f32(x + 12)
 		event.button.y = f32(y + 12)
 		preview_event(&view, r, &event)
-		if !draw_preview(view, r) {return false}
+		if !draw_preview(&view, r) {return false}
 	}
 	if view.zoom != 1 ||
 	   view.options.flip_x ||
@@ -42,10 +42,10 @@ texture_smoke :: proc(r: ^sdl.Renderer) -> bool {
 	if !open_path(&view, r, fmt.tprintf("%s/check-edit-2.png", root)) {return false}
 	if open_path(&view, r, fmt.tprintf("%s/absent.png", root)) {return false}
 	p := view.source.pixels
-	if len(p) != 64 || p[0] != 255 || p[60] != 0 || p[62] != 255 || p[63] != 238 {return false}
+	if len(p) != 256 || p[0] != 255 || p[252] != 0 || p[254] != 255 || p[255] != 238 {return false}
 	original, message := texture.load(path)
 	if message != "" {return false}
 	defer delete(original.pixels)
 	if !open_path(&view, r, path) {return false}
-	return original.pixels[2] == 255 && original.pixels[3] == 255 && draw_preview(view, r)
+	return original.pixels[2] == 255 && original.pixels[3] == 255 && draw_preview(&view, r)
 }

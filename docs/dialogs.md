@@ -10,7 +10,9 @@ The parent directory must already exist.
 Add a label, button or edit box from the toolbar. Drag the control to place
 it, or drag its lower right corner to resize it. The 80 by 45 grid maps to
 the player's safe zone. Fonts and colors are approximate. The game uses its
-own control styles.
+own control styles. The Controls list shows the caption and ID of each
+widget. Scroll the list and select a row to reach a control behind another
+one. Click the Caption field to edit it.
 
 | Key | Action |
 | --- | --- |

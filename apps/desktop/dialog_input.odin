@@ -44,6 +44,7 @@ dialog_key :: proc(e: ^Dialog_Editor, key: sdl.KeyboardEvent) {
 	}
 	if key.scancode == .TAB && e.doc.count > 0 {
 		e.index = (e.index + 1) % e.doc.count
+		dialog_reveal(e)
 		return
 	}
 	if e.index < 0 {return}
@@ -67,6 +68,8 @@ dialog_key :: proc(e: ^Dialog_Editor, key: sdl.KeyboardEvent) {
 }
 
 dialog_action :: proc(e: ^Dialog_Editor, button: int) {
+	if !dialog_enabled(e, button) {return}
+	defer dialog_reveal(e)
 	e.status = ""
 	before := e.doc
 	switch button {
@@ -93,13 +96,64 @@ dialog_action :: proc(e: ^Dialog_Editor, button: int) {
 	dialog.remember(&e.history, &before, &e.doc)
 }
 
+dialog_reveal :: proc(e: ^Dialog_Editor) {
+	if e.index >= 0 {e.scroll = clamp(e.scroll, max(0, e.index - 7), e.index)}
+	e.scroll = min(e.scroll, max(0, e.doc.count - 8))
+}
+
+dialog_button :: proc(i: int) -> (int, int) {
+	left := [8]int{14, 106, 203, 319, 404, 491, 606, 699}
+	width := [8]int{90, 95, 102, 83, 85, 96, 89, 125}
+	return left[i], width[i]
+}
+
+dialog_enabled :: proc(e: ^Dialog_Editor, i: int) -> bool {
+	switch i {
+	case 0, 1, 2:
+		return e.doc.count < len(e.doc.items)
+	case 3:
+		return len(e.history.past) > 0
+	case 4:
+		return len(e.history.future) > 0
+	case 5, 8:
+		return e.index >= 0
+	case 7:
+		return e.doc.count > 0
+	}
+	return true
+}
+
+dialog_toolbar_hit :: proc(x, y: int) -> int {
+	if y < 40 || y >= 71 {return -1}
+	for i in 0 ..< 8 {
+		left, width := dialog_button(i)
+		if x >= left && x < left + width {return i}
+	}
+	return -1
+}
+
+dialog_caption_hit :: proc(x, y: int) -> bool {
+	return x >= 856 && x < 1062 && y >= 252 && y < 284
+}
+
+dialog_row :: proc(e: ^Dialog_Editor, x, y: int) -> int {
+	if x < 839 || x >= 1074 || y < 344 || y >= 576 {return -1}
+	row := e.scroll + (y - 344) / 29
+	return row if row < e.doc.count else -1
+}
+
 dialog_pointer_down :: proc(e: ^Dialog_Editor, x, y: int) {
-	if x >= 24 && x < 824 && y >= 14 && y < 46 {
-		dialog_action(e, (x - 24) / 100)
+	if action := dialog_toolbar_hit(x, y); action >= 0 {
+		dialog_action(e, action)
 		return
 	}
-	if x >= 856 && x < 1060 && y >= 262 && y < 294 {
+	if dialog_caption_hit(x, y) {
 		dialog_action(e, 8)
+		return
+	}
+	if row := dialog_row(e, x, y); row >= 0 {
+		e.index = row
+		e.status = ""
 		return
 	}
 	if x < 24 || x >= 824 || y < 80 || y >= 530 {return}
@@ -110,6 +164,7 @@ dialog_pointer_down :: proc(e: ^Dialog_Editor, x, y: int) {
 		dx, dy := x - 24 - 10 * w.x, y - 80 - 10 * w.y
 		if dx < 0 || dx >= 10 * w.w || dy < 0 || dy >= 10 * w.h {continue}
 		e.index = i
+		dialog_reveal(e)
 		e.before = e.doc
 		e.dragging = true
 		e.drag_x = x

@@ -6,11 +6,12 @@ import "core:fmt"
 import "core:os"
 import sdl "vendor:sdl3"
 
-D_Text :: 0xE9EDF0
-D_Muted :: 0xABB6C4
-D_Accent :: 0x87C8FF
+D_Text :: Ink
+D_Muted :: Soft
+D_Accent :: Accent
 
-dialog_color :: proc(r: ^sdl.Renderer, rgb: int) {
+dialog_color :: proc(r: ^sdl.Renderer, color: int) {
+	rgb := theme_color(color)
 	sdl.SetRenderDrawColor(r, u8(rgb >> 16), u8(rgb >> 8), u8(rgb), 255)
 }
 
@@ -25,56 +26,30 @@ dialog_control :: proc(r: ^sdl.Renderer, w: ^dialog.Widget, selected: bool) {
 	x, y, width, height := 24 + 10 * w.x, 80 + 10 * w.y, 10 * w.w, 10 * w.h
 	switch w.kind {
 	case .Button:
-		dialog_rect(r, x, y, width, height, 0x385C72)
+		dialog_rect(r, x, y, width, height, Chosen if selected else 0x38434E)
 	case .Edit:
-		dialog_rect(r, x, y, width, height, 0x14181C)
+		dialog_rect(r, x, y, width, height, Edge)
 	case .Label:
 	}
-	dialog_rect(r, x, y, width, height, D_Accent if selected else 0x53606A, true)
+	dialog_rect(r, x, y, width, height, Accent if selected else 0x54606B, true)
 	caption := dialog.label(w)
 	offset := 8
-	if w.kind == .Button {offset = max(8, (width - len(caption) * 8) / 2)}
-	dialog_text(r, x + offset, y + (height - 8) / 2, caption, D_Text, (width - 16) / 8)
-	if selected {dialog_rect(r, x + width - 10, y + height - 10, 10, 10, D_Accent)}
+	bold := w.kind == .Button
+	if bold {offset = max(8, (width - ui_width(caption, true)) / 2)}
+	ui_text(r, x + offset, y + (height - 18) / 2, caption, Ink, bold, width - 16)
 }
 
-dialog_inspector :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) {
-	dialog_rect(r, 838, 0, 242, 612, 0x24292F)
-	dialog_text(r, 856, 26, "Properties")
-	dialog_rect(r, 856, 58, 204, 1, 0x39414A)
-	dialog_text(r, 856, 80, "Control", D_Muted)
-	if e.index >= 0 {
-		w := &e.doc.items[e.index]
-		dialog_text(r, 856, 102, dialog.Base[w.kind])
-		dialog_text(r, 856, 128, fmt.tprintf("IDC   %d", w.id))
-		dialog_text(r, 856, 158, fmt.tprintf("X     %-7d Y    %d", w.x, w.y))
-		dialog_text(r, 856, 180, fmt.tprintf("W     %-7d H    %d", w.w, w.h))
-		dialog_text(r, 856, 216, "Text", D_Muted)
-		text := dialog.label(w)
-		if len(text) > 24 {text = text[len(text) - 24:]}
-		dialog_text(r, 856, 236, text, D_Accent if e.editing else D_Text)
-		dialog_rect(r, 856, 262, 204, 32, 0x343C44)
-		dialog_text(r, 868, 274, "Edit text          F2")
-	} else {
-		dialog_text(r, 856, 102, "No selection")
-	}
-	dialog_text(r, 856, 380, "Keyboard", D_Muted)
-	lines := []string {
-		"Tab     Next control",
-		"Arrows  Move",
-		"Ctrl Z  Undo",
-		"Ctrl Y  Redo",
-		"Ctrl S  Save",
-		"Ctrl E  Export HPP",
-	}
-	for line, i in lines {dialog_text(r, 856, 404 + 20 * i, line)}
-	dialog_text(r, 856, 568, fmt.tprintf("%d of 48 controls", e.doc.count), D_Muted)
-}
-
-dialog_draw :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) -> bool {
-	dialog_color(r, 0x171B20)
-	if !sdl.RenderClear(r) {return false}
-	names := []string {
+dialog_toolbar :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) {
+	dialog_rect(r, 0, 0, 1080, 36, Edge)
+	brand(r, 13, 8)
+	ui_text(r, 46, 9, "A3 Workbench", Ink, true)
+	icon(r, 182, 10, .Layout, Soft)
+	ui_text(r, 205, 9, "Dialog editor", Soft)
+	ui_text(r, 380, 9, os.base(e.path), Ink, false, 350)
+	if e.doc != e.saved {ui_text(r, 744, 9, "Modified", Gold)}
+	dialog_rect(r, 0, 36, 838, 39, Pane)
+	actions := [8]Icon{.Plus, .Plus, .Plus, .Undo, .Redo, .Trash, .Save, .File}
+	titles := []string {
 		"Label",
 		"Button",
 		"Edit box",
@@ -84,21 +59,122 @@ dialog_draw :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) -> bool {
 		"Save",
 		"Export HPP",
 	}
-	for name, i in names {
-		x := 24 + i * 100
-		dialog_rect(r, x, 14, 96, 32, 0x2B323B)
-		dialog_text(r, x + (96 - len(name) * 8) / 2, 26, name)
+	for title, i in titles {
+		x, width := dialog_button(i)
+		enabled := dialog_enabled(e, i)
+		hover := enabled && dialog_toolbar_hit(e.mouse_x, e.mouse_y) == i
+		fg := Ink if enabled else Dim
+		if i == 7 && enabled {
+			dialog_rect(r, x, 40, width, 31, 0x326154 if hover else Chosen)
+			fg = Accent
+		} else if hover {dialog_rect(r, x, 40, width, 31, Border)}
+		icon(r, x + 8, 47, actions[i], fg)
+		ui_text(r, x + 31, 46, title, fg)
 	}
-	dialog_text(r, 24, 60, os.base(e.path), D_Muted, 70)
-	if e.doc != e.saved {dialog_text(r, 740, 60, "Modified", D_Accent)}
-	dialog_rect(r, 24, 80, 800, 450, 0x20262C)
-	for i in 0 ..= 80 {dialog_rect(r, 24 + i * 10, 80, 1, 450, 0x313941 if i % 5 == 0 else 0x272E35)}
-	for i in 0 ..= 45 {dialog_rect(r, 24, 80 + i * 10, 800, 1, 0x313941 if i % 5 == 0 else 0x272E35)}
+	dialog_rect(r, 310, 44, 1, 22, Border)
+	dialog_rect(r, 594, 44, 1, 22, Border)
+}
+
+dialog_caption :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer, w: ^dialog.Widget) {
+	ui_text(r, 856, 228, "Caption", Soft)
+	if !e.editing {ui_text(r, 1042, 228, "F2", Soft)}
+	dialog_rect(r, 856, 252, 206, 32, Edge)
+	focus := e.editing || dialog_caption_hit(e.mouse_x, e.mouse_y)
+	dialog_rect(r, 856, 252, 206, 32, Accent if focus else Border, true)
+	text := dialog.label(w)
+	if e.editing {
+		for ui_width(text) > 184 {text = text[1:]}
+		dialog_rect(r, 866 + ui_width(text), 260, 1, 16, Accent)
+	}
+	ui_text(r, 866, 259, text, Ink, false, 186)
+}
+
+dialog_inspector :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) {
+	dialog_rect(r, 838, 36, 242, 548, Pane)
+	dialog_rect(r, 838, 36, 1, 548, Edge)
+	icon(r, 856, 48, .Settings, Soft)
+	ui_text(r, 880, 47, "Properties", Ink, true)
+	dialog_rect(r, 839, 74, 241, 1, Edge)
+	if e.index >= 0 {
+		w := &e.doc.items[e.index]
+		ui_text(r, 856, 90, dialog.Base[w.kind], Ink, true)
+		ui_text(r, 982, 90, fmt.tprintf("IDC %d", w.id), Soft)
+		labels := [4]string{"X", "Y", "Width", "Height"}
+		values := [4]int{w.x, w.y, w.w, w.h}
+		for label, i in labels {
+			x, y := 856 + (i % 2) * 108, 124 + (i / 2) * 47
+			ui_text(r, x, y, label, Soft)
+			ui_text(r, x, y + 19, fmt.tprintf("%d", values[i]), Ink, true)
+		}
+		dialog_caption(e, r, w)
+	} else {
+		ui_text(r, 856, 96, "No selection", Soft)
+		if e.doc.count > 0 {ui_text(r, 856, 125, "Tab selects the next control.", Soft)}
+	}
+	dialog_rect(r, 839, 304, 241, 1, Edge)
+	icon(r, 856, 317, .Layers, Soft)
+	ui_text(r, 880, 316, "Controls", Ink, true)
+	count := fmt.tprintf("%d of 48", e.doc.count)
+	ui_text(r, 1062 - ui_width(count), 316, count, Soft)
+	dialog_list(e, r)
+}
+
+dialog_list :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) {
+	first := e.scroll
+	for i in first ..< min(first + 8, e.doc.count) {
+		w := &e.doc.items[i]
+		y := 344 + 29 * (i - first)
+		selected := i == e.index
+		if selected || dialog_row(e, e.mouse_x, e.mouse_y) == i {
+			dialog_rect(r, 839, y, 241, 29, Chosen if selected else Raised)
+			if selected {dialog_rect(r, 839, y, 3, 29, Accent)}
+		}
+		fg := Accent if selected else Ink
+		ui_text(r, 856, y + 5, fmt.tprintf("%d", w.id), Soft)
+		text := dialog.label(w)
+		if text == "" {text = dialog.Base[w.kind]}
+		ui_text(r, 912, y + 5, text, fg, false, 147)
+	}
+	if e.doc.count > 8 {
+		dialog_rect(r, 1074, 344 + 232 * first / e.doc.count, 3, 232 * 8 / e.doc.count, Dim)
+	}
+}
+
+dialog_canvas :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) {
+	dialog_rect(r, 24, 80, 800, 450, 0x1C2126)
+	for i in 0 ..= 80 {dialog_rect(r, 24 + i * 10, 80, 1, 450, 0x323B43 if i % 5 == 0 else 0x272E35)}
+	for i in 0 ..= 45 {dialog_rect(r, 24, 80 + i * 10, 800, 1, 0x323B43 if i % 5 == 0 else 0x272E35)}
+	dialog_rect(r, 23, 79, 802, 452, Border, true)
 	for i in 0 ..< e.doc.count {dialog_control(r, &e.doc.items[i], e.index == i)}
-	if e.doc.count ==
-	   0 {dialog_text(r, 244, 300, "Add a label, button or edit box to begin.", D_Muted)}
-	dialog_text(r, 24, 550, "Drag to move. Resize from the lower right corner.", D_Muted)
-	dialog_text(r, 24, 574, e.status, D_Accent)
+	if e.index >= 0 {
+		w := e.doc.items[e.index]
+		x, y := 24 + w.x * 10, 80 + w.y * 10
+		dialog_rect(r, x, y, w.w * 10, w.h * 10, Accent, true)
+		dialog_rect(r, x + w.w * 10 - 10, y + w.h * 10 - 10, 10, 10, Accent)
+	}
+	if e.doc.count == 0 {
+		hint := "Add a label, button or edit box from the toolbar."
+		ui_text(r, 424 - ui_width(hint) / 2, 296, hint, Soft)
+	}
+}
+
+dialog_draw :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) -> bool {
+	dialog_color(r, Edge)
+	if !sdl.RenderClear(r) {return false}
+	dialog_toolbar(e, r)
+	dialog_canvas(e, r)
 	dialog_inspector(e, r)
+	icon(r, 24, 548, .Grid, Soft)
+	ui_text(r, 48, 547, "80 x 45", Soft)
+	if e.index >= 0 {
+		icon(r, 166, 548, .Move, Soft)
+		ui_text(r, 190, 547, "Drag to move. Resize from the lower right corner.", Soft)
+	}
+	dialog_rect(r, 0, 584, 1080, 28, Pane)
+	line := e.status
+	if line ==
+	   "" {line = "Ctrl S   Save layout        Ctrl E   Export HPP        Ctrl Z   Undo        Ctrl Y   Redo"}
+	ui_text(r, 24, 589, line, Soft if e.status == "" else Accent, false, 804)
+	ui_text(r, 856, 589, "Display ID 7100", Soft)
 	return sdl.RenderPresent(r)
 }

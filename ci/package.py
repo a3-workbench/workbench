@@ -15,7 +15,8 @@ def package(target):
     files = TARGETS[target] + [
         "LICENSE-Odin.txt",
         "LICENSE-SDL3.txt",
-        "LICENSE-DejaVu.txt",
+        "LICENSE-Adwaita.txt",
+        "LICENSE-Icons.txt",
         "LICENSE-HEMTT.txt",
         "HEMTT-source.tar.gz",
     ]

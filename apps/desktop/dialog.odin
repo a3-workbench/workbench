@@ -13,6 +13,7 @@ Dialog_Editor :: struct {
 	window:                                       ^sdl.Window,
 	path, hpp:                                    string,
 	index:                                        int,
+	mouse_x, mouse_y, scroll:                     int,
 	drag_x, drag_y:                               int,
 	exists, dragging, resizing, editing, closing: bool,
 	status:                                       string,
@@ -80,7 +81,7 @@ dialog_export :: proc(e: ^Dialog_Editor) -> bool {
 }
 
 dialog_smoke :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) -> bool {
-	dialog_action(e, 1)
+	dialog_pointer_down(e, 142, 52)
 	dialog_pointer_down(e, 85, 125)
 	dialog_drag(e, 145, 175)
 	dialog_commit(e)
@@ -108,7 +109,17 @@ dialog_event :: proc(e: ^Dialog_Editor, ev: ^sdl.Event) -> bool {
 			dialog_pointer_down(e, int(ev.button.x), int(ev.button.y))
 		}
 	case .MOUSE_MOTION:
+		e.mouse_x, e.mouse_y = int(ev.motion.x), int(ev.motion.y)
 		if e.dragging {dialog_drag(e, int(ev.motion.x), int(ev.motion.y))}
+	case .MOUSE_WHEEL:
+		if e.mouse_x >= 839 && e.mouse_y >= 344 && e.mouse_y < 576 {
+			delta := ev.wheel.y
+			if ev.wheel.direction == .FLIPPED {delta = -delta}
+			if delta != 0 {
+				step := 1 if delta < 0 else -1
+				e.scroll = clamp(e.scroll + step, 0, max(0, e.doc.count - 8))
+			}
+		}
 	case .MOUSE_BUTTON_UP:
 		if e.dragging && ev.button.button == sdl.BUTTON_LEFT {dialog_commit(e)}
 	case .WINDOW_FOCUS_LOST:

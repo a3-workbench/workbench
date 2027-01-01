@@ -19,4 +19,10 @@ These are structural checks. The reader does not resolve references, check
 addon availability, export text or change any file. Other encoders, versions
 and nonempty enum tables may produce valid files outside this subset.
 
+For position edits, `rap.with_positions` works on an owned copy and
+reparses it. It changes only the numeric fields of the requested axes.
+Integer coordinates remain integers when possible. Fractional coordinates
+use the format's 32-bit floats. The [mission editor](mission.md) checks
+the decoded positions and metadata before creating a separate file.
+
 Run `odin test core/rap` in the build container. The test fixture is synthetic.

@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MPL-2.0
+package main
+
+import "core:fmt"
+import "core:os"
+import sdl "vendor:sdl3"
+
+map_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
+	m := &v.scene
+	if len(m.points) == 0 {return true}
+	a := layout()
+	execute(v, .Row, 0)
+	old := m.points[0].position
+	map_key(v, sdl.KeyboardEvent{scancode = .RIGHT})
+	if m.points[0].position.x != old.x + 1 || !map_dirty(m^) {return false}
+	execute(v, .Undo)
+	if m.points[0].position != old || map_dirty(m^) {return false}
+	execute(v, .Redo)
+	execute(v, .Undo)
+	execute(v, .Move)
+	m.center = {old.x, old.z}
+	desk.x = a.x + a.w / 2; desk.y = a.y + a.h / 2
+	ev: sdl.Event
+	ev.type = .MOUSE_BUTTON_DOWN; ev.button.button = sdl.BUTTON_LEFT
+	map_pointer(m, &ev, a)
+	if !m.dragging {return false}
+	desk.x += 20
+	ev.type = .MOUSE_MOTION
+	map_pointer(m, &ev, a)
+	map_finish(m)
+	if !map_dirty(m^) {return false}
+	execute(v, .Undo)
+	execute(v, .Fit)
+	execute(v, .Palette)
+	desk.query = "toggle grid"
+	if !draw_preview(v, r) || desk.count != 1 || desk.buttons[0].cmd != .Grid {return false}
+	ev = {}
+	ev.type = .KEY_DOWN
+	ev.key.scancode = .RETURN
+	input_event(v, &ev)
+	if desk.grid || desk.typing != .None {return false}
+	execute(v, .Grid)
+	execute(v, .Scale_Up)
+	execute(v, .Theme)
+	if !draw_preview(v, r) {return false}
+	execute(v, .Theme)
+	execute(v, .Scale_Reset)
+	if len(desk.heights) > 0 && altis(v) {
+		execute(v, .Split)
+		if !draw_preview(v, r) {return false}
+		execute(v, .Map_View)
+	}
+	return m.points[0].position == old && !map_dirty(m^) && draw_preview(v, r)
+}
+
+// Work on a private copy to exercise numbered saves and conflict detection.
+save_smoke :: proc(v: ^Preview) -> bool {
+	if len(v.scene.points) == 0 {return false}
+	root, err := os.make_directory_temp("", "workbench-map-", context.temp_allocator)
+	if err != nil {return false}
+	defer os.remove_all(root)
+	source := fmt.tprintf("%s/mission.sqm", root)
+	first := fmt.tprintf("%s/mission-edit-1.sqm", root)
+	second := fmt.tprintf("%s/mission-edit-2.sqm", root)
+	if os.write_entire_file(source, v.scene.data) != nil {return false}
+	scratch := Preview{}
+	defer destroy_preview(&scratch)
+	if !open_map(&scratch, source) {return false}
+	execute(&scratch, .Row, 0)
+	execute(&scratch, .Coordinate, 0)
+	desk.query = "123.25"
+	ev: sdl.Event
+	ev.type = .KEY_DOWN
+	ev.key.scancode = .RETURN
+	input_event(&scratch, &ev)
+	if scratch.scene.points[0].position.x != 123.25 {return false}
+	execute(&scratch, .Save)
+	if map_dirty(scratch.scene) || !os.is_file(first) {return false}
+	execute(&scratch, .Adjust, 3)
+	execute(&scratch, .Save)
+	if !os.is_file(second) || map_dirty(scratch.scene) {return false}
+	execute(&scratch, .Undo)
+	if os.write_entire_file(source, []u8{0}) != nil {return false}
+	execute(&scratch, .Save)
+	if !map_dirty(scratch.scene) ||
+	   os.exists(fmt.tprintf("%s/mission-edit-3.sqm", root)) {return false}
+	if !open_map(&scratch, first) || scratch.scene.points[0].position.x != 123.25 {return false}
+	if !open_map(&scratch, second) {return false}
+	expected := v.scene.points[0].position.z + 1
+	actual := scratch.scene.points[0].position.z
+	return actual == expected || actual == f64(f32(expected))
+}

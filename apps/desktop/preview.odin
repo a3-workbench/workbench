@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/history"
 import "../../core/paa"
 import tex "../../core/texture"
 import "../../core/workspace"
@@ -13,6 +14,7 @@ Preview :: struct {
 	texture:        ^sdl.Texture,
 	source:         paa.Image,
 	options:        tex.Edit,
+	texture_dirty:  bool,
 	path, exported: string,
 	zoom:           f32,
 	status:         string,
@@ -21,6 +23,7 @@ Preview :: struct {
 destroy_preview :: proc(view: ^Preview) {
 	if view.texture != nil {sdl.DestroyTexture(view.texture)}
 	delete(view.source.pixels)
+	history.destroy(&view.scene.history)
 	delete(view.scene.data)
 	delete(view.scene.points)
 	delete(view.path)
@@ -28,8 +31,15 @@ destroy_preview :: proc(view: ^Preview) {
 	view^ = {}
 }
 
-preview_upload :: proc(view: ^Preview, r: ^sdl.Renderer, pixels: []u8) -> bool {
+preview_upload :: proc(
+	view: ^Preview,
+	r: ^sdl.Renderer,
+	pixels: []u8,
+	width := 0,
+	height := 0,
+) -> bool {
 	w, h := view.source.width, view.source.height
+	if width > 0 && height > 0 {w, h = width, height}
 	next := sdl.CreateTexture(r, .RGBA32, .STATIC, i32(w), i32(h))
 	if next == nil {return false}
 	if !sdl.UpdateTexture(next, nil, raw_data(pixels), i32(w * 4)) ||
@@ -77,13 +87,24 @@ open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 		return false
 	}
 	destroy_preview(view)
+	view.scene = Mission_Map {
+		selected = -1,
+		zoom     = 1,
+	}; desk.mode = .Map_View; desk.satellite = false
 	view.status = status
 	return true
 }
 
 preview_event :: proc(view: ^Preview, r: ^sdl.Renderer, event: ^sdl.Event) {
-	if view.scene.data != nil {map_event(&view.scene, r, event); return}
-	if view.texture == nil {return}
+	if event.type == .KEY_DOWN && appearance_key(event.key) {return}
+	if view.texture == nil {desk_event(view, r, event); return}
+	if event.type == .MOUSE_MOTION {
+		if sdl.ConvertEventToRenderCoordinates(r, event) {
+			desk.x = int(event.motion.x)
+			desk.y = int(event.motion.y)
+		}
+		return
+	}
 	if event.type == .MOUSE_WHEEL {
 		y := event.wheel.y
 		if event.wheel.direction == .FLIPPED {y = -y}
@@ -92,18 +113,8 @@ preview_event :: proc(view: ^Preview, r: ^sdl.Renderer, event: ^sdl.Event) {
 	}
 	if event.type != .MOUSE_BUTTON_DOWN || event.button.button != sdl.BUTTON_LEFT {return}
 	if !sdl.ConvertEventToRenderCoordinates(r, event) {return}
-	w, h: i32
-	if !sdl.GetRenderOutputSize(r, &w, &h) {return}
+	w, h, ok := display_size(r)
+	if !ok {return}
 	x, y := int(event.button.x), int(event.button.y)
-	if y >= texture_bar_height(int(w)) {
-		if event.button.clicks == 2 {view.zoom = 1}
-		return
-	}
-	for _, i in Texture_Actions {
-		bx, by := texture_button(int(w), i)
-		if x >= bx && x < bx + 88 && y >= by && y < by + 28 {
-			texture_action(view, r, i)
-			return
-		}
-	}
+	texture_click(view, r, int(w), int(h), x, y, int(event.button.clicks))
 }
