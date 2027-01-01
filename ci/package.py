@@ -17,6 +17,7 @@ def package(target):
         "LICENSE-SDL3.txt",
         "LICENSE-Adwaita.txt",
         "LICENSE-Icons.txt",
+        "workbench.svg",
         "LICENSE-HEMTT.txt",
         "HEMTT-source.tar.gz",
     ]

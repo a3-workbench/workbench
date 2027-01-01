@@ -141,3 +141,26 @@ SERVER
   bin/a3wb wiki -rebuild-index 2>err || status=$?
   [[ $status == 2 ]]
 )
+
+export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software
+printf 'v 0 0 0\nv 1 0 0\nv 1 1 0\nf 1 2 3\n' >test.obj
+out/a3-workbench --smoke-test test.obj
+out/a3wb new-mission fresh.sqm
+out/a3wb place fresh.sqm Land_Cargo20_blue_F 123.25 4.5 678.75 props.sqm
+out/a3wb entities props.sqm | grep -F Land_Cargo20_blue_F
+if out/a3wb new-mission props.sqm; then exit 1; fi
+if out/a3wb place fresh.sqm 'bad"class' 1 2 3 invalid-prop.sqm; then exit 1; fi
+test ! -e invalid-prop.sqm
+out/a3-workbench --smoke-test props.sqm
+python3 - <<'PY'
+import wave
+with wave.open("clip.wav", "wb") as stream:
+    stream.setparams((2, 2, 44100, 0, "NONE", "none"))
+    stream.writeframes(bytes(range(252)) * 700)
+PY
+out/a3-workbench --smoke-test clip.wav
+out/a3wb audio clip.wav cut.wav --start-ms 200 --end-ms 700 --mono --normalize --gain-db -3
+test -s cut.wav
+out/a3wb place props.sqm EmptyDetectorAreaR50 125 2 900 zones.sqm
+out/a3wb entities zones.sqm | grep -F Trigger
+out/a3-workbench --smoke-test zones.sqm

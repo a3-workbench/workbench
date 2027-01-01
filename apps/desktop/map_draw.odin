@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/names"
 import "../../core/terrain"
 import "core:fmt"
 import "core:math"
@@ -34,6 +35,9 @@ load_world :: proc(r: ^sdl.Renderer, extra := "") {
 	}
 	for path in paths {
 		if path == "" || !os.is_file(fmt.tprintf("%s/map_altis.pbo", path)) {continue}
+		names.destroy(&display_names)
+		display_names = names.load(path)
+		load_previews(path)
 		load_altis_texture(r, path)
 		return
 	}
@@ -76,6 +80,7 @@ ground :: proc(r: ^sdl.Renderer, a: Region, center: [2]f64, scale: f64, satellit
 		f32(size),
 		f32(size),
 	}
+	sdl.SetTextureScaleMode(desk.background, .NEAREST if desk.prefs.filter == 1 else .LINEAR)
 	sdl.RenderTexture(r, desk.background, nil, &dest)
 }
 
@@ -90,7 +95,8 @@ grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
 	east := math.ceil(left / spacing) * spacing
 	north := math.floor(top / spacing) * spacing
 	sdl.SetRenderDrawBlendMode(r, sdl.BLENDMODE_BLEND)
-	sdl.SetRenderDrawColor(r, 184, 205, 213, 42)
+	opacity := [3]u8{42, 75, 22}
+	sdl.SetRenderDrawColor(r, 184, 205, 213, opacity[desk.prefs.grid])
 	for x := (east - left) * scale; x < f64(a.w); x += step {
 		sdl.RenderLine(r, f32(a.x) + f32(x), f32(a.y), f32(a.x) + f32(x), f32(a.y + a.h))
 	}
@@ -101,34 +107,6 @@ grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
 	return spacing
 }
 
-overview :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region, x, w: int) {
-	m := &v.scene
-	b := Region{x + 13, desk.h - 222, w - 26, 180}
-	ui_text(r, b.x, b.y - 28, "Overview", Soft, true)
-	small := min(f64(b.w - 20) / max(50, m.span.x), f64(b.h - 20) / max(50, m.span.y))
-	sdl.SetRenderClipRect(r, &sdl.Rect{i32(b.x), i32(b.y), i32(b.w), i32(b.h)})
-	ground(r, b, m.origin, small, desk.satellite)
-	for p, i in m.points {
-		xx, yy := project(p, m.origin, small, b.w, b.h)
-		dialog_rect(
-			r,
-			b.x + xx - 2,
-			b.y + yy - 2,
-			4,
-			4,
-			Gold if i == m.selected else point_color(p.kind),
-		)
-	}
-	cx := f64(b.w / 2) + (m.center.x - m.origin.x) * small
-	cy := f64(b.h / 2) - (m.center.y - m.origin.y) * small
-	ratio := small / map_scale(m, a.w, a.h)
-	hw, hh := f64(a.w) * ratio / 2, f64(a.h) * ratio / 2
-	l, t := int(clamp(cx - hw, 0, f64(b.w - 1))), int(clamp(cy - hh, 0, f64(b.h - 1)))
-	right, bottom := int(clamp(cx + hw, 0, f64(b.w - 1))), int(clamp(cy + hh, 0, f64(b.h - 1)))
-	if right > l && bottom > t {dialog_rect(r, b.x + l, b.y + t, right - l, bottom - t, Ink, true)}
-	sdl.SetRenderClipRect(r, nil)
-	register(b, .Overview)
-}
 
 draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	desk.w = w; desk.h = h; desk.count = 0
@@ -139,6 +117,7 @@ draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	outline(r, &view.scene, frame.x)
 	inspector(r, view, frame)
 	bottom_bar(r, view, map_area(frame))
+	placement_cursor(r, frame)
 	overlays(r, view)
 	return sdl.RenderPresent(r)
 }
@@ -151,10 +130,10 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 	spacing := grid(r, m, a, scale)
 	for p, i in m.points {
 		x, y := project(p, m.center, scale, a.w, a.h)
+		draw_extent(r, p, x + a.x, y + a.y, scale, i == m.selected)
 		if x < 0 || y < 0 || x > a.w || y > a.h || i == m.selected {continue}
 		x += a.x; y += a.y
-		dialog_rect(r, x - 6, y - 6, 13, 13, Edge)
-		dialog_rect(r, x - 4, y - 4, 9, 9, point_color(p.kind))
+		draw_symbol(r, p, x, y, false)
 	}
 	if m.selected >= 0 {
 		p := m.points[m.selected]
@@ -164,10 +143,11 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 			dialog_rect(r, x - 11, y - 11, 23, 23, Edge)
 			dialog_rect(r, x - 11, y - 11, 23, 23, Gold, true)
 			icon(r, x - 8, y - 8, entity_icon(p), Gold)
-			label := fmt.tprintf("%s %d", p.kind, p.id)
-			lx := x + 16 if x + ui_width(label) + 36 < a.x + a.w else x - ui_width(label) - 32
-			dialog_rect(r, lx, y - 12, ui_width(label) + 16, 24, Edge)
-			ui_text(r, lx + 8, y - 9, label, Ink)
+			label := entity_name(p)
+			lw := min(ui_width(label), max(1, a.w / 2 - 40))
+			lx := x + 16 if x + lw + 36 < a.x + a.w else x - lw - 32
+			dialog_rect(r, lx, y - 12, lw + 16, 24, Edge)
+			ui_text(r, lx + 8, y - 9, label, Ink, false, lw)
 		}
 	}
 	y := a.y + a.h - 42

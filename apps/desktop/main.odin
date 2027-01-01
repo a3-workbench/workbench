@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/names"
 import "core:fmt"
 import "core:os"
 import sdl "vendor:sdl3"
@@ -19,12 +20,8 @@ run :: proc() -> bool {
 	window := sdl.CreateWindow("A3 Workbench", 1440, 900, {.RESIZABLE, .HIGH_PIXEL_DENSITY})
 	if window == nil {return false}
 	defer sdl.DestroyWindow(window)
+	window_icon(window)
 	sdl.SetWindowMinimumSize(window, 640, 600)
-	renderer := sdl.CreateRenderer(window, nil)
-	if renderer == nil {return false}
-	defer sdl.DestroyRenderer(renderer)
-	if !ui_load(renderer) {return false}
-	defer ui_destroy()
 	desk = Desk {
 		window    = window,
 		left      = 246,
@@ -35,6 +32,35 @@ run :: proc() -> bool {
 	}
 
 
+	save_options :=
+		len(os.args) == 1 ||
+		(os.args[1] != "--smoke-test" &&
+				os.args[1] != "--edit-smoke" &&
+				os.args[1] != "--texture-smoke" &&
+				os.args[1] != "--dialog-smoke")
+	if save_options {restore_preferences()}
+	renderer := create_renderer(window)
+	if renderer == nil {return false}
+	defer sdl.DestroyRenderer(renderer)
+	if !ui_load(renderer) {return false}
+	defer ui_destroy()
+	if !load_brand(renderer) {return false}
+	ok := run_editor(window, renderer)
+	if save_options {store_preferences()}
+	return ok
+}
+
+create_renderer :: proc(window: ^sdl.Window) -> ^sdl.Renderer {
+	if os.get_env("SDL_RENDER_DRIVER", context.temp_allocator) != "" {
+		return sdl.CreateRenderer(window, nil)
+	}
+	drivers := [4]cstring{"vulkan,opengl,software", "vulkan", "opengl", "software"}
+	r := sdl.CreateRenderer(window, drivers[desk.prefs.driver])
+	if r == nil {r = sdl.CreateRenderer(window, nil)}
+	return r
+}
+
+run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 	if len(os.args) == 3 && (os.args[1] == "--dialog" || os.args[1] == "--dialog-smoke") {
 		return run_dialog(window, renderer, os.args[2], os.args[1] == "--dialog-smoke")
 	}
@@ -44,6 +70,8 @@ run :: proc() -> bool {
 	}
 	load_world(renderer)
 	defer delete(desk.heights)
+	defer names.destroy(&display_names)
+	defer destroy_previews()
 	defer if desk.background != nil {sdl.DestroyTexture(desk.background)}
 	view := Preview {
 		scene = Mission_Map {
@@ -74,6 +102,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 	closing := false
 	for {
 		if !draw_preview(view, renderer) {return false}
+		if smoke && view.model.active {return model_smoke(view, renderer)}
 		if smoke {return map_smoke(view, renderer)}
 		free_all(context.temp_allocator)
 		event: sdl.Event
@@ -90,7 +119,14 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 		}
 		if path, handled := picker_result(&event); handled {
-			if path != "" {open_document(view, renderer, path); delete(path)}
+			if path != "" {
+				if creating_mission() {
+					create_mission(view, path)
+				} else {
+					open_document(view, renderer, path)
+				}
+				delete(path)
+			}
 			continue
 		}
 		#partial switch event.type {

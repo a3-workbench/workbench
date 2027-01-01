@@ -16,6 +16,7 @@ Summary :: struct {
 }
 
 Reader :: struct {
+	layout:   ^Layout,
 	data:     string,
 	at:       int,
 	err:      Error,

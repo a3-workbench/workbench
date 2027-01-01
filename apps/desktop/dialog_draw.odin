@@ -42,7 +42,7 @@ dialog_control :: proc(r: ^sdl.Renderer, w: ^dialog.Widget, selected: bool) {
 dialog_toolbar :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) {
 	dialog_rect(r, 0, 0, 1080, 36, Edge)
 	brand(r, 13, 8)
-	ui_text(r, 46, 9, "A3 Workbench", Ink, true)
+	ui_text(r, 43, 9, "Workbench", Ink, true)
 	icon(r, 182, 10, .Layout, Soft)
 	ui_text(r, 205, 9, "Dialog editor", Soft)
 	ui_text(r, 380, 9, os.base(e.path), Ink, false, 350)

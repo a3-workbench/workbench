@@ -94,7 +94,7 @@ texture_controls :: proc(v: ^Preview, r: ^sdl.Renderer, w: int) {
 texture_toolbar :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) {
 	dialog_rect(r, 0, 0, w, 36, Edge)
 	brand(r, 13, 8)
-	ui_text(r, 46, 9, "A3 Workbench", Ink, true)
+	ui_text(r, 43, 9, "Workbench", Ink, true)
 	icon(r, 178, 10, .Image, Accent)
 	ui_text(r, 203, 9, os.base(v.path), Ink, false, w - 355)
 	ui_text(r, w - 119, 9, "Texture editor", Soft)
@@ -140,6 +140,8 @@ draw_preview :: proc(view: ^Preview, r: ^sdl.Renderer) -> bool {
 	if !ok {return false}
 	dialog_color(r, 0x171B20)
 	if !sdl.RenderClear(r) {return false}
+	if view.model.active {return draw_model(view, r, w, h)}
+	if view.sound.active {return draw_audio(view, r, w, h)}
 	if view.texture == nil {return draw_map(view, r, w, h)}
 	desk.count = 0
 	top := 76

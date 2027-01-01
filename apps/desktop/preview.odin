@@ -10,6 +10,8 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Preview :: struct {
+	model:          Model_View,
+	sound:          Audio_View,
 	scene:          Mission_Map,
 	texture:        ^sdl.Texture,
 	source:         paa.Image,
@@ -21,6 +23,8 @@ Preview :: struct {
 }
 
 destroy_preview :: proc(view: ^Preview) {
+	destroy_model(&view.model)
+	destroy_audio(&view.sound)
 	if view.texture != nil {sdl.DestroyTexture(view.texture)}
 	delete(view.source.pixels)
 	history.destroy(&view.scene.history)
@@ -55,6 +59,8 @@ preview_upload :: proc(
 
 open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 	ext := strings.to_lower(path[max(0, len(path) - 4):], context.temp_allocator)
+	if ext == ".obj" {return open_model(view, path)}
+	if ext == ".wav" {return open_audio(view, path)}
 	if ext == ".sqm" {return open_map(view, path)}
 	if ext == ".paa" || ext == ".png" {
 		src, err := tex.load(path)
@@ -97,6 +103,8 @@ open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 
 preview_event :: proc(view: ^Preview, r: ^sdl.Renderer, event: ^sdl.Event) {
 	if event.type == .KEY_DOWN && appearance_key(event.key) {return}
+	if view.model.active {model_event(view, r, event); return}
+	if view.sound.active {audio_event(view, r, event); return}
 	if view.texture == nil {desk_event(view, r, event); return}
 	if event.type == .MOUSE_MOTION {
 		if sdl.ConvertEventToRenderCoordinates(r, event) {

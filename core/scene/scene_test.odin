@@ -41,7 +41,11 @@ position_round_trip :: proc(t: ^testing.T) {
 		defer delete(points)
 		testing.expect_value(t, err, .None)
 		if len(points) == 0 {testing.expect(t, false); return}
-		testing.expect_value(t, points[0], mission.Entity{7, "Waypoint", "", {1, 2, 3}})
+		testing.expect_value(
+			t,
+			points[0],
+			mission.Entity{id = 7, kind = "Waypoint", position = {1, 2, 3}},
+		)
 		same, noop := serialize(source, points[:])
 		testing.expect_value(t, noop, .None)
 		testing.expect_value(t, same, source)

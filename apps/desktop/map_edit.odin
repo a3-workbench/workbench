@@ -21,7 +21,7 @@ map_save :: proc(view: ^Preview) {
 	for n in 1 ..= 999 {
 		path := fmt.tprintf("%s-edit-%d.sqm", stem, n)
 		if os.exists(path) {continue}
-		err := scene.export_copy(path, string(m.data), m.points[:])
+		err := scene.export_copy(path, string(m.data), m.points[:], m.original_count)
 		if err == .Exists {continue}
 		if err !=
 		   .None {view.status = "Export failed. Check permissions and mission data."; return}
@@ -38,10 +38,11 @@ map_finish :: proc(m: ^Mission_Map, cancel: bool = false) {
 	m.pan = false
 	if !m.dragging {return}
 	m.dragging = false
+	m.from_camera = false
 	p := &m.points[m.selected]
 	if cancel {p.position = m.start; return}
 	history.remember(&m.history, {m.selected, m.start, p.position})
-	map_bounds(m)
+	refresh_bounds(m)
 }
 
 map_action :: proc(view: ^Preview, index: int) {
@@ -49,8 +50,8 @@ map_action :: proc(view: ^Preview, index: int) {
 	if m.dragging {return}
 	switch index {
 	case 0, 1:
-		selected := history.step(&m.history, m.points[:], index == 1)
-		if selected >= 0 {m.selected = selected; map_bounds(m)}
+		selected := history.step(&m.history, &m.points, index == 1)
+		if selected >= -1 {m.selected = selected; refresh_bounds(m)}
 	case 2:
 		m.zoom = 1; m.center = m.origin
 	case 3:
@@ -97,7 +98,7 @@ map_key :: proc(view: ^Preview, key: sdl.KeyboardEvent) {
 	}
 	if abs(p.position.x) > 1e8 || abs(p.position.z) > 1e8 {p.position = before; return}
 	history.remember(&m.history, {m.selected, before, p.position})
-	map_bounds(m)
+	refresh_bounds(m)
 }
 
 map_dirty :: proc(m: Mission_Map) -> bool {

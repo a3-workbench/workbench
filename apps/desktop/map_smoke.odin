@@ -6,6 +6,7 @@ import "core:os"
 import sdl "vendor:sdl3"
 
 map_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
+	if v.sound.active {return audio_smoke(v, r)}
 	m := &v.scene
 	if len(m.points) == 0 {return true}
 	a := layout()
@@ -43,8 +44,25 @@ map_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
 	execute(v, .Scale_Up)
 	execute(v, .Theme)
 	if !draw_preview(v, r) {return false}
-	execute(v, .Theme)
+	desk.prefs.theme = 0
 	execute(v, .Scale_Reset)
+	execute(v, .Preferences_View)
+	execute(v, .Option, 1)
+	if desk.prefs.theme != 1 || !draw_preview(v, r) {return false}
+	execute(v, .Reset_Options)
+	execute(v, .Close)
+	if desk.settings || desk.prefs.theme != 0 {return false}
+	execute(v, .Palette)
+	desk.choice = 0
+	for c in commands {
+		if c.cmd == .Map_View {break}
+		if c.cmd != .Palette {desk.choice += 1}
+	}
+	if !draw_preview(v, r) || desk.count <= desk.choice {return false}
+	item := desk.buttons[desk.choice]
+	if item.cmd != .Map_View || item.box.h <= 0 {return false}
+	input_event(v, &ev)
+	if desk.mode != .Map_View || desk.typing != .None {return false}
 	if len(desk.heights) > 0 && altis(v) {
 		execute(v, .Split)
 		if !draw_preview(v, r) {return false}

@@ -45,6 +45,7 @@ status=0
 grep -q 'truncated PBO payload' diagnostic.txt
 
 if [[ $1 == linux ]]; then
+  odin test apps/desktop -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true
   mv a3wb out/
   cp /usr/lib/x86_64-linux-gnu/libSDL3.so.0 out/
   cp /usr/share/doc/libsdl3-0/copyright out/LICENSE-SDL3.txt
@@ -70,7 +71,10 @@ else
       -lntdll -lbcrypt "$@"
   }
   build_windows cli a3wb
-  build_windows desktop a3-workbench -mwindows -L"$sdl/lib" -lSDL3
+  echo '1 ICON "apps/desktop/art/workbench.ico"' >icon.rc
+  x86_64-w64-mingw32-windres icon.rc -O coff -o icon.o
+  build_windows desktop a3-workbench -mwindows icon.o -L"$sdl/lib" -lSDL3
   x86_64-w64-mingw32-objdump -p out/a3-workbench.exe | grep 'DLL Name: SDL3.dll'
 fi
+cp apps/desktop/art/workbench.svg out/
 cp apps/desktop/art/LICENSE-*.txt out/

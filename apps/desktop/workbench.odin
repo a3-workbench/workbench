@@ -6,16 +6,16 @@ import "core:os"
 import "core:strings"
 import sdl "vendor:sdl3"
 
-Ink :: 0xE4E7EA
-Soft :: 0xA3ADB6
-Dim :: 0x76828D
-Pane :: 0x22272D
-Raised :: 0x2B3139
-Edge :: 0x14181D
-Border :: 0x394049
-Accent :: 0x7DDFC1
-Chosen :: 0x264941
-Gold :: 0xFFD280
+Ink :: 0xE3E4E6
+Soft :: 0xB4B6BA
+Dim :: 0x898B90
+Pane :: 0x252628
+Raised :: 0x303134
+Edge :: 0x18191B
+Border :: 0x404145
+Accent :: 0xA6C8F4
+Chosen :: 0x34445A
+Gold :: 0xFFBF73
 
 Region :: struct {
 	x, y, w, h: int,
@@ -54,9 +54,16 @@ Command :: enum {
 	Copy_Position,
 	Coordinate,
 	Theme,
+	Preferences_View,
+	Option,
+	Reset_Options,
 	Scale_Up,
 	Scale_Down,
 	Scale_Reset,
+	New_Mission,
+	Props,
+	Choose_Prop,
+	Remove_Prop,
 }
 Button :: struct {
 	box: Region,
@@ -64,7 +71,9 @@ Button :: struct {
 	arg: int,
 }
 Desk :: struct {
-	warm:                                                          bool,
+	settings:                                                      bool,
+	prefs:                                                         Preferences,
+	placing:                                                       int,
 	scale:                                                         int,
 	window:                                                        ^sdl.Window,
 	w, h, x, y, left, right, scroll:                               int,
@@ -121,20 +130,13 @@ button :: proc(
 	if title != "" {ui_text(r, b.x + 31, b.y + (b.h - 18) / 2, title, color)}
 }
 
-brand :: proc(r: ^sdl.Renderer, x, y: int) {
-	for j in 0 ..< 18 {
-		dialog_rect(r, x + 8 - j / 2, y + j, 4, 1, Accent)
-		if j > 3 {dialog_rect(r, x + 10 + j / 2, y + j, 4, 1, Accent)}
-		if j > 11 {dialog_rect(r, x + 9, y + j, 3, 1, Ink)}
-	}
-}
 
-toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
+title_bar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 	w := desk.w
-	m := &v.scene
+
 	dialog_rect(r, 0, 0, w, 36, Edge)
 	brand(r, 13, 8)
-	ui_text(r, 46, 9, "A3 Workbench", Ink, true)
+	ui_text(r, 43, 9, "Workbench", Ink, true)
 	for title, i in ([]string{"File", "Edit", "View", "Help"}) {
 		b := Region{162 + i * 53, 3, 52, 30}
 		if register(b, .Menu, i + 1) ||
@@ -152,17 +154,31 @@ toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 		b := Region{w - 219, 5, 207, 26}
 		dialog_rect(r, b.x, b.y, b.w, b.h, Border if register(b, .Palette) else Raised)
 		icon(r, b.x + 8, 10, .Search, Soft)
-		ui_text(r, b.x + 33, 9, "Commands", Ink)
-		ui_text(r, w - 74, 9, "Ctrl K", Soft)
+		ui_text(r, b.x + 33, 9, "Find command", Soft)
+		keycap(r, w - 18, 7, "Ctrl K")
 	}
+}
+
+toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
+	title_bar(r, v)
+	w := desk.w
+	m := &v.scene
 	dialog_rect(r, 0, 36, w, 39, Pane)
 	dialog_rect(r, 0, 75, w, 1, Edge)
 	button(r, {7, 40, 32, 31}, .Folder, "", .Open)
 	button(r, {41, 40, 106, 31}, .Save, "Save copy", .Save, false, map_dirty(m^))
 	button(r, {157, 40, 32, 31}, .Undo, "", .Undo, false, m.history.cursor > 0)
-	button(r, {190, 40, 32, 31}, .Redo, "", .Redo, false, m.history.cursor < len(m.history.moves))
-	button(r, {235, 40, 83, 31}, .Pointer, "Select", .Select, !desk.move)
-	button(r, {319, 40, 78, 31}, .Move, "Move", .Move, desk.move)
+	button(
+		r,
+		{190, 40, 32, 31},
+		.Redo,
+		"",
+		.Redo,
+		false,
+		m.history.cursor < len(m.history.changes),
+	)
+	button(r, {235, 40, 83, 31}, .Pointer, "Select", .Select, !desk.move && desk.placing == 0)
+	button(r, {319, 40, 78, 31}, .Move, "Move", .Move, desk.move && desk.placing == 0)
 	if w > 700 {
 		button(r, {412, 40, 86, 31}, .Magnet, "1 m", .Snap, desk.snap)
 		button(r, {499, 40, 75, 31}, .Grid, "Grid", .Grid, desk.grid)
@@ -192,11 +208,15 @@ toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 		button(r, {928, 40, 64, 31}, .Box, "3D", .Relief, desk.mode == .Relief)
 		button(r, {994, 40, 78, 31}, .Layout, "Split", .Split, desk.mode == .Split)
 	}
+	if w > 1290 || (w > 1060 && (len(desk.heights) == 0 || !altis(v))) {
+		x := 1082 if w > 1290 else 862
+		button(r, {x, 40, 86, 31}, .Plus, "Place", .Props, desk.placing > 0, len(m.data) > 0)
+	}
 	if w > 1000 {
 		button(r, {w - 83, 40, 32, 31}, .PanelLeft, "", .Left, !desk.no_left && !desk.full)
 		button(r, {w - 45, 40, 32, 31}, .PanelRight, "", .Right, !desk.no_right && !desk.full)
 	}
-	if w > 1220 {button(r, {w - 123, 40, 32, 31}, .Sun, "", .Theme, desk.warm)}
+	if w > 1220 {button(r, {w - 123, 40, 32, 31}, .Settings, "", .Preferences_View, desk.settings)}
 	for x in ([]int{150, 227, 404}) {dialog_rect(r, x, 45, 1, 21, Border)}
 }
 
@@ -204,6 +224,9 @@ bottom_bar :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 	y := desk.h - 28
 	dialog_rect(r, 0, y, desk.w, 28, Edge)
 	msg := v.status
+	if desk.placing > 0 &&
+	   msg ==
+		   "" {msg = fmt.tprintf("Place %s    Click to place    Esc to cancel", catalogue[desk.placing - 1].name)}
 	if msg == "" {
 		for b in desk.buttons[:desk.count] {
 			if inside(b.box) {

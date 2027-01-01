@@ -7,6 +7,8 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 entity_icon :: proc(p: mission.Entity) -> Icon {
+	if player_slot(p) {return .Player}
+	if character(p) {return .Character}
 	switch p.kind {
 	case "Marker":
 		return .Flag
@@ -25,9 +27,9 @@ point_color :: proc(kind: string) -> int {
 	case "Trigger":
 		return 0xC4A7F2
 	case "Marker":
-		return Accent
+		return 0x9CD4C0
 	}
-	return 0x89C2F7
+	return 0x95BAE6
 }
 
 matches :: proc(text, query: string) -> bool {
@@ -66,7 +68,10 @@ outline :: proc(r: ^sdl.Renderer, m: ^Mission_Map, w: int) {
 	desk.scroll = clamp(desk.scroll, 0, max(0, len(m.points) - visible))
 	row := 0
 	for p, i in m.points {
-		if !matches(p.kind, desk.search) &&
+		if !matches(p.label, desk.search) &&
+		   !matches(p.kind, desk.search) &&
+		   !matches(entity_name(p), desk.search) &&
+		   !matches(role_name(p), desk.search) &&
 		   !matches(p.object_type, desk.search) &&
 		   !matches(fmt.tprintf("%d", p.id), desk.search) {continue}
 		row += 1
@@ -78,7 +83,7 @@ outline :: proc(r: ^sdl.Renderer, m: ^Mission_Map, w: int) {
 		if selected || hover {dialog_rect(r, 0, y, w - 5, 28, Chosen if selected else Raised)}
 		if selected {dialog_rect(r, 0, y, 3, 28, Accent)}
 		icon(r, 15, y + 6, entity_icon(p), point_color(p.kind))
-		label := p.object_type if p.object_type != "" else p.kind
+		label := entity_name(p)
 		ui_text(r, 42, y + 5, label, Ink, selected, w - 106)
 		id := fmt.tprintf("%d", p.id)
 		if p.id >= 0 {ui_text(r, w - 18 - ui_width(id), y + 5, id, Accent if selected else Soft)}
@@ -116,8 +121,7 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 	if m.selected >= 0 {
 		p := m.points[m.selected]
 		icon(r, x + 15, 132, entity_icon(p), point_color(p.kind))
-		ui_text(r, x + 42, 131, fmt.tprintf("%s %d", p.kind, p.id), Ink, true, w - 50)
-		if p.object_type != "" {ui_text(r, x + 15, 161, p.object_type, Soft, false, w - 30)}
+		entity_details(r, p, x, w)
 		dialog_rect(r, x, 194, w, 29, Raised)
 		ui_text(r, x + 15, 199, "Position", Ink, true)
 		for axis, i in ([3]int{0, 2, 1}) {
@@ -145,9 +149,7 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 		}
 		button(r, {x + 10, 352, 148, 31}, .Focus, "Focus selection", .Focus)
 		button(r, {x + w - 89, 352, 78, 31}, .Copy, "Copy", .Copy_Position)
-		if desk.h >= 760 && len(desk.heights) > 0 && altis(v) {
-			terrain_readout(r, x, w, p.position)
-		}
+		selection_preview(r, v, x, w, p)
 	} else {
 		ui_text(r, x + 15, 132, "Mission", Ink, true)
 		ui_text(r, x + 15, 165, "Format", Soft)
@@ -168,7 +170,7 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 			ui_text(r, x + 43, 277 + 27 * i, name, Ink)
 		}
 	}
-	if desk.h > 665 {overview(r, v, map_area(a), x, w)}
+	if desk.prefs.minimap == 0 && desk.h > 665 {overview(r, v, map_area(a))}
 	dialog_rect(r, x, 76, 1, a.h, Edge)
 	if register({x - 3, 76, 6, a.h}, .Resize_Right) {dialog_rect(r, x, 76, 2, a.h, Accent)}
 }
@@ -183,5 +185,20 @@ terrain_readout :: proc(r: ^sdl.Renderer, x, w: int, p: [3]f64) {
 	for value, i in ([2]f64{f64(height), p.y - f64(height)}) {
 		text := fmt.tprintf("%.2f m", value)
 		ui_text(r, x + w - 16 - ui_width(text), 450 + i * 28, text, Ink)
+	}
+}
+
+selection_preview :: proc(r: ^sdl.Renderer, v: ^Preview, x, w: int, p: mission.Entity) {
+	top := 401
+	if desk.h >= 760 && len(desk.heights) > 0 && altis(v) {
+		if _, valid := on_ground(p.position.x, p.position.z); valid {
+			terrain_readout(r, x, w, p.position)
+			top = 503
+		}
+	}
+	bottom := desk.h - 46
+	if desk.prefs.minimap == 0 && desk.h > 665 {bottom = mini_layout(v).box.y - 34}
+	if p.kind == "Object" && bottom - top >= 60 {
+		thumbnail(r, p.object_type, {x + 12, top, w - 24, min(160, bottom - top)})
 	}
 }

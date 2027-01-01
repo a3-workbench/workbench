@@ -43,7 +43,13 @@ list_entities :: proc(path: string) -> int {
 	defer delete(data)
 	defer delete(points)
 	for point in points {
-		line, err := json.marshal(point)
+		// Keep the stable CLI shape independent of optional editor metadata.
+		record := struct {
+			id:                int,
+			kind, object_type: string,
+			position:          [3]f64,
+		}{point.id, point.kind, point.object_type, point.position}
+		line, err := json.marshal(record)
 		if err != nil {
 			fmt.eprintln("Cannot encode entity", point.id)
 			return 1
@@ -89,4 +95,42 @@ move_entity :: proc(args: []string) -> int {
 	}
 	fmt.eprintln("No positioned entity with ID", id)
 	return 1
+}
+
+new_mission :: proc(path: string) -> int {
+	err := scene.export_copy(path, mission.new_document(), nil)
+	if err != .None {fmt.eprintln("Cannot create mission:", err); return 1}
+	return 0
+}
+
+place_entity :: proc(args: []string) -> int {
+	pos: [3]f64
+	for &value, i in pos {
+		ok: bool
+		value, ok = mission.number(args[2 + i])
+		if !ok {fmt.eprintln("Invalid coordinate."); return 2}
+	}
+	data, ok := input.read(args[0], 32 << 20)
+	if !ok {fmt.eprintln("Cannot read mission."); return 1}
+	defer delete(data)
+	source := string(data)
+	id, valid := scene.next_id(source)
+	if !valid {fmt.eprintln("Cannot allocate a new entity ID in this mission."); return 1}
+	points, err := scene.read(source)
+	if err != .None {fmt.eprintln("Cannot parse mission."); return 1}
+	defer delete(points)
+	original_count := len(points)
+	append(
+		&points,
+		mission.Entity {
+			id = id,
+			kind = "Trigger" if args[1] == "EmptyDetectorAreaR50" else "Object",
+			object_type = args[1],
+			position = pos,
+		},
+	)
+	status := scene.export_copy(args[5], source, points[:], original_count)
+	if status != .None {fmt.eprintln("Could not add object:", status); return 1}
+	fmt.println(id)
+	return 0
 }

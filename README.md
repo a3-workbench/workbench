@@ -2,7 +2,7 @@
 
 A desktop editor and command-line toolkit for Arma 3 modding on Linux and Windows.
 
-Open an Eden mission, adjust positions on the map and save a separate
+Create an Eden mission, place objects and triggers, then save a separate
 copy. With a local Arma 3 installation, view Altis in 3D alongside the map.
 
 ## Development build
@@ -17,11 +17,13 @@ go to `dist/linux` or `dist/windows`. See [Build instructions](docs/build.md).
 - [Check and build an addon](docs/hemtt.md) with bundled HEMTT.
 - [List a PBO](docs/pbo.md) without extracting its contents.
 - [Convert and edit PNG or PAA textures](docs/textures.md) in the desktop app or CLI.
-- [Convert OBJ and FBX meshes](docs/models.md) to editable P3D with Blender.
+- [Trim WAV audio and convert to Ogg Vorbis](docs/tools.md#audio).
+- [Prepare a private Workshop manifest](docs/tools.md#workshop).
+- Preview OBJ meshes and [convert OBJ and FBX meshes](docs/models.md) to editable P3D with Blender.
 - [Design an Arma dialog](docs/dialogs.md) with `a3-workbench --dialog panel.a3dialog`.
 - [Move a waypoint](docs/mission.md) in a separate copy of a text mission.
 
-The terrain view currently supports Altis. Object models and in-game testing are pending.
+The terrain view currently supports Altis. The terrain view does not load game models or simulate gameplay.
 
 [Issues](https://github.com/a3-workbench/workbench/issues) · [Testing](docs/testing.md) · [Releases](docs/releases.md)
 

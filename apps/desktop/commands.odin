@@ -11,10 +11,14 @@ Entry :: struct {
 	title, shortcut: string,
 }
 commands := [?]Entry {
+	{1, .New_Mission, "New mission", "Ctrl N"},
 	{1, .Open, "Open file", "Ctrl O"},
 	{1, .Save, "Save mission copy", "Ctrl S"},
+	{1, .Preferences_View, "Preferences", "Ctrl ,"},
 	{2, .Undo, "Undo", "Ctrl Z"},
 	{2, .Redo, "Redo", "Ctrl Y"},
+	{2, .Props, "Place object", "P"},
+	{2, .Remove_Prop, "Remove new object", "Delete"},
 	{2, .Search, "Find entity", "Ctrl F"},
 	{2, .Select, "Select", "Q"},
 	{2, .Move, "Move", "W"},
@@ -56,9 +60,24 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 	if m.dragging {return}
 	v.status = ""
 	old := desk.menu
+	desk.settings = cmd == .Preferences_View || cmd == .Option || cmd == .Reset_Options
 	stop_input()
 	desk.welcome = false
+	if cmd == .Select ||
+	   cmd == .Move ||
+	   cmd == .Open ||
+	   cmd == .Row ||
+	   cmd == .New_Mission ||
+	   cmd == .Close {desk.placing = 0}
 	#partial switch cmd {
+	case .Preferences_View:
+		return
+	case .Option:
+		cycle_option(arg)
+	case .Reset_Options:
+		desk.prefs = {}; desk.scale = 0; desk.left = 246; desk.right = 276
+	case .New_Mission, .Props, .Remove_Prop, .Choose_Prop:
+		prop_command(v, cmd, arg)
 	case .Open:
 		choose_file(desk.window)
 	case .Save:
@@ -104,7 +123,7 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 			p.position[axis] += 1 if arg > 0 else -1
 			if abs(p.position[axis]) > 1e8 {p.position = before; return}
 			history.remember(&m.history, {m.selected, before, p.position})
-			map_bounds(m)
+			refresh_bounds(m)
 		}
 	case .Resize_Left, .Resize_Right:
 		desk.action = cmd
@@ -130,7 +149,7 @@ view_command :: proc(v: ^Preview, cmd: Command) {
 		if desk.camera.distance == 0 {center_camera(m)}
 		desk.mode = cmd
 	case .Theme:
-		desk.warm = !desk.warm
+		cycle_theme()
 	case .Scale_Up:
 		desk.scale = min(4, desk.scale + 1)
 	case .Scale_Down:
@@ -152,62 +171,19 @@ view_command :: proc(v: ^Preview, cmd: Command) {
 	case .Right:
 		desk.no_right = !desk.no_right; desk.full = false
 	case .Zoom_In:
-		m.zoom = min(m.zoom * 1.5, 1024)
+		m.zoom = min(m.zoom * 1.5, 4096)
 	case .Zoom_Out:
-		m.zoom = max(m.zoom / 1.5, 0.25)
+		m.zoom = max(m.zoom / 1.5, 0.001)
 	case .Overview:
-		a := layout()
-		small := min(f64(desk.w - a.x - a.w - 46) / max(50, m.span.x), 160 / max(50, m.span.y))
-		m.center =
-			m.origin +
-			[2]f64{f64(desk.x - (desk.w + a.x + a.w) / 2), f64(desk.h - 132 - desk.y)} / small
-		if desk.mode != .Map_View {desk.camera.center = m.center}
+		jump_overview(v)
 	}
 }
 
 hotkeys := [3]string{"Ctrl K", "Q / W", "Home"}
-command_list :: proc(r: ^sdl.Renderer) {
-	palette := desk.typing == .Palette
-	x, y, w := 162 + (desk.menu - 1) * 53, 34, 252
-	if palette {x = (desk.w - 460) / 2; y = 86; w = 460}
-	entries: [len(commands)]Entry
-	count := 0
-	for c in commands {
-		if palette && c.cmd != .Palette && matches(c.title, desk.query) ||
-		   !palette && c.section == desk.menu {
-			entries[count] = c
-			count += 1
-		}
-	}
-	desk.choice = clamp(desk.choice, 0, max(0, count - 1))
-	first := 0
-	if palette {
-		rows := max(1, (desk.h - 150) / 31)
-		first = max(0, desk.choice - rows + 1)
-		count = min(count, first + rows)
-	}
-	h := max(1, count - first) * 31 + 10
-	if palette {h += 44}
-	dialog_rect(r, x + 4, y + 5, w, h, Edge)
-	dialog_rect(r, x, y, w, h, Raised)
-	dialog_rect(r, x, y, w, h, Border, true)
-	if palette {
-		dialog_rect(r, x + 8, y + 7, w - 16, 32, Edge)
-		icon(r, x + 18, y + 15, .Search, Soft)
-		ui_text(r, x + 46, y + 14, fmt.tprintf("%s|", desk.query), Ink, false, w - 70)
-		y += 44
-	}
-	if count == 0 {ui_text(r, x + 16, y + 12, "No matching commands", Soft)}
-	for c, i in entries[first:count] {
-		b := Region{x + 4, y + 5 + i * 31, w - 8, 31}
-		if register(b, c.cmd) ||
-		   palette && desk.choice == i + first {dialog_rect(r, b.x, b.y, b.w, b.h, Chosen)}
-		ui_text(r, x + 16, b.y + 6, c.title, Ink)
-		ui_text(r, x + w - 16 - ui_width(c.shortcut), b.y + 6, c.shortcut, Soft)
-	}
-}
 
 overlays :: proc(r: ^sdl.Renderer, v: ^Preview) {
+	if desk.settings {preferences_panel(r); return}
+	if desk.typing == .Props {prop_menu(r); return}
 	if desk.menu != 0 || desk.typing == .Palette {desk.count = 0; command_list(r); return}
 	if !desk.welcome {return}
 	desk.count = 0
@@ -216,14 +192,15 @@ overlays :: proc(r: ^sdl.Renderer, v: ^Preview) {
 	dialog_rect(r, x, y, 416, 268, Pane)
 	dialog_rect(r, x, y, 416, 268, Border, true)
 	brand(r, x + 20, y + 19)
-	ui_text(r, x + 54, y + 19, "A3 Workbench", Ink, true)
+	ui_text(r, x + 54, y + 19, "Workbench", Ink, true)
 	button(r, {x + 372, y + 13, 32, 30}, .Cross, "", .Close)
 	dialog_rect(r, x, y + 55, 416, 1, Border)
-	ui_text(r, x + 20, y + 72, "Drop a mission folder, SQM, PAA or PNG here.", Ink)
+	ui_text(r, x + 20, y + 72, "Drop a mission folder, SQM, OBJ, PAA or PNG here.", Ink)
 	for row, i in ([]string{"Find commands", "Select or move entities", "Fit the map to all entities"}) {
 		ui_text(r, x + 20, y + 107 + i * 26, row, Soft)
 		ui_text(r, x + 320, y + 107 + i * 26, hotkeys[i], Ink)
 	}
 	button(r, {x + 18, y + 210, 120, 36}, .Folder, "Open file", .Open, true)
-	button(r, {x + 266, y + 210, 135, 36}, .Map, "View map", .Close)
+	button(r, {x + 148, y + 210, 144, 36}, .Plus, "New mission", .New_Mission)
+	button(r, {x + 294, y + 210, 108, 36}, .Map, "View map", .Close)
 }

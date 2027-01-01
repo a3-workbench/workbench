@@ -278,6 +278,29 @@ def icons():
     rect(2, 2, 14, 14, 0.7)
     yield tile()
 
+    # Character and playable unit. Keep the silhouette clear at 16 pixels.
+    ring(8, 4.5, 2.85)
+    line(
+        (2, 14),
+        (2, 12.5),
+        (3, 10.5),
+        (5.5, 9.5),
+        (10.5, 9.5),
+        (13, 10.5),
+        (14, 12.5),
+        (14, 14),
+    )
+    yield tile()
+    dot(6, 4, 3)
+    line((1.5, 14), (1.5, 12), (3, 10), (5, 9), (8.5, 9))
+    line((8, 12), (10.3, 14), (14.8, 8.8))
+    yield tile()
+
+    # Film camera with lens hood, used for the terrain viewport on the overview.
+    rect(1.5, 4, 10, 12, 1)
+    line((10, 7), (14.5, 4.5), (14.5, 11.5), (10, 9))
+    yield tile()
+
 
 def generate(font_path):
     glyphs = [chr(c) for first, end in RANGES for c in range(first, end)]
@@ -294,7 +317,7 @@ def generate(font_path):
             metrics.append(round(font.getlength(glyph)))
     assert len(metrics) == 1792
     shapes = list(icons())
-    assert len(shapes) == 41
+    assert len(shapes) == 44
     for i, tile in enumerate(shapes):
         row, col = divmod(i, COLS)
         atlas.paste(tile, (col * WIDTH, (56 + row) * HEIGHT))

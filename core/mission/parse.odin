@@ -15,16 +15,17 @@ Error :: enum {
 }
 
 Parser :: struct {
-	source:   string,
-	at:       int,
-	token:    Token,
-	err:      Error,
-	mission:  bool,
-	ids:      map[int]bool,
-	target:   int,
-	result:   [3]Token,
-	entities: ^[dynamic]Entity,
-	spans:    ^[dynamic]Position_Span,
+	source:    string,
+	at:        int,
+	token:     Token,
+	err:       Error,
+	mission:   bool,
+	ids:       map[int]bool,
+	target:    int,
+	result:    [3]Token,
+	entities:  ^[dynamic]Entity,
+	spans:     ^[dynamic]Position_Span,
+	insertion: ^Insertion,
 }
 
 Scope :: enum {
@@ -33,10 +34,14 @@ Scope :: enum {
 	Entities,
 	Item,
 	Position_Info,
+	Attributes,
+	Editor_Data,
+	Item_Provider,
 	Other,
 }
 
 Item :: struct {
+	display:     Display,
 	id:          Token,
 	kind:        Token,
 	object_type: string,
@@ -45,9 +50,12 @@ Item :: struct {
 }
 
 Entity :: struct {
-	id:                int,
-	kind, object_type: string,
-	position:          [3]f64, // East, elevation, north.
+	id:                        int,
+	kind, object_type:         string,
+	position:                  [3]f64, // East, elevation, north.
+	label, player:             string,
+	radius_a, radius_b, angle: f64,
+	rectangular:               bool,
 }
 
 // Strings borrow source. The caller owns the array. Ignore unpositioned
@@ -63,13 +71,20 @@ map_entities :: proc(source: string) -> ([dynamic]Entity, Error) {
 }
 
 child_scope :: proc(p: ^Parser, parent: Scope, name: string) -> Scope {
+	if p.insertion != nil {
+		if parent == .Root && name == "EditorData" {return .Editor_Data}
+		if parent == .Editor_Data && name == "ItemIDProvider" {return .Item_Provider}
+	}
 	if parent == .Root && name == "Mission" {
 		if p.mission {p.err = .Duplicate}
 		p.mission = true
 		return .Mission
 	}
 	if (parent == .Mission || parent == .Item) && name == "Entities" {return .Entities}
-	if parent == .Item && name == "PositionInfo" && p.entities != nil {return .Position_Info}
+	if parent == .Item && name == "Attributes" && p.entities != nil {return .Attributes}
+	if parent == .Item && name == "PositionInfo" && (p.entities != nil || p.insertion != nil) {
+		return .Position_Info
+	}
 	if parent == .Entities && strings.has_prefix(name, "Item") && len(name) > 4 {
 		for i := 4; i < len(name); i += 1 {
 			if !digit(name[i]) {return .Other}
@@ -98,6 +113,7 @@ finish_item :: proc(p: ^Parser, item: Item) {
 			return
 		}
 		p.ids[id] = true
+		if p.insertion != nil {p.insertion.next = max(p.insertion.next, id + 1)}
 	}
 	if item.kind.text != `"Waypoint"` && (p.entities == nil || item.position[0].text == "") {
 		return
@@ -114,7 +130,14 @@ finish_item :: proc(p: ^Parser, item: Item) {
 	if p.entities != nil {
 		if p.spans != nil {p.spans^[item.span].entity = len(p.entities^)}
 		kind := item.kind.text
-		append(p.entities, Entity{id, kind[1:len(kind) - 1], item.object_type, position})
+		e := Entity {
+			id          = id,
+			kind        = kind[1:len(kind) - 1],
+			object_type = item.object_type,
+			position    = position,
+		}
+		apply_display(&e, item.display)
+		append(p.entities, e)
 		return
 	}
 	if id == p.target {p.result = item.position}
@@ -152,11 +175,19 @@ value :: proc(p: ^Parser, depth: int) {
 	}
 }
 
-property :: proc(p: ^Parser, item: ^Item, key: string, depth: int) {
+property :: proc(p: ^Parser, item: ^Item, key: string, depth: int, display: ^Display) {
 	array := accept(p, "[")
 	if array {expect(p, "]")}
 	expect(p, "=")
 	if p.err != .None {return}
+	if display != nil && !array {
+		token := p.token.text
+		if len(token) >= 2 && token[0] == '"' {
+			display_string(display, key, token[1:len(token) - 1])
+		} else if n, ok := number(token); ok {
+			display_number(display, key, n)
+		}
+	}
 	if item != nil && key == "position" {
 		if !array || item.position[0].text != "" {
 			p.err = .Invalid_Position
@@ -210,6 +241,8 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
 		return
 	}
 	item: Item
+	header: Entity_Header
+	if p.insertion != nil {begin_insert_block(p, scope, depth)}
 	for p.err == .None && p.token.text != "" && p.token.text != "}" {
 		is_class := accept(p, "class")
 		name := p.token.text
@@ -221,16 +254,32 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
 		if is_class {
 			expect(p, "{")
 			if p.err != .None {return}
-			parse_block(p, child_scope(p, scope, name), depth + 1, &item)
+			child := child_scope(p, scope, name)
+			if p.insertion != nil && scope == .Entities {
+				if child != .Item || !sequential_item(name, header.count) {
+					p.err = .Unsupported
+					return
+				}
+				header.count += 1
+			}
+			parse_block(p, child, depth + 1, &item)
 			expect(p, "}")
 			expect(p, ";")
 		} else {
+			if p.insertion != nil {
+				if insert_field(p, scope, name, &header) {continue}
+				if p.err != .None {return}
+			}
 			target := &item if scope == .Item else nil
 			if scope == .Position_Info && name == "position" {target = parent}
-			property(p, target, name, depth)
+			display: ^Display
+			if scope == .Item && p.entities != nil {display = &item.display}
+			if scope == .Attributes {display = &parent.display}
+			property(p, target, name, depth, display)
 		}
 	}
 	if p.err == .None && scope == .Item {finish_item(p, item)}
+	if p.err == .None && p.insertion != nil {end_insert_block(p, scope, depth, header)}
 }
 
 parse :: proc(
@@ -238,6 +287,7 @@ parse :: proc(
 	id: int,
 	entities: ^[dynamic]Entity = nil,
 	spans: ^[dynamic]Position_Span = nil,
+	insertion: ^Insertion = nil,
 ) -> (
 	[3]Token,
 	Error,
@@ -246,10 +296,11 @@ parse :: proc(
 		return {}, .Unsupported
 	}
 	p := Parser {
-		source   = source,
-		target   = id,
-		entities = entities,
-		spans    = spans,
+		source    = source,
+		target    = id,
+		entities  = entities,
+		spans     = spans,
+		insertion = insertion,
 	}
 	defer delete(p.ids)
 	if strings.has_prefix(source, "\xEF\xBB\xBF") {p.at = 3}

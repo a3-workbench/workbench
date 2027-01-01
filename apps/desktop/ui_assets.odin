@@ -46,6 +46,9 @@ Icon :: enum {
 	Rotate,
 	Trash,
 	Maximize,
+	Character,
+	Player,
+	Video,
 }
 
 // Two font weights share a single alpha texture with the toolbar icons.
@@ -56,11 +59,12 @@ UI_GLYPHS :: 896
 UI_ICONS :: UI_GLYPHS * 2
 UI_WIDTH :: 24 * UI_COLS
 UI_HEIGHT :: 20 * 58
-#assert(int(Icon.Maximize) == 40)
+#assert(int(Icon.Video) == 43)
 
 ui_atlas: ^sdl.Texture
 
 ui_destroy :: proc() {
+	for &mark in marks {if mark != nil {sdl.DestroyTexture(mark); mark = nil}}
 	if ui_atlas != nil {sdl.DestroyTexture(ui_atlas)}
 	ui_atlas = nil
 }

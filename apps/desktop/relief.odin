@@ -232,7 +232,9 @@ relief_sweep :: proc(
 	out: ^[dynamic]sdl.Vertex,
 ) -> bool {
 	if start == finish {return true}
-	columns := 2 * clamp(int(c.half_w) / 7, 32, 120)
+	widths, minimums := [3]int{7, 4, 12}, [3]int{32, 56, 20}
+	columns :=
+		2 * clamp(int(c.half_w) / widths[desk.prefs.detail], minimums[desk.prefs.detail], 120)
 	storage := [2][241]Relief_Corner{}
 	far_row, near_row := storage[0][:columns + 1], storage[1][:columns + 1]
 	q := start
@@ -253,8 +255,13 @@ relief_sweep :: proc(
 			q = min(q + step, finish)
 		}
 		relief_row(c, heights, q, near_row)
+		// SDL software merges adjacent triangles on flat water into rectangle
+		// blits, losing the rotated UVs. Separate the two halves of each cell
+		// while preserving far-to-near ordering between rows.
 		for i in 0 ..< columns {
 			relief_triangle(c, out, &far_row[i], &near_row[i], &near_row[i + 1])
+		}
+		for i in 0 ..< columns {
 			relief_triangle(c, out, &far_row[i], &near_row[i + 1], &far_row[i + 1])
 		}
 		if len(out^) >= 12000 && !relief_submit(r, tex, out) {return false}

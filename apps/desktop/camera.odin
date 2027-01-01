@@ -86,7 +86,7 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 					{p.position.x, p.position.z},
 				)
 				if ok && abs(desk.x - x) < 10 && abs(desk.y - y) < 10 {
-					v.scene.selected = i; desk.scroll = max(0, i - 4); c.orbit = false; break
+					grab_object(&v.scene, a, i); c.orbit = false; break
 				}
 			}
 		} else {c.pan = true}
@@ -114,8 +114,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 			{p.position.x, p.position.z},
 		)
 		if !ok {continue}
-		dialog_rect(r, x - 6, y - 6, 13, 13, Edge)
-		dialog_rect(r, x - 4, y - 4, 9, 9, Gold if i == v.scene.selected else point_color(p.kind))
+		draw_symbol(r, p, x, y, i == v.scene.selected)
 	}
 	tag := fmt.tprintf("Altis    %.0f m    %.0f°", c.distance, c.pitch * 180 / math.PI)
 	dialog_rect(r, a.x + 12, a.y + a.h - 42, ui_width(tag) + 22, 30, Pane)

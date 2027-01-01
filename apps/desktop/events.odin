@@ -42,21 +42,27 @@ input_event :: proc(v: ^Preview, e: ^sdl.Event) {
 			before := p.position
 			p.position[desk.axis] = val
 			history.remember(&m.history, {m.selected, before, p.position})
-			map_bounds(m)
+			refresh_bounds(m)
 			stop_input()
 			v.status = ""
-		} else if desk.typing == .Palette && desk.count > 0 {
-			execute(v, desk.buttons[min(desk.choice, desk.count - 1)].cmd)
+		} else if (desk.typing == .Palette || desk.typing == .Props) && desk.count > 0 {
+			b := desk.buttons[clamp(desk.choice, 0, desk.count - 1)]
+			execute(v, b.cmd, b.arg)
 		} else {stop_input()}
 	}
 }
 
 desk_key :: proc(v: ^Preview, e: ^sdl.Event) {
+	if desk.settings {if e.type == .KEY_DOWN && e.key.scancode == .ESCAPE {desk.settings = false}; return}
 	if desk.typing != .None {input_event(v, e); return}
 	if e.type != .KEY_DOWN {return}
-	if e.key.scancode == .ESCAPE {desk.menu = 0; desk.welcome = false}
+	if e.key.scancode == .ESCAPE {desk.menu = 0; desk.welcome = false; desk.placing = 0}
 	if e.key.mod & sdl.KMOD_CTRL != {} {
 		#partial switch e.key.scancode {
+		case .COMMA:
+			execute(v, .Preferences_View); return
+		case .N:
+			execute(v, .New_Mission); return
 		case .K:
 			execute(v, .Palette); return
 		case .F:
@@ -74,6 +80,10 @@ desk_key :: proc(v: ^Preview, e: ^sdl.Event) {
 			execute(v, .Relief); return
 		case ._3:
 			execute(v, .Split); return
+		case .P:
+			execute(v, .Props); return
+		case .DELETE:
+			execute(v, .Remove_Prop); return
 		case .W:
 			execute(v, .Move); return
 		case .Q:
@@ -104,6 +114,7 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 		desk_key(v, e); return
 	case .MOUSE_MOTION:
 		desk.x = int(e.motion.x); desk.y = int(e.motion.y)
+		if desk.action == .Overview {jump_overview(v); return}
 		if desk.action == .Resize_Left {desk.left = clamp(desk.x, 190, 400); return}
 		if desk.action == .Resize_Right {desk.right = clamp(desk.w - desk.x, 250, 440); return}
 	case .MOUSE_BUTTON_UP, .WINDOW_FOCUS_LOST:
@@ -121,16 +132,24 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 				}
 			}
 		}
+		if desk.settings {return}
 		if desk.menu != 0 || desk.typing != .None || desk.welcome {
 			desk.welcome = false; stop_input(); return
 		}
 		v.status = ""
+		if e.button.button == sdl.BUTTON_LEFT && place_pointer(v, a) {return}
 	case .MOUSE_WHEEL:
+		if desk.typing == .Props || desk.typing == .Palette {
+			desk.choice -= int(e.wheel.y)
+			return
+		}
 		desk.x = int(e.wheel.mouse_x); desk.y = int(e.wheel.mouse_y)
 		if desk.x < a.x &&
 		   desk.typing != .Palette {desk.scroll = max(0, desk.scroll - int(e.wheel.y * 3)); return}
 	}
-	if desk.typing == .Palette || desk.menu != 0 || desk.welcome {return}
+	if desk.settings {return}
+	if v.scene.from_camera {camera_drag(&v.scene, e, camera_area(a)); return}
+	if desk.typing == .Props || desk.typing == .Palette || desk.menu != 0 || desk.welcome {return}
 	if !v.scene.dragging && !v.scene.pan && camera_event(v, e, camera_area(a)) {return}
 	if desk.mode != .Relief ||
 	   v.scene.dragging ||

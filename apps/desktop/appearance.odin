@@ -3,33 +3,6 @@ package main
 
 import sdl "vendor:sdl3"
 
-// Map only interface tokens. Terrain and source image pixels stay untouched.
-theme_color :: proc(color: int) -> int {
-	if !desk.warm {return color}
-	switch color {
-	case Ink:
-		return 0xF2EDE5
-	case Soft:
-		return 0xC1B7AC
-	case Dim:
-		return 0x92877D
-	case Pane:
-		return 0x292725
-	case Raised:
-		return 0x36312E
-	case Edge:
-		return 0x1B1918
-	case Border:
-		return 0x514943
-	case Accent:
-		return 0xFFBE78
-	case Chosen:
-		return 0x59412D
-	case Gold:
-		return 0x96E0ED
-	}
-	return color
-}
 
 appearance_key :: proc(e: sdl.KeyboardEvent) -> bool {
 	if e.mod & sdl.KMOD_CTRL == {} {return false}
@@ -41,7 +14,7 @@ appearance_key :: proc(e: sdl.KeyboardEvent) -> bool {
 	case ._0:
 		desk.scale = 0
 	case .T:
-		if !e.repeat {desk.warm = !desk.warm}
+		if !e.repeat {cycle_theme()}
 	case:
 		return false
 	}

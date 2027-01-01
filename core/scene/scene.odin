@@ -30,25 +30,13 @@ read :: proc(source: string) -> ([dynamic]mission.Entity, Error) {
 	}
 	binary, err := rap.map_entities(source)
 	if err != .None {return nil, .Invalid_Source}
-	defer delete(binary)
-	items := make([dynamic]mission.Entity, len(binary))
-	for entity, i in binary {
-		items[i] = mission.Entity {
-			id          = entity.id,
-			kind        = entity.kind,
-			object_type = entity.object_type,
-			position    = entity.position,
-		}
-	}
-	return items, .None
+	return binary, .None
 }
 
 same_entity :: proc(first, second: mission.Entity) -> bool {
-	return(
-		first.id == second.id &&
-		first.kind == second.kind &&
-		first.object_type == second.object_type \
-	)
+	original := first
+	original.position = second.position
+	return original == second
 }
 
 check_edit :: proc(source: string, points: []mission.Entity) -> Error {
@@ -86,7 +74,32 @@ matches :: proc(encoded: string, points: []mission.Entity) -> bool {
 }
 
 // The caller owns the result, even for a byte-identical edit.
-serialize :: proc(source: string, points: []mission.Entity) -> (string, Error) {
+serialize :: proc(
+	source: string,
+	points: []mission.Entity,
+	original_count := -1,
+) -> (
+	string,
+	Error,
+) {
+	if original_count == -1 ||
+	   original_count == len(points) {return positions_only(source, points)}
+	if original_count < 0 ||
+	   original_count > len(points) ||
+	   len(points) > 100000 {return "", .Metadata_Mismatch}
+	base, err := positions_only(source, points[:original_count])
+	if err != .None {return "", err}
+	defer delete(base)
+	encoded, status := append_objects(base, points[original_count:])
+	if status != .None {return "", status}
+	if len(encoded) > 32 << 20 || !matches(encoded, points) {
+		delete(encoded)
+		return "", .Encode_Failed
+	}
+	return encoded, .None
+}
+
+positions_only :: proc(source: string, points: []mission.Entity) -> (string, Error) {
 	if err := check_edit(source, points); err != .None {return "", err}
 	positions := make([][3]f64, len(points))
 	defer delete(positions)
@@ -109,13 +122,17 @@ serialize :: proc(source: string, points: []mission.Entity) -> (string, Error) {
 }
 
 // Use exclusive creation to protect the original mission and any existing copy.
-export_copy :: proc(path, source: string, points: []mission.Entity) -> Error {
+export_copy :: proc(
+	path, source: string,
+	points: []mission.Entity,
+	original_count := -1,
+) -> Error {
 	if len(path) < 5 ||
 	   strings.index_byte(path, 0) >= 0 ||
 	   !strings.equal_fold(path[len(path) - 4:], ".sqm") {
 		return .Invalid_Path
 	}
-	encoded, status := serialize(source, points)
+	encoded, status := serialize(source, points, original_count)
 	if status != .None {return status}
 	defer delete(encoded)
 	file, err := os.open(path, {.Write, .Create, .Excl})

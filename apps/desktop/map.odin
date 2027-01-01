@@ -9,15 +9,18 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Mission_Map :: struct {
-	data:                 []u8,
-	points:               [dynamic]mission.Entity,
-	center, origin, span: [2]f64,
-	zoom:                 f64,
-	selected:             int,
-	pan, dragging:        bool,
-	start:                [3]f64,
-	anchor:               [2]f64,
-	history:              history.History,
+	original_count, next_id: int,
+	from_camera:             bool,
+	hit:                     [3]f64,
+	data:                    []u8,
+	points:                  [dynamic]mission.Entity,
+	center, origin, span:    [2]f64,
+	zoom:                    f64,
+	selected:                int,
+	pan, dragging:           bool,
+	start:                   [3]f64,
+	anchor:                  [2]f64,
+	history:                 history.History,
 }
 
 open_map :: proc(view: ^Preview, path: string) -> bool {
@@ -26,10 +29,12 @@ open_map :: proc(view: ^Preview, path: string) -> bool {
 	points, err := scene.read(string(data))
 	if err != .None {delete(data); view.status = "Cannot parse mission."; return false}
 	next := Mission_Map {
-		data     = data,
-		points   = points,
-		zoom     = 1,
-		selected = -1,
+		data           = data,
+		points         = points,
+		original_count = len(points),
+		next_id        = -1,
+		zoom           = 1,
+		selected       = -1,
 	}
 	for p in points {
 		if !(abs(p.position.x) <= 1e8 && abs(p.position.z) <= 1e8) {
@@ -44,6 +49,7 @@ open_map :: proc(view: ^Preview, path: string) -> bool {
 		scene = next,
 		path  = name,
 	}
+	desk.placing = 0
 	desk.scroll = 0
 	desk.search = ""
 	desk.welcome = false
@@ -103,7 +109,7 @@ map_pointer :: proc(m: ^Mission_Map, e: ^sdl.Event, area: Region) {
 		if m.dragging || !inside(area) {return}
 		delta := e.wheel.y
 		if e.wheel.direction == .FLIPPED {delta = -delta}
-		m.zoom = clamp(m.zoom * (1 + 0.2 * f64(clamp(delta, -3, 3))), 0.25, 1024)
+		m.zoom = clamp(m.zoom * (1 + 0.2 * f64(clamp(delta, -3, 3))), 0.001, 4096)
 		offset := [2]f64{f64(x - w / 2), f64(h / 2 - y)}
 		m.center += offset * (1 / scale - 1 / map_scale(m, w, h))
 	case .MOUSE_BUTTON_DOWN:

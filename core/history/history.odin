@@ -8,38 +8,72 @@ Move :: struct {
 	before, after: [3]f64,
 }
 
+// Entity strings borrow the document or the prop catalogue for its lifetime.
+Change :: struct {
+	action: enum {
+		Move,
+		Add,
+		Remove,
+	},
+	move:   Move,
+	entity: mission.Entity,
+}
 History :: struct {
-	moves:         [dynamic]Move,
+	changes:       [dynamic]Change,
 	cursor, saved: int,
 }
 
 destroy :: proc(h: ^History) {
-	delete(h.moves)
+	delete(h.changes)
 	h^ = {}
 }
 
 dirty :: proc(h: History) -> bool {return h.cursor != h.saved}
 
-// Store a drag as one edit, irrespective of the number of pointer events.
-remember :: proc(h: ^History, change: Move) {
-	if change.before == change.after {return}
+record :: proc(h: ^History, change: Change) {
 	if h.saved > h.cursor {h.saved = -1}
-	resize(&h.moves, h.cursor)
+	resize(&h.changes, h.cursor)
 	if h.cursor == 256 {
-		copy(h.moves[:255], h.moves[1:])
-		resize(&h.moves, 255)
+		copy(h.changes[:255], h.changes[1:])
+		resize(&h.changes, 255)
 		h.cursor -= 1
 		h.saved = max(-1, h.saved - 1)
 	}
-	append(&h.moves, change)
+	append(&h.changes, change)
 	h.cursor += 1
 }
 
-step :: proc(h: ^History, points: []mission.Entity, redo: bool) -> int {
+remember :: proc(h: ^History, move: Move) {
+	if move.before != move.after {record(h, {action = .Move, move = move})}
+}
+
+add :: proc(h: ^History, points: ^[dynamic]mission.Entity, p: mission.Entity) {
+	record(h, {action = .Add, entity = p, move = {index = len(points^)}})
+	append(points, p)
+}
+
+remove :: proc(h: ^History, points: ^[dynamic]mission.Entity, index: int) {
+	if index < 0 || index >= len(points^) {return}
+	record(h, {action = .Remove, entity = points[index], move = {index = index}})
+	ordered_remove(points, index)
+}
+
+// Returns -2 for no action and -1 if the selection was removed.
+step :: proc(h: ^History, points: ^[dynamic]mission.Entity, redo: bool) -> int {
 	index := h.cursor if redo else h.cursor - 1
-	if index < 0 || index >= len(h.moves) {return -1}
-	edit := h.moves[index]
-	points[edit.index].position = edit.after if redo else edit.before
+	if index < 0 || index >= len(h.changes) {return -2}
+	edit := h.changes[index]
+	i := edit.move.index
 	h.cursor += 1 if redo else -1
-	return edit.index
+	if edit.action == .Move {
+		points[i].position = edit.move.after if redo else edit.move.before
+	} else if (edit.action == .Add) == redo {
+		append(points, edit.entity)
+		for j := len(points^) - 1; j > i; j -= 1 {points[j] = points[j - 1]}
+		points[i] = edit.entity
+	} else {
+		ordered_remove(points, i)
+		return -1
+	}
+	return i
 }

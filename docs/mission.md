@@ -6,6 +6,10 @@ is at the top of the map.
 
 | Action | Control |
 | --- | --- |
+| Create a blank SQM | Ctrl+N |
+| Place an object or trigger | P, choose an entry, then click the map or terrain |
+| Remove a placement from this session | Delete |
+| Appearance and graphics | Ctrl+Comma |
 | Find an entity by class, type or ID | Ctrl+F |
 | Cycle through overlapping entities | Tab |
 | Select or move a point | Q or W, then left drag |
@@ -25,9 +29,32 @@ is at the top of the map.
 | Increase, decrease or reset UI scale | Ctrl+Plus, Ctrl+Minus or Ctrl+0 |
 | Show the quick start panel | F1 |
 
-Drag either panel divider to resize it. The overview recenters the view
-when clicked. Panels collapse at narrow widths. UI scale adjusts in 25%
-steps up to 200% within the available space. Settings last for the session.
+Drag either panel divider to resize it. Click or drag the overview to recenter the visible views. The outline shows the map viewport. A camera icon shows the 3D viewpoint and the lines show the horizontal field of view. Panels collapse at narrow widths. UI scale adjusts in 25%
+steps up to 200% within the available space. Workbench saves display preferences on exit. Ctrl+K searches command names,
+categories and shortcuts. Use Up and Down to navigate results and Enter to run.
+
+Preferences include five themes, accent color, scale, terrain detail, map filtering,
+grid opacity, marker size and minimap visibility. Restart to apply a renderer
+change. Auto requests SDL Vulkan, OpenGL and software in order. An explicit
+`SDL_RENDER_DRIVER` environment setting takes priority.
+
+## Creating missions
+
+Use Ctrl+N in an empty mission directory such as `Training.Altis`. Save the
+initial file as `mission.sqm`. Press P and search for a class or display name.
+New missions contain no playable unit. Placeable items include static props
+and a circular 50 m trigger with empty attributes. The editor can display
+rectangle and ellipse outlines when both dimensions are known. It does
+not edit activation rules, run scripts or infer addon dependencies.
+
+```sh
+a3wb new-mission fresh.sqm
+a3wb place fresh.sqm Land_Cargo20_blue_F 1250 20 750 props.sqm
+a3wb place props.sqm EmptyDetectorAreaR50 1300 21 770 zone.sqm
+```
+
+Placement needs a version 54 document with a consistent item count,
+numbered items and an ID provider. Edit and save on copies until verified in Eden.
 
 ## Altis terrain
 
@@ -40,16 +67,21 @@ The terrain view reads the local satellite texture archives and the elevation
 grid in `map_altis.pbo`. The editor shades water using the elevation data.
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
-point in either view updates the inspector. Use the map or the inspector
-to move it. The terrain view draws position markers over the terrain.
+point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.
 Buildings, vegetation, character models and marker occlusion are pending.
+
+The outliner uses English display names from local language archives when
+available. Player status comes from mission metadata. Character recognition
+also uses common class prefixes. Find entities by their label, role, class or
+ID. The inspector retains the class and shows a local editor preview when
+one is available. Third-party classes can fall back to a simplified class name.
 
 ## Saving
 
 Workbench creates `mission-edit-1.sqm`, then `mission-edit-2.sqm` and so on.
 It checks for external changes to the source before exporting. It never
-replaces the original. Edits affect positions only. Moving on the map
-preserves the stored elevation. Terrain following, simulation and live
+replaces the original. Moving on the map
+preserves the stored elevation. Simulation and live
 Eden synchronization are pending. Check the exported file in a separate
 copy of the mission folder before using it in game.
 

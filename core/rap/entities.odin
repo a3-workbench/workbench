@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 package rap
 
-Entity :: struct {
-	id:                int, // -1 if absent
-	kind, object_type: string,
-	position:          [3]f64, // east, elevation, north
-}
+import "../mission"
+
+Entity :: mission.Entity
 
 Item :: struct {
+	display:                           mission.Display,
 	entity:                            Entity,
 	seen_type, seen_class, positioned: bool,
 	position_offset:                   int,
@@ -47,13 +46,13 @@ map_scalar :: proc(r: ^Reader, item: ^Item, name: string, kind: u8) {
 			skip_value(r, kind, 0)
 		}
 	case:
-		skip_value(r, kind, 0)
+		display_scalar(r, item, name, kind)
 	}
 }
 
 array_property :: proc(r: ^Reader, scope: Scope, item, parent: ^Item) {
 	name := text(r)
-	if (r.entities == nil && r.edit == nil) ||
+	if (r.entities == nil && r.edit == nil && r.layout == nil) ||
 	   name != "position" ||
 	   (scope != .Item && scope != .Position_Info) {
 		skip_value(r, 3, 0)
@@ -88,4 +87,18 @@ array_property :: proc(r: ^Reader, scope: Scope, item, parent: ^Item) {
 		}
 	}
 	target.positioned = true
+}
+
+display_scalar :: proc(r: ^Reader, item: ^Item, name: string, kind: u8) {
+	if r.entities == nil {skip_value(r, kind, 0); return}
+	switch kind {
+	case 0:
+		mission.display_string(&item.display, name, text(r))
+	case 1:
+		mission.display_number(&item.display, name, f64(transmute(f32)u32(word(r))))
+	case 2:
+		mission.display_number(&item.display, name, f64(i32(word(r))))
+	case:
+		skip_value(r, kind, 0)
+	}
 }
