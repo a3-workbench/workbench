@@ -6,14 +6,18 @@ The first release will focus on building addons, browsing game assets and editin
 missions on installed terrains. The goal is to place a patrol in 3D, edit its
 route on the map, then run the mission in Arma 3 and inspect the results.
 
-## Status
+## Development build
 
-The first build includes a workspace inspector and an SDL3 startup check.
-The mission editor is in development.
+Run `make linux` or `make windows` on Linux with rootless Podman. Outputs
+go to `dist/linux` or `dist/windows`. See [Build instructions](docs/build.md).
 
-Run `make linux` to build and test the Odin code in Podman. Use
-`a3wb inspect <directory>` to identify an addon, mission or HEMTT project.
+- Identify a mission, addon or HEMTT project with `a3wb inspect <directory>`.
+- [List a PBO](docs/pbo.md) without extracting its contents.
+- Drop a [PAA texture](docs/paa.md) onto the desktop window to preview it.
+- [Move a waypoint](docs/mission.md) in a separate copy of a text mission.
 
-[Open issues](https://github.com/a3-workbench/workbench/issues) · [Testing](docs/testing.md)
+The 3D mission editor is still in development.
+
+[Issues](https://github.com/a3-workbench/workbench/issues) · [Testing](docs/testing.md) · [Releases](docs/releases.md)
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
