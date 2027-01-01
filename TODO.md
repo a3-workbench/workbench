@@ -41,6 +41,7 @@ The first public release requires a complete mission workflow on installed world
 - [ ] Verify linked entity creation, groups, all waypoint controls, triggers, weather, time, intro and outro in Eden and in game. Test selective import of external edits without overwriting unsaved changes.
 - [ ] Compare Vulkan and OpenGL on native GPUs with software fallback. Test installed worlds beyond Altis, foliage, vehicle and character rendering, view distance and quality controls.
 - [x] [Save and reopen graph revisions](apps/desktop/script_files_test.odin) with node positions, pan and execution target. Protect unsaved changes when opening a different graph.
+- [x] [Compile a client graph with a branch, loop and delay](scripts/test-hemtt.sh) through the CLI and HEMTT. Check for SQFC in the PBO and reject unfinished graphs.
 - [ ] Verify generated conditions, loops, scheduling and multiplayer locality in a running mission.
 
 ## 6. Runtime and API [#8](https://github.com/a3-workbench/workbench/issues/8)

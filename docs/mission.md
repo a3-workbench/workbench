@@ -94,6 +94,8 @@ With a mission open, press Ctrl+Shift+S to save an editable draft beside the mis
 
 Ctrl+S exports a separate SQF script. Export does not save the graph or run the script.
 
+Run `a3wb graph sequence.a3graph` to print the same SQF in a terminal. An incomplete graph exits with status 1 and sends the diagnostic to standard error. Check the exit status before using the output in a build.
+
 ## Terrain brushes
 
 Choose **Edit / Sculpt terrain** in an Altis mission. Click either view to raise, lower, flatten or smooth the surface. Ctrl+Z removes the last stroke. Ctrl+S creates a separate numbered terrain script. Esc closes the tool and discards the temporary height changes. Keep the script if you want to apply them in game. The source WRP is always read-only.

@@ -7,6 +7,7 @@ import "core:fmt"
 import "core:os"
 
 main :: proc() {
+	if len(os.args) == 3 && os.args[1] == "graph" {os.exit(run_graph(os.args[2]))}
 	if len(os.args) >= 2 && os.args[1] == "mcp" {os.exit(run_mcp(os.args[2:]))}
 	if len(os.args) >= 2 && os.args[1] == "new" {os.exit(run_project(os.args[2:]))}
 	if len(os.args) >= 2 && os.args[1] == "audio" {os.exit(run_audio(os.args[2:]))}
@@ -65,6 +66,7 @@ main :: proc() {
 		"       a3wb publish <content-dir> <new.vdf> --title <title> --preview <image.png|image.jpg> [--id <workshop-id>]",
 	)
 	fmt.println("       a3wb model <source.obj|source.fbx> <new.p3d> [options]")
+	fmt.println("       a3wb graph <source.a3graph>")
 	fmt.println("       a3wb format <project>")
 	fmt.println("       a3wb mcp --root <directory> [--write] [--addons <directory>]")
 	fmt.println("       a3wb check <project>")
