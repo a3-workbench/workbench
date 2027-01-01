@@ -15,7 +15,7 @@ map_save :: proc(view: ^Preview) {
 	defer delete(current)
 	baseline := m.baseline if m.baseline != nil else m.data
 	if !ok || string(current) != string(baseline) {
-		view.status = "Source changed or unavailable. Check the original before exporting."
+		view.status = "Source changed or unavailable. Use File > Review external edits."
 		return
 	}
 	encoded, ready := encode_map(m)

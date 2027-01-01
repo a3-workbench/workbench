@@ -129,6 +129,37 @@ preserves the stored elevation. Simulation and live
 Eden synchronization are pending. Check the exported file in a separate
 copy of the mission folder before using it in game.
 
+### External changes
+
+If Eden saves while you work, choose **File > Review external edits**.
+Workbench keeps local moves and preselects changes made only on disk.
+When the same entity moved differently in both files, select **Workbench**
+or **Disk** for that row. Hover over the name for the original coordinates.
+Use the mouse wheel or Page Up and Page Down to review longer lists.
+
+**Save merged copy** checks the disk version again and writes
+`mission-merged-1.sqm` beside the source. Your open document, undo history
+and unsaved status stay as they were. Open the copy separately to continue
+with the merged version.
+
+The comparison covers positioned entities in the Mission section of text
+and binary SQM files. It uses unique IDs and checks the entity kind and
+class. One side must be reproducible from the original using position edits
+alone. The other side supplies the rest of the document, including other
+chapters. If both versions contain additional edits, the format changed,
+or an original entity is missing, use **File > Save local snapshot** to
+keep your work in `mission-local-1.sqm` for manual comparison.
+
+For scripts, keep the original as a common base. Run the command without
+choices first. It writes a new file if all moves agree or are independent.
+For conflicts it lists the IDs and exits without writing. Repeat with one
+choice per unresolved ID. Existing output files are protected.
+
+```sh
+a3wb merge base.sqm local.sqm eden.sqm combined.sqm
+a3wb merge base.sqm local.sqm eden.sqm combined.sqm --local 7 --disk 18
+```
+
 ## Mission commands
 
 List positioned entities in a text or binary mission. Each line is a JSON

@@ -107,6 +107,12 @@ Command :: enum {
 	Props,
 	Choose_Prop,
 	Remove_Prop,
+	Recover_Local,
+	Review_Disk,
+	Review_Page,
+	Review_Local,
+	Review_External,
+	Review_Save,
 }
 Button :: struct {
 	box: Region,

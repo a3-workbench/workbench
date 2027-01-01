@@ -113,6 +113,7 @@ save_smoke :: proc(v: ^Preview) -> bool {
 	execute(&scratch, .Save)
 	if !os.is_file(second) || map_dirty(scratch.scene) {return false}
 	execute(&scratch, .Undo)
+	if !review_smoke(&scratch, root) {return false}
 	if os.write_entire_file(source, []u8{0}) != nil {return false}
 	execute(&scratch, .Save)
 	if !map_dirty(scratch.scene) ||
@@ -160,4 +161,32 @@ binding_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
 	key.key.repeat = false
 	desk_key(v, &key)
 	return desk.grid == original
+}
+
+// Simulate an independent editor moving the same entity in a private copy.
+// The local history must survive a conflict, a disk choice and a local choice.
+review_smoke :: proc(v: ^Preview, root: string) -> bool {
+	m := &v.scene
+	local := m.points[0].position
+	m.points[0].position.x = 987.5
+	external, ok := encode_map(m)
+	m.points[0].position = local
+	if !ok {return false}
+	defer delete(external)
+	if os.write_entire_file(v.path, transmute([]u8)external) != nil {return false}
+	ours, ready := encode_map(m)
+	if !ready {return false}
+	defer delete(ours)
+	for cmd, i in ([]Command{.Review_External, .Review_Local}) {
+		execute(v, .Review_Disk)
+		if !v.review.active || v.review.pending != 1 {return false}
+		review_action(v, cmd, 0)
+		review_action(v, .Review_Save)
+		if v.review.active || !map_dirty(m^) || m.points[0].position != local {return false}
+		path := fmt.tprintf("%s/mission-merged-%d.sqm", root, i + 1)
+		data, err := os.read_entire_file(path, context.allocator)
+		defer delete(data)
+		if err != nil || string(data) != (external if i == 0 else ours) {return false}
+	}
+	return true
 }

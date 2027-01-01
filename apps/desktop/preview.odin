@@ -11,6 +11,7 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Preview :: struct {
+	review:         Mission_Review,
 	tex_view:       Texture_View,
 	mod:            Mod_View,
 	model:          Model_View,
@@ -26,6 +27,7 @@ Preview :: struct {
 }
 
 destroy_preview :: proc(view: ^Preview) {
+	end_review(view)
 	destroy_mod(&view.mod)
 	destroy_model(&view.model)
 	destroy_audio(&view.sound)

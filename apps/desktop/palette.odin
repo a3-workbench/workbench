@@ -34,6 +34,8 @@ command_icons := [?]struct {
 	{.Captures, .Folder},
 	{.New_Mission, .File},
 	{.Save, .Save},
+	{.Review_Disk, .Layers},
+	{.Recover_Local, .Copy},
 	{.Preferences_View, .Settings},
 	{.Undo, .Undo},
 	{.Redo, .Redo},

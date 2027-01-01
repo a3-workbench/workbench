@@ -22,6 +22,8 @@ commands := [?]Entry {
 	{1, .New_Mission, "New mission", "Ctrl N"},
 	{1, .Open, "Open file", "Ctrl O"},
 	{1, .Save, "Save mission copy", "Ctrl S"},
+	{1, .Review_Disk, "Review external edits", ""},
+	{1, .Recover_Local, "Save local snapshot", ""},
 	{1, .Preferences_View, "Preferences", "Ctrl ,"},
 	{2, .Undo, "Undo", "Ctrl Z"},
 	{2, .Redo, "Redo", "Ctrl Y"},
@@ -122,6 +124,10 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 		prop_command(v, cmd, arg)
 	case .Open:
 		choose_file(desk.window)
+	case .Recover_Local:
+		recover_local(v)
+	case .Review_Disk:
+		begin_review(v)
 	case .Save:
 		map_save(v)
 	case .Undo:

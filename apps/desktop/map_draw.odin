@@ -137,6 +137,7 @@ draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	if attributes_open() {draw_attributes(r, w, h)}
 	if script_open() {draw_script(r, w, h)}
 	if sculpt.active {draw_sculpt(r, view)}
+	if view.review.active {draw_review(view, r)}
 	return present_editor(r)
 }
 

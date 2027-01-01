@@ -145,6 +145,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 		}
 		if path, handled := picker_result(&event); handled {
+			if view.review.active {delete(path); continue}
 			if choosing_play_mod() {
 				if path != "" {launch_scenario(view, path); delete(path)}
 				continue
@@ -160,6 +161,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 			continue
 		}
+		if review_event(view, renderer, &event) {closing = false; continue}
 		if binding_event(&event) {continue}
 		fallback_text(&event)
 		if shell_event(view, renderer, &event) {continue}
