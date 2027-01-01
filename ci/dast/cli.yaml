@@ -1,0 +1,29 @@
+id: a3wb-cli-smoke
+
+info:
+  name: Workbench CLI fixture checks
+  author: a3-workbench
+  severity: info
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/mission"
+      - "{{BaseURL}}/empty"
+      - "{{BaseURL}}/help"
+    matchers:
+      - type: regex
+        name: mission
+        part: body
+        regex:
+          - '^0:Mission\s*$'
+      - type: regex
+        name: empty
+        part: body
+        regex:
+          - '^1:Unknown\s*$'
+      - type: regex
+        name: help
+        part: body
+        regex:
+          - '^0:Usage: a3wb inspect <directory>\s*$'
