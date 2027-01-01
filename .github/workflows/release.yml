@@ -18,12 +18,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-main
+  group: release-master
   cancel-in-progress: false
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -99,7 +99,7 @@ jobs:
 
   publish:
     needs: [plan, provenance]
-    if: needs.plan.outputs.channel != 'verify' && github.ref == 'refs/heads/main'
+    if: needs.plan.outputs.channel != 'verify' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -12,4 +12,4 @@ personal paths. Use a minimal example you can share.
 
 ## Supported versions
 
-During initial development, security fixes target `main`.
+During initial development, security fixes target `master`.
