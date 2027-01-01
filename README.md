@@ -1,32 +1,32 @@
 # A3 Workbench
 
-A desktop editor and command-line toolkit for Arma 3 modding on Linux and Windows.
+A mission editor and modding toolkit for Arma 3 on Linux and Windows.
 
-Create an Eden mission, place objects and triggers, then save a separate
-copy. With a local Arma 3 installation, view Altis in 3D alongside the map.
+![Kavala in the Workbench terrain editor](docs/screenshots/harbour.webp)
 
-## Development build
+Open an Eden mission, edit entities and group routes, then save a numbered copy.
+Select your Arma 3 folder on first start to load Altis, models and textures.
+The preview renders static scenery. Gameplay runs in Arma 3.
 
-Run `make linux` or `make windows` on Linux with rootless Podman. Outputs
-go to `dist/linux` or `dist/windows`. See [Build instructions](docs/build.md).
+[Mission editing](docs/mission.md) · [Build and install](docs/build.md) · [Releases](https://github.com/a3-workbench/workbench/releases)
 
-- Connect an agent to a [local wiki archive](docs/workbench-wiki.md) with `a3wb wiki`.
-- [Edit missions](docs/mission.md) using the desktop app or CLI.
-- Identify a mission, addon or HEMTT project with `a3wb inspect <directory>`.
-- Validate text mission syntax and [inspect binary missions](docs/rap.md) with `a3wb inspect mission.sqm`.
-- [Check and build an addon](docs/hemtt.md) with bundled HEMTT.
-- [List a PBO](docs/pbo.md) without extracting its contents.
-- [Convert and edit PNG or PAA textures](docs/textures.md) in the desktop app or CLI.
-- [Trim WAV audio and convert to Ogg Vorbis](docs/tools.md#audio).
-- [Prepare a private Workshop manifest](docs/tools.md#workshop).
-- Preview OBJ meshes and [convert OBJ and FBX meshes](docs/models.md) to editable P3D with Blender.
-- [Design an Arma dialog](docs/dialogs.md) with `a3-workbench --dialog panel.a3dialog`.
-- [Move a waypoint](docs/mission.md) in a separate copy of a text mission.
+| Split view | Visual SQF editor | Graphics |
+| --- | --- | --- |
+| [![Map and terrain](docs/screenshots/survey.webp)](docs/screenshots/survey.webp) | [![SQF sequence](docs/screenshots/sequence.webp)](docs/screenshots/sequence.webp) | [![Graphics preferences](docs/screenshots/graphics.webp)](docs/screenshots/graphics.webp) |
 
-The terrain view currently supports Altis. The terrain view does not load game models or simulate gameplay.
+## Tools
 
-[Issues](https://github.com/a3-workbench/workbench/issues) · [Testing](docs/testing.md) · [Releases](docs/releases.md)
+- Create missions, mods and terrain projects with Ctrl+Shift+N or `a3wb new`.
+- Check, build and release addons with [HEMTT](docs/hemtt.md).
+- Inspect [PBOs](docs/pbo.md) and [binary missions](docs/rap.md).
+- Edit [textures](docs/textures.md), [audio](docs/tools.md#audio) and [dialogs](docs/dialogs.md).
+- Preview [3D models](docs/models.md) and convert OBJ or FBX to editable P3D with Blender.
+- Stage a [Workshop manifest](docs/tools.md#workshop) or query a [local wiki](docs/workbench-wiki.md).
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
+## Development
 
-A3 Workbench is an independent community project. Bohemia Interactive does not sponsor or endorse it. Game files and wiki archives are not included.
+Run `make linux` or `make windows` with rootless Podman. Use `make verify` for checks and `make package` for installers and portable archives.
+
+[Contributing](CONTRIBUTING.md) · [Testing](docs/testing.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
+
+A3 Workbench is an independent community project. Bohemia Interactive does not sponsor or endorse it. Screenshots show locally installed Arma 3 content. Game files and wiki archives are excluded from distributions.
