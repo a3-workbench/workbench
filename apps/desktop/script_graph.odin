@@ -19,31 +19,85 @@ Script_Graph :: struct {
 }
 
 node_icons := [sqf.Kind]Icon {
-	.Hint     = .Flag,
-	.Chat     = .Character,
-	.Log      = .File,
-	.Wait     = .Rotate,
-	.Fade_In  = .Eye,
-	.Fade_Out = .Video,
-	.Hour     = .Sun,
-	.Overcast = .Globe,
-	.Rain     = .Layers,
-	.Fog      = .Image,
+	.Wait          = .Rotate,
+	.Repeat        = .Rotate,
+	.Else          = .Layout,
+	.End           = .Check,
+	.Wait_Player   = .Player,
+	.Wait_Flag     = .Flag,
+	.Flag_On       = .Flag,
+	.Flag_Off      = .Flag,
+	.If_Server     = .Globe,
+	.If_Client     = .Eye,
+	.If_MP         = .Layers,
+	.If_Alive      = .Player,
+	.If_Vehicle    = .Camera,
+	.If_Day        = .Sun,
+	.If_Rain       = .Image,
+	.If_Flag       = .Flag,
+	.If_Players    = .Character,
+	.If_Time       = .Sun,
+	.Hint          = .Flag,
+	.Hint_Silent   = .Eye,
+	.Chat          = .Character,
+	.Log           = .File,
+	.Group         = .Player,
+	.Side          = .Character,
+	.Title         = .Video,
+	.Subtitle      = .Video,
+	.Clear         = .Cross,
+	.Fade_Out      = .Video,
+	.Fade_In       = .Eye,
+	.Map_On        = .Map,
+	.Map_Off       = .Map,
+	.HUD_On        = .Eye,
+	.HUD_Off       = .Eye,
+	.Marker_On     = .Pin,
+	.Marker_Off    = .Pin,
+	.Marker_Center = .Target,
+	.Play_Sound    = .Video,
+	.Play_Music    = .Video,
+	.Stop_Music    = .Cross,
+	.Music_Vol     = .Settings,
+	.Radio_Vol     = .Settings,
+	.Audio_Vol     = .Settings,
+	.Hour          = .Sun,
+	.Timescale     = .Rotate,
+	.Overcast      = .Globe,
+	.Rain          = .Layers,
+	.Fog           = .Image,
+	.Waves         = .Layers,
+	.Lightning     = .Sun,
+	.Rainbow       = .Image,
+	.Weather       = .Check,
+	.Heal          = .Plus,
+	.Stamina_On    = .Character,
+	.Stamina_Off   = .Character,
+	.Respawn       = .Rotate,
+	.Face          = .Rotate,
+	.Teleport      = .Pin,
+	.Marker_Local  = .Player,
 }
 
 node_rect :: proc(s: ^Script_View, g: Script_Layout, i: int) -> Region {
 	b := g.steps
-	w := clamp(b.w - 48, 120, 208)
+	w := clamp(b.w - 48, 120, 226)
 	gap := clamp((b.w - w - 64) / 2, 0, 116)
 	spacing := clamp((b.h - 212) / 2, 110, 141)
-	top := max(82, (b.h - (min(3, len(s.blocks)) - 1) * spacing - 80) / 2 + 22)
-	offset := s.graph.pan + s.graph.offsets[i]
-	return {
-		b.x + (b.w - w) / 2 + (i % 3 - 1) * gap + offset.x,
-		b.y + top + i * spacing + offset.y,
-		w,
-		76,
+	count := clamp(len(s.blocks), 1, 5)
+	if count > 3 {spacing = clamp((b.h - 193) / (count - 1), 107, 141)}
+	top := max(82, (b.h - (count - 1) * spacing - 80) / 2 + 22)
+	dx := (i % 3 - 1) * gap
+	if s.flow.issue == "" &&
+	   i < len(s.blocks) &&
+	   (sqf.starts_scope(s.blocks[i].kind) ||
+			   s.blocks[i].kind == .Else ||
+			   s.blocks[i].kind == .End ||
+			   s.flow.depth[i] > 0) {
+		dx = (min(s.flow.depth[i], 3) - 1) * gap / 2
 	}
+	offset := s.graph.pan + s.graph.offsets[i]
+	return {b.x + (b.w - w) / 2 + dx + offset.x, b.y + top + i * spacing + offset.y, w, 76}
 }
 
 entry_node :: proc(s: ^Script_View, g: Script_Layout) -> Region {
@@ -167,9 +221,16 @@ draw_step_node :: proc(r: ^sdl.Renderer, s: ^Script_View, g: Script_Layout, i: i
 	dialog_rect(r, b.x, b.y, b.w, 35, Chosen if highlight else Raised)
 	dialog_rect(r, b.x, b.y, b.w, b.h, color if highlight else Border, true)
 	icon(r, b.x + 12, b.y + 10, node_icons[item.kind], color)
-	ui_text(r, b.x + 38, b.y + 8, script_labels[item.kind], Ink, true, b.w - 77)
+	ui_text(r, b.x + 38, b.y + 8, sqf.library[item.kind].label, Ink, true, b.w - 77)
 	ui_text(r, b.x + b.w - 36, b.y + 8, fmt.tprintf("%02d", i + 1), Soft)
 	label := item.value
+	if sqf.library[item.kind].arg == .None {
+		label = sqf.library[item.kind].before
+		if item.kind == .End &&
+		   s.flow.issue == "" {label = fmt.tprintf("End of %02d", s.flow.partner[i] + 1)}
+		if item.kind == .Else &&
+		   s.flow.issue == "" {label = fmt.tprintf("False case of %02d", s.flow.partner[i] + 1)}
+	}
 	if item.kind == .Wait ||
 	   item.kind == .Fade_In ||
 	   item.kind == .Fade_Out {label = fmt.tprintf("%s s", label)}
@@ -191,10 +252,13 @@ draw_graph :: proc(r: ^sdl.Renderer, s: ^Script_View, g: Script_Layout) {
 		}
 	}
 	entry := entry_node(s, g)
+	branch_wires(r, s, g)
 	prev := entry
 	for _, i in s.blocks {
 		b := node_rect(s, g, i)
-		if min(b.y, prev.y) < a.y + a.h && max(prev.y, b.y) + prev.h >= a.y {
+		if !(s.flow.issue == "" && s.blocks[i].kind == .Else) &&
+		   min(b.y, prev.y) < a.y + a.h &&
+		   max(prev.y, b.y) + prev.h >= a.y {
 			node_wire(r, prev, b.x + 27, b.y, Accent if i == s.row else Soft)
 		}
 		prev = b

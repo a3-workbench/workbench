@@ -64,3 +64,24 @@ graph_connections :: proc(t: ^testing.T) {
 	drag_graph(&s, g, 135, 130)
 	testing.expect(t, s.graph.pan == [2]int{15, 10})
 }
+
+@(test)
+condition_nodes :: proc(t: ^testing.T) {
+	s: Script_View
+	defer {
+		for block in s.blocks {delete(block.value)}
+		delete(s.blocks)
+		delete(s.source)
+		delete(s.editor.editor.data)
+	}
+	script_add(&s, .If_Server)
+	script_add(&s, .Log)
+	script_add(&s, .Else)
+	script_add(&s, .Hint)
+	testing.expect(t, len(s.blocks) == 5 && s.blocks[4].kind == .End && s.flow.partner[0] == 4)
+	testing.expect(t, strings.contains(s.source, "} else {\n    hint "))
+	script_add(&s, .Else)
+	testing.expect(t, s.source == "" && s.flow.issue != "")
+	script_reorder(&s, 0)
+	testing.expect(t, s.source != "")
+}

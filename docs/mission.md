@@ -83,7 +83,7 @@ Select a group member and press Shift+P. Pick a group, add stops on the map, the
 
 Use Enter to search nested fields, including arrays and inventory. Structural IDs and position fields are protected. Use the inspector for coordinates. Review names, player slots, references and initialization code after duplicating an entity. Undo covers moves and placements. Export a copy before making larger attribute or environment changes.
 
-Open the visual SQF editor from Edit. Add nodes from the left column. Drag the canvas to pan. Drag a node to change its position or connect an output to another node to change the execution order. Auto layout restores spacing. Choose clients, server or all machines and review the generated source. The graph currently supports one ordered chain of up to 128 nodes. Export creates a new script beside the mission. Nothing invokes it automatically.
+Open the visual SQF editor from Edit. Search 58 nodes with Ctrl+F or expand a category in the sidebar. Conditions and loops insert a matching end block. Use Otherwise for an alternate path. Drag the canvas to pan. Drag a node to change its position or connect an output to another node to change the execution order. Auto layout restores spacing. Choose clients, server or all machines and review the generated source. The editor validates block structure and parameters before export. Graphs hold up to 128 nodes. Export creates a new script beside the mission. Nothing invokes it automatically.
 
 ## Terrain brushes
 

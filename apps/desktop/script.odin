@@ -6,40 +6,21 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Script_View :: struct {
-	graph:             Script_Graph,
-	visible, filename: bool,
-	row, code_scroll:  int,
-	blocks:            [dynamic]sqf.Block,
-	audience:          sqf.Audience,
-	editor, name:      Attribute_Panel,
-	message, source:   string,
+	category:             sqf.Category,
+	collapsed, searching: bool,
+	library_scroll:       int,
+	filter:               Attribute_Panel,
+	flow:                 sqf.Plan,
+	graph:                Script_Graph,
+	visible, filename:    bool,
+	row, code_scroll:     int,
+	blocks:               [dynamic]sqf.Block,
+	audience:             sqf.Audience,
+	editor, name:         Attribute_Panel,
+	message, source:      string,
 }
 
 script_view: Script_View
-script_labels := [sqf.Kind]string {
-	.Hint     = "Hint",
-	.Chat     = "Chat",
-	.Log      = "Log",
-	.Wait     = "Wait",
-	.Fade_Out = "Fade out",
-	.Fade_In  = "Fade in",
-	.Hour     = "Time",
-	.Overcast = "Overcast",
-	.Rain     = "Rain",
-	.Fog      = "Fog",
-}
-script_values := [sqf.Kind]string {
-	.Hint     = "Mission started",
-	.Chat     = "Ready",
-	.Log      = "Checkpoint",
-	.Wait     = "1",
-	.Fade_Out = "2",
-	.Fade_In  = "2",
-	.Hour     = "12",
-	.Overcast = "0.5",
-	.Rain     = "0.3",
-	.Fog      = "0.1",
-}
 script_audiences := [sqf.Audience]string {
 	.Client = "Clients",
 	.Server = "Server",
@@ -62,6 +43,7 @@ close_script :: proc() {
 	delete(s.source)
 	delete(s.editor.editor.data)
 	delete(s.name.editor.data)
+	delete(s.filter.editor.data)
 	s^ = {}
 }
 
@@ -85,6 +67,7 @@ script_input :: proc(b: ^Attribute_Input, value: string) {
 
 script_refresh :: proc(s: ^Script_View) {
 	delete(s.source)
+	s.flow = sqf.plan(s.blocks[:])
 	s.source, _ = sqf.generate(s.blocks[:], s.audience)
 	s.message = ""
 	s.code_scroll = 0
@@ -93,6 +76,7 @@ script_refresh :: proc(s: ^Script_View) {
 script_select :: proc(s: ^Script_View, index: int) {
 	s.row = clamp(index, 0, max(0, len(s.blocks) - 1))
 	s.filename = false
+	s.searching = false
 	s.editor.searching = false
 	if len(s.blocks) >
 	   0 {script_input(&s.editor.editor, s.blocks[s.row].value)} else {script_input(&s.editor.editor, "")}
@@ -100,11 +84,26 @@ script_select :: proc(s: ^Script_View, index: int) {
 }
 
 script_add :: proc(s: ^Script_View, kind: sqf.Kind) {
-	if len(s.blocks) >= 128 {s.message = "Sequence limit reached."; return}
-	append(&s.blocks, sqf.Block{kind, strings.clone(script_values[kind])})
-	s.graph.offsets[len(s.blocks) - 1] = {}
-	script_select(s, len(s.blocks) - 1)
+	pair := sqf.starts_scope(kind)
+	n := 2 if pair else 1
+	if len(s.blocks) + n > 128 {s.message = "Sequence limit reached."; return}
+	at := min(s.row + 1, len(s.blocks))
+	for _ in 0 ..< n {
+		append(&s.blocks, sqf.Block{})
+		for j := len(s.blocks) - 1; j > at; j -= 1 {
+			s.blocks[j] = s.blocks[j - 1]
+			s.graph.offsets[j] = s.graph.offsets[j - 1]
+		}
+		s.graph.offsets[at] = {}
+	}
+	s.blocks[at] = {kind, strings.clone(sqf.library[kind].initial)}
+	if pair {s.blocks[at + 1] = {.End, ""}}
+	script_select(s, at)
 	script_refresh(s)
+}
+
+script_editable :: proc(s: ^Script_View) -> bool {
+	return len(s.blocks) > 0 && sqf.library[s.blocks[s.row].kind].arg != .None
 }
 
 script_reorder :: proc(s: ^Script_View, delta: int) {
@@ -123,7 +122,7 @@ script_reorder :: proc(s: ^Script_View, delta: int) {
 }
 
 script_edit :: proc(s: ^Script_View) {
-	if s.filename || len(s.blocks) == 0 {return}
+	if s.filename || !script_editable(s) {return}
 	block := &s.blocks[s.row]
 	next := string(s.editor.editor.data[:])
 	if next != block.value {
@@ -150,13 +149,34 @@ script_copy :: proc(s: ^Script_View) {
 
 script_key :: proc(v: ^Preview, s: ^Script_View, k: sdl.KeyboardEvent, g: Script_Layout) {
 	ctrl := k.mod & sdl.KMOD_CTRL != {}
+	if ctrl && k.scancode == .F {
+		s.searching = true
+		s.filter.editor.mark = 0
+		s.filter.editor.caret = len(s.filter.editor.data)
+		return
+	}
+	if s.searching {
+		if k.scancode == .ESCAPE || k.scancode == .TAB {s.searching = false; return}
+		if k.scancode == .RETURN || k.scancode == .KP_ENTER {
+			for spec, kind in sqf.library {
+				if script_match(
+					spec,
+					string(s.filter.editor.data[:]),
+				) {script_add(s, kind); reveal_node(s, g); return}
+			}
+			return
+		}
+		if k.scancode == .UP || k.scancode == .DOWN {return}
+		attribute_key(v, &s.filter, k, g.rows)
+		s.library_scroll = 0
+		return
+	}
 	switch {
 	case k.scancode == .ESCAPE:
 		hide_script(); return
 	case ctrl && k.scancode == .S:
 		script_save(v, s); return
-	case ctrl && k.scancode == .F:
-		return
+
 	case ctrl && k.scancode == .UP:
 		script_reorder(s, -1)
 	case ctrl && k.scancode == .DOWN:
@@ -174,6 +194,7 @@ script_key :: proc(v: ^Preview, s: ^Script_View, k: sdl.KeyboardEvent, g: Script
 	case k.scancode == .KP_ENTER || k.scancode == .PAGEUP || k.scancode == .PAGEDOWN:
 		return
 	case:
+		if !s.filename && !script_editable(s) {return}
 		attribute_key(v, &s.name if s.filename else &s.editor, k, g.rows)
 		script_edit(s)
 		return
@@ -190,6 +211,8 @@ script_event :: proc(v: ^Preview, e: ^sdl.Event, x, y: int) -> bool {
 		s.graph.drag = .None
 		script_key(v, s, e.key, g)
 	case .TEXT_INPUT:
+		if s.searching {attribute_edit(&s.filter, string(e.text.text)); s.library_scroll = 0; return true}
+		if !s.filename && !script_editable(s) {return true}
 		attribute_edit(&s.name if s.filename else &s.editor, string(e.text.text))
 		script_edit(s)
 	case .MOUSE_MOTION:
@@ -209,6 +232,7 @@ script_event :: proc(v: ^Preview, e: ^sdl.Event, x, y: int) -> bool {
 	case .MOUSE_WHEEL:
 		desk.x, desk.y = x, y
 		step := int(e.wheel.y * 3)
+		if inside(g.library) {s.library_scroll = max(0, s.library_scroll - step); return true}
 		if inside(g.preview) {s.code_scroll = max(0, s.code_scroll - step)} else {
 			if inside(g.steps) {s.graph.pan.y = clamp(s.graph.pan.y + step * 16, -20000, 20000)}
 		}
