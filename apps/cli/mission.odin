@@ -3,9 +3,11 @@ package main
 
 import "../../core/input"
 import "../../core/mission"
+import "../../core/rap"
 import "core:fmt"
 import "core:os"
 import "core:strconv"
+import "core:strings"
 
 // Arguments are source, waypoint ID, east, elevation, north, destination.
 move_waypoint :: proc(args: []string) -> int {
@@ -53,5 +55,36 @@ move_waypoint :: proc(args: []string) -> int {
 		fmt.eprintln("Incomplete output. Check available storage:", args[5])
 		return 1
 	}
+	return 0
+}
+
+inspect_mission :: proc(path: string) -> int {
+	data, ok := input.read(path, 32 << 20)
+	if !ok {
+		fmt.eprintln("Cannot read mission. Input limit is 32 MiB.")
+		return 1
+	}
+	defer delete(data)
+	source := string(data)
+	if strings.has_prefix(source, "\x00raP") {
+		summary, err := rap.inspect(source)
+		if err != .None {
+			fmt.eprintln("Binary mission:", err)
+			return 1
+		}
+		fmt.printf("Binary mission v%d (read only)\n", summary.version)
+		fmt.printf(
+			"Classes: %d\nEntities: %d\nWaypoints: %d\n",
+			summary.classes,
+			summary.entities,
+			summary.waypoints,
+		)
+		return 0
+	}
+	if err := mission.validate(source); err != .None {
+		fmt.eprintln("Text mission:", err)
+		return 1
+	}
+	fmt.println("Text mission")
 	return 0
 }

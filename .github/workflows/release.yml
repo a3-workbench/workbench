@@ -130,7 +130,7 @@ jobs:
           done
           flags=(--generate-notes)
           if [[ "$CHANNEL" == nightly ]]; then
-            flags=(--prerelease --notes "Development snapshot of $GITHUB_SHA. Includes the workspace inspector and SDL startup probe.")
+            flags=(--prerelease --notes "Development snapshot of $GITHUB_SHA. See README.md for current features and limitations.")
           fi
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "A3 Workbench $TAG" "${flags[@]}" "${files[@]}"
           gh release download "$TAG" --dir check

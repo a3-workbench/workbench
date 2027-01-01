@@ -1,6 +1,6 @@
 # Build A3 Workbench
 
-Run these commands from the repository root on x86-64 Linux with Bash, GNU tar
+Run these commands from the repository root on x86-64 Linux with Python 3.11+, curl, Bash, GNU tar
 and rootless Podman. The first build downloads the toolchain and needs network
 access. Both targets use the same local image, `localhost/a3wb-build`.
 

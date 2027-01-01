@@ -9,6 +9,7 @@ class Mission {
   };
 };
 SQM
+[[ $(out/a3wb inspect mission.sqm) == "Text mission" ]]
 out/a3wb move-waypoint mission.sqm 42 16 1 3 copy.sqm
 sed 's/{0,0,0}/{16,1,3}/' mission.sqm >expected.sqm
 cmp expected.sqm copy.sqm
