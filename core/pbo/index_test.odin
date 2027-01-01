@@ -12,7 +12,9 @@ packed_offset :: proc(t: ^testing.T) {
 	data[6] = 100
 	data[18] = 12
 	data[22] = 'y'
-	index := Index{storage = data[:]}
+	index := Index {
+		storage = data[:],
+	}
 	defer delete(index.entries)
 	testing.expect(t, parse_header(&index, 77) == "")
 	testing.expect(t, len(index.entries) == 2)
@@ -30,7 +32,9 @@ reject_bad_headers :: proc(t: ^testing.T) {
 	}
 	data: [43]byte
 	data[0] = 'x'
-	index := Index{storage = data[:]}
+	index := Index {
+		storage = data[:],
+	}
 	defer delete(index.entries)
 	data[2] = 1
 	testing.expect(t, parse_header(&index, 43) != "")

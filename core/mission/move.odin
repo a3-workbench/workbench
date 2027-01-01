@@ -19,7 +19,7 @@ move_waypoint :: proc(source: string, id: int, position: [3]f64) -> (string, Err
 		if !ok || !valid || v != position[i] {return "", .Invalid_Position}
 		replacements[i] = text
 	}
-	builder := strings.builder_make(0, len(source)+192)
+	builder := strings.builder_make(0, len(source) + 192)
 	offset := 0
 	for token, i in tokens {
 		if replacements[i] == "" {continue}

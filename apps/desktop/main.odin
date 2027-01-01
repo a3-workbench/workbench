@@ -23,7 +23,10 @@ run :: proc() -> bool {
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
 
-	view := Preview{zoom = 1, status = "Drop a PAA texture, mission folder or addon here."}
+	view := Preview {
+		zoom   = 1,
+		status = "Drop a PAA texture, mission folder or addon here.",
+	}
 	defer {
 		if view.texture != nil {sdl.DestroyTexture(view.texture)}
 	}
@@ -42,8 +45,10 @@ run :: proc() -> bool {
 		event: sdl.Event
 		if !sdl.WaitEvent(&event) {return false}
 		#partial switch event.type {
-		case .QUIT, .WINDOW_CLOSE_REQUESTED: return true
-		case .DROP_FILE: open_path(&view, renderer, string(event.drop.data))
+		case .QUIT, .WINDOW_CLOSE_REQUESTED:
+			return true
+		case .DROP_FILE:
+			open_path(&view, renderer, string(event.drop.data))
 		case .MOUSE_WHEEL:
 			y := event.wheel.y
 			if event.wheel.direction == .FLIPPED {y = -y}

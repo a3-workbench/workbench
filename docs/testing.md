@@ -14,6 +14,16 @@ on Linux. The repository checks use Python 3.11 or later, curl, tar and unzip. G
 `make verify` runs these checks in order and stops on failure. To format a
 change, run `make format` and review the diff before repeating the checks.
 
+The build runs Odin vet checks with warnings treated as errors, then finds
+Odin test packages under `core/`. It checks for memory leaks and exercises
+the CLI against generated inputs. The Linux target also tests SDL rendering
+with a dummy display, a valid PAA and a truncated texture.
+
+`make format` runs odinfmt, shfmt and Ruff. The first invocation downloads
+tools into `.tools/`. Each row in `ci/tools.lock` records a name, the archive
+SHA-256, the executable SHA-256 and the GitHub download path. Check both
+hashes against a trusted release when updating a tool.
+
 ## Pull requests
 
 Add a failing case for a bug, confirm it reproduces the problem, then run the
