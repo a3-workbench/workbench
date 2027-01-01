@@ -10,9 +10,9 @@ The preview renders static scenery. Gameplay runs in Arma 3.
 
 [Mission editing](docs/mission.md) · [Build and install](docs/build.md) · [Releases](https://github.com/a3-workbench/workbench/releases)
 
-| Split view | Visual SQF editor | Graphics |
+| Split view | Visual SQF graph | Graphics |
 | --- | --- | --- |
-| [![Map and terrain](docs/screenshots/survey.webp)](docs/screenshots/survey.webp) | [![SQF sequence](docs/screenshots/sequence.webp)](docs/screenshots/sequence.webp) | [![Graphics preferences](docs/screenshots/graphics.webp)](docs/screenshots/graphics.webp) |
+| [![Map and terrain](docs/screenshots/survey.webp)](docs/screenshots/survey.webp) | [![SQF graph](docs/screenshots/sequence.webp)](docs/screenshots/sequence.webp) | [![Graphics preferences](docs/screenshots/graphics.webp)](docs/screenshots/graphics.webp) |
 
 ## Tools
 
@@ -27,6 +27,6 @@ The preview renders static scenery. Gameplay runs in Arma 3.
 
 Run `make linux` or `make windows` with rootless Podman. Use `make verify` for checks and `make package` for installers and portable archives.
 
-[Contributing](CONTRIBUTING.md) · [Testing](docs/testing.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Branding](branding/README.md) · [Testing](docs/testing.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
 
 A3 Workbench is an independent community project. Bohemia Interactive does not sponsor or endorse it. Screenshots show locally installed Arma 3 content. Game files and wiki archives are excluded from distributions.
