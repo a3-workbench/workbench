@@ -38,6 +38,7 @@ load_world :: proc(r: ^sdl.Renderer, extra := "") {
 		names.destroy(&display_names)
 		display_names = names.load(path)
 		load_previews(path)
+		load_game_icons(r, path)
 		load_altis_texture(r, path)
 		return
 	}
@@ -119,7 +120,7 @@ draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 		perspective(view, r, {0, 0, w, h})
 		icon(r, 14, 14, .Camera, Ink)
 		ui_text(r, 40, 13, "Mission preview     Esc to exit", Ink, true)
-		return sdl.RenderPresent(r)
+		return present_editor(r)
 	}
 	hovered = 0
 	if desk.mode != .Relief {plan_view(view, r, map_area(frame))}
@@ -136,7 +137,7 @@ draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	if attributes_open() {draw_attributes(r, w, h)}
 	if script_open() {draw_script(r, w, h)}
 	if sculpt.active {draw_sculpt(r, view)}
-	return sdl.RenderPresent(r)
+	return present_editor(r)
 }
 
 plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
@@ -159,7 +160,7 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 		x, y := project(p, m.center, scale, a.w, a.h)
 		if x >= 0 && x <= a.w && y >= 0 && y <= a.h {
 			x += a.x; y += a.y
-			map_icon(r, x, y, entity_icon(p), Gold, 22)
+			draw_symbol(r, p, x, y, true)
 			if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = m.selected + 1}
 			label := entity_name(p)
 			lw := min(ui_width(label), max(1, a.w / 2 - 40))

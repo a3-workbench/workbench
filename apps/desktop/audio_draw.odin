@@ -109,5 +109,5 @@ draw_audio :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	hint := "Drag to trim      Ctrl+A   Select all      Up / Down   Gain      Ctrl+S   Save copy"
 	if v.status != "" {hint = v.status}
 	ui_text(r, 16, h - 23, hint, Soft, false, max(0, w - 32))
-	return sdl.RenderPresent(r)
+	return present_editor(r)
 }

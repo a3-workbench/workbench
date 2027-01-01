@@ -78,7 +78,14 @@ outline :: proc(r: ^sdl.Renderer, m: ^Mission_Map, w: int) {
 		selected := i == m.selected
 		if selected || hover {dialog_rect(r, 0, y, w - 5, 28, Chosen if selected else Raised)}
 		if selected {dialog_rect(r, 0, y, 3, 28, Accent)}
-		icon(r, 15, y + 6, entity_icon(p), point_color(p.kind))
+		if !game_icon(
+			r,
+			p,
+			23,
+			y + 14,
+			18,
+			point_color(p.kind),
+		) {icon(r, 15, y + 6, entity_icon(p), point_color(p.kind))}
 		label := entity_name(p)
 		ui_text(r, 42, y + 5, label, Ink, selected, w - 106)
 		id := fmt.tprintf("%d", p.id)
@@ -115,7 +122,14 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 	dialog_rect(r, x, 114, w, 1, Edge)
 	if m.selected >= 0 {
 		p := m.points[m.selected]
-		icon(r, x + 15, 132, entity_icon(p), point_color(p.kind))
+		if !game_icon(
+			r,
+			p,
+			x + 23,
+			140,
+			18,
+			point_color(p.kind),
+		) {icon(r, x + 15, 132, entity_icon(p), point_color(p.kind))}
 		entity_details(r, p, x, w)
 		dialog_rect(r, x, 194, w, 29, Raised)
 		ui_text(r, x + 15, 199, "Position", Ink, true)

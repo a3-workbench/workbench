@@ -53,7 +53,9 @@ role_name :: proc(p: mission.Entity) -> string {
 draw_symbol :: proc(r: ^sdl.Renderer, p: mission.Entity, x, y: int, selected: bool) {
 	color := Gold if selected else point_color(p.kind)
 	sizes := [3]int{18, 22, 15}
-	map_icon(r, x, y, entity_icon(p), color, sizes[desk.prefs.marker])
+	size := 22 if selected else sizes[desk.prefs.marker]
+	angle := p.angle if p.kind == "Marker" else 0.0
+	if !game_icon(r, p, x, y, size, color, angle) {map_icon(r, x, y, entity_icon(p), color, size)}
 }
 
 area_radii :: proc(p: mission.Entity) -> (f64, f64) {

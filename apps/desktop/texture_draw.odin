@@ -137,6 +137,7 @@ texture_inspector :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) {
 
 draw_preview :: proc(view: ^Preview, r: ^sdl.Renderer) -> bool {
 	w, h, ok := display_size(r)
+	desk.w, desk.h = w, h
 	if !ok {return false}
 	dialog_color(r, 0x171B20)
 	if !sdl.RenderClear(r) {return false}
@@ -171,5 +172,5 @@ draw_preview :: proc(view: ^Preview, r: ^sdl.Renderer) -> bool {
 	}
 	texture_toolbar(view, r, w, h)
 	texture_inspector(view, r, w, h)
-	return sdl.RenderPresent(r)
+	return present_editor(r)
 }

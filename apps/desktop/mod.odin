@@ -9,6 +9,7 @@ import sdl "vendor:sdl3"
 
 Mod_View :: struct {
 	active, terrain: bool,
+	format_until:    u64,
 	job:             toolchain.Job,
 	action, tool:    string,
 	scroll:          int,
@@ -36,7 +37,7 @@ open_mod :: proc(v: ^Preview, root: string) -> bool {
 	return true
 }
 
-mod_boxes :: proc() -> [8]Region {
+mod_boxes :: proc() -> [9]Region {
 	return {
 		{10, 40, 80, 31},
 		{104, 40, 84, 31},
@@ -46,6 +47,7 @@ mod_boxes :: proc() -> [8]Region {
 		{459, 40, 103, 31},
 		{566, 40, 70, 31},
 		{desk.w - 88, 3, 78, 30},
+		{desk.w - 196, 3, 104, 30},
 	}
 }
 
@@ -62,6 +64,7 @@ mod_enabled :: proc(m: ^Mod_View, i: int) -> bool {
 mod_click :: proc(v: ^Preview, index: int) {
 	m := &v.mod
 	if !mod_enabled(m, index) {return}
+	if index != 8 {m.format_until = 0}
 	v.status = ""
 	switch index {
 	case 0:
@@ -79,6 +82,16 @@ mod_click :: proc(v: ^Preview, index: int) {
 		) {
 			v.status = "Copied output."
 		} else {v.status = "Cannot copy output."}
+	case 8:
+		if m.format_until == 0 || sdl.GetTicks() >= m.format_until {
+			m.format_until = sdl.GetTicks() + 6000
+			notify(.Warning, "Formatting edits source files in place. Click Apply to continue.")
+			return
+		}
+		m.format_until = 0
+		m.action = "format"
+		m.scroll = 0
+		_ = toolchain.start(&m.job, m.tool, m.action, v.path)
 	case 7:
 		launch_mod(v)
 	case 6:

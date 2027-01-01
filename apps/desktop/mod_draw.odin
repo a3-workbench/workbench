@@ -15,8 +15,19 @@ mod_header :: proc(v: ^Preview, r: ^sdl.Renderer, w: int) {
 	ui_text(r, 205, 9, "Terrain project" if m.terrain else "Mod project", Ink, true)
 	desk.w = w
 	dialog_rect(r, 0, 36, w, 40, Pane)
-	names := [8]string{"Open", "Check", "Build", "Release", "Stop", "Copy log", "Exit", "Play"}
-	icons := [8]Icon{.Folder, .Check, .Box, .Save, .Cross, .Copy, .Home, .Target}
+	names := [9]string {
+		"Open",
+		"Lint",
+		"Build",
+		"Release",
+		"Stop",
+		"Copy log",
+		"Exit",
+		"Play",
+		"Format",
+	}
+	if m.format_until > sdl.GetTicks() {names[8] = "Apply"}
+	icons := [9]Icon{.Folder, .Check, .Box, .Save, .Cross, .Copy, .Home, .Target, .File}
 	for b, i in mod_boxes() {
 		enabled := mod_enabled(m, i)
 		if enabled && inside(b) {dialog_rect(r, b.x, b.y, b.w, b.h, Border)}
@@ -49,7 +60,7 @@ mod_log :: proc(m: ^Mod_View, r: ^sdl.Renderer, w, h: int) {
 	if m.job.truncated {ui_text(r, w - 192, 204, "Showing last 128 KiB", Gold)}
 	if len(m.job.log) == 0 {
 		if m.action ==
-		   "" {ui_text(r, 18, 248, "Check validates the project. Build packs addons. Release creates local archives.", Soft, false, w - 36)}
+		   "" {ui_text(r, 18, 248, "Lint runs HEMTT check. Build compiles SQF and packs addons. Format edits SQF and config files in place.", Soft, false, w - 36)}
 		return
 	}
 	lines := strings.split(string(m.job.log[:]), "\n", context.temp_allocator)
@@ -70,7 +81,10 @@ mod_log :: proc(m: ^Mod_View, r: ^sdl.Renderer, w, h: int) {
 
 draw_mod :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	m := &v.mod
+	was_running := m.job.running
 	toolchain.poll(&m.job)
+	if was_running &&
+	   !m.job.running {notify(.Info if m.job.status == 0 else .Error, fmt.tprintf("HEMTT %s exited with code %d", m.action, m.job.status))}
 	mod_header(v, r, w)
 	mod_log(m, r, w, h)
 	dialog_rect(r, 0, h - 30, w, 30, Pane)
@@ -85,5 +99,5 @@ draw_mod :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	if v.status != "" {status = v.status}
 	ui_text(r, 16, h - 24, status, color, false, w - 180)
 	ui_text(r, w - 139, h - 24, "Ctrl+O   Open", Soft)
-	return sdl.RenderPresent(r)
+	return present_editor(r)
 }

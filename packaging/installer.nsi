@@ -28,12 +28,14 @@ Section
   File "workbench.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\A3 Workbench.lnk" "$INSTDIR\a3-workbench.exe" "" "$INSTDIR\workbench.ico"
+  CreateShortcut "$DESKTOP\A3 Workbench.lnk" "$INSTDIR\a3-workbench.exe" "" "$INSTDIR\workbench.ico"
   WriteRegStr HKCU "${APPKEY}" "DisplayName" "A3 Workbench"
   WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\workbench.ico"
   WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"
   Delete "$SMPROGRAMS\A3 Workbench.lnk"
+  Delete "$DESKTOP\A3 Workbench.lnk"
   DeleteRegKey HKCU "${APPKEY}"
   !include "remove-files.nsh"
   Delete "$INSTDIR\workbench.ico"

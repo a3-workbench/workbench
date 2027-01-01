@@ -5,7 +5,7 @@ import "core:fmt"
 import "core:strings"
 import sdl "vendor:sdl3"
 
-sections := [?]string{"", "File", "Edit", "View", "Scenario", "Help"}
+sections := [?]string{"", "File", "Edit", "View", "Scenario", "Tools", "Help"}
 
 command_icon :: proc(cmd: Command) -> Icon {
 	for b in command_icons {if b.cmd == cmd {return b.id}}
@@ -17,6 +17,14 @@ command_icons := [?]struct {
 	id:  Icon,
 } {
 	{.Open, .Folder},
+	{.Assets, .Folder},
+	{.Classes, .Layers},
+	{.Face_Editor, .Pointer},
+	{.Animation_Editor, .Layout},
+	{.Import_Model, .Box},
+	{.Console_View, .Command},
+	{.Capture, .Camera},
+	{.Captures, .Folder},
 	{.New_Mission, .File},
 	{.Save, .Save},
 	{.Preferences_View, .Settings},
@@ -102,6 +110,7 @@ command_match :: proc(c: Entry, words: []string) -> bool {
 command_list :: proc(r: ^sdl.Renderer) {
 	palette := desk.typing == .Palette
 	x, y, w := menu_left(max(0, desk.menu - 1)), 34, 282
+	x = min(x, desk.w - w - 5)
 	entries: [len(commands)]Entry
 	count := 0
 	words := strings.fields(desk.query, context.temp_allocator)

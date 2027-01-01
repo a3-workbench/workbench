@@ -56,7 +56,15 @@ commands := [?]Entry {
 	{3, .Scale_Up, "Larger interface", "Ctrl +"},
 	{3, .Scale_Down, "Smaller interface", "Ctrl -"},
 	{3, .Scale_Reset, "Reset interface scale", "Ctrl 0"},
-	{5, .Palette, "Commands", "Ctrl K"},
+	{5, .Assets, "Project files", "Ctrl B"},
+	{5, .Classes, "Class names", "Ctrl L"},
+	{5, .Capture, "Screenshot", "F12"},
+	{5, .Face_Editor, "Face painter", ""},
+	{5, .Animation_Editor, "Animation sequencer", ""},
+	{5, .Import_Model, "Import model", ""},
+	{5, .Captures, "Open screenshots", "Shift F12"},
+	{5, .Console_View, "Console", "Ctrl J"},
+	{6, .Palette, "Commands", "Ctrl K"},
 }
 
 stop_input :: proc() {
@@ -79,6 +87,15 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 	old := desk.menu
 	prepare_command(cmd)
 	#partial switch cmd {
+	case .Face_Editor,
+	     .Animation_Editor,
+	     .Import_Model,
+	     .Assets,
+	     .Classes,
+	     .Capture,
+	     .Captures,
+	     .Console_View:
+		tool_command(v, cmd)
 	case .Game_Folder, .Launch, .Play, .Visual_Script, .Sculpt, .Snap_Size:
 		tool_command(v, cmd)
 	case .Attributes:
@@ -247,6 +264,20 @@ begin_preview :: proc(v: ^Preview) {
 
 tool_command :: proc(v: ^Preview, cmd: Command) {
 	#partial switch cmd {
+	case .Face_Editor:
+		open_face(v)
+	case .Animation_Editor:
+		open_anim(v)
+	case .Import_Model:
+		choose_file(desk.window)
+	case .Assets, .Classes:
+		open_browser(v, cmd == .Classes)
+	case .Capture:
+		capture_pending = true
+	case .Captures:
+		show_captures()
+	case .Console_View:
+		console.visible = true
 	case .Game_Folder:
 		desk.welcome = true
 		choose_file(desk.window, false, true)

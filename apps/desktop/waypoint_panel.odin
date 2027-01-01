@@ -31,7 +31,14 @@ draw_route :: proc(r: ^sdl.Renderer, v: ^Preview, g: ^Route_Group) {
 		prev = p
 		if p.x < a.x || p.x > a.x + a.w || p.y < a.y || p.y > a.y + a.h {continue}
 		color := Gold if route_editor.stop == i else Accent
-		map_icon(r, p.x, p.y, .Pin, color, 22)
+		if !game_icon(
+			r,
+			mission.Entity{kind = "Waypoint", object_type = stop.edit.values[0]},
+			p.x,
+			p.y,
+			22,
+			color,
+		) {map_icon(r, p.x, p.y, .Pin, color, 22)}
 		label := fmt.tprintf("%d  %s", i + 1, stop.edit.values[0])
 		dialog_rect(r, p.x + 8, p.y - 11, min(168, ui_width(label) + 12), 22, Pane)
 		ui_text(r, p.x + 14, p.y - 9, label, color, false, 156)

@@ -177,7 +177,7 @@ draw_model :: proc(v: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 		false,
 		max(0, w - 32),
 	)
-	return sdl.RenderPresent(r)
+	return present_editor(r)
 }
 
 model_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {

@@ -22,6 +22,14 @@ Region :: struct {
 }
 Command :: enum {
 	None,
+	Capture,
+	Captures,
+	Console_View,
+	Assets,
+	Classes,
+	Import_Model,
+	Face_Editor,
+	Animation_Editor,
 	Fold,
 	New_Project,
 	Routes,
@@ -175,10 +183,10 @@ title_bar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 		name, _ = strings.replace_all(name, "%20", " ", context.temp_allocator)
 		if v.scene.chapter !=
 		   0 {name = fmt.tprintf("%s    %s", chapter_title(v.scene.chapter), name)}
-		mid := min(w - 710, ui_width(name))
-		ui_text(r, max(470, (w - mid) / 2), 9, name, Soft, false, mid)
+		mid := min(w - 772, ui_width(name))
+		ui_text(r, max(528, (w - mid) / 2), 9, name, Soft, false, mid)
 	}
-	if w > 685 {
+	if w > 754 {
 		b := Region{w - 219, 5, 207, 26}
 		dialog_rect(r, b.x, b.y, b.w, b.h, Border if register(b, .Palette) else Raised)
 		icon(r, b.x + 8, 10, .Search, Soft)

@@ -24,7 +24,7 @@ name=$id
 runtime=org.freedesktop.Platform/x86_64/26.08
 sdk=org.freedesktop.Sdk/x86_64/26.08
 META
-flatpak build-finish --command=a3-workbench --socket=wayland --socket=fallback-x11 --share=ipc --device=dri --socket=pulseaudio app
+flatpak build-finish --command=a3-workbench --socket=wayland --socket=fallback-x11 --share=ipc --device=dri --socket=pulseaudio --talk-name=org.kde.StatusNotifierWatcher app
 # The trusted icon is validated inside the offline Podman container.
 flatpak build-export --disable-sandbox repo app
 flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo repo a3-workbench-linux-x86_64.flatpak "$id"

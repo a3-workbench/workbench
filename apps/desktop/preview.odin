@@ -74,6 +74,7 @@ open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
 		return open_mod(view, "." if root == "" else root)
 	}
 	ext := strings.to_lower(path[max(0, len(path) - 4):], context.temp_allocator)
+	if ext == ".fbx" {open_import(view, path); return true}
 	if ext == ".obj" || ext == ".p3d" {return open_model(view, path)}
 	if ext == ".wav" {return open_audio(view, path)}
 	if ext == ".sqm" {return open_map(view, path)}

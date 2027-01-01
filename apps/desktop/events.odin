@@ -5,6 +5,7 @@ import "../../core/history"
 import "../../core/mission"
 import "core:fmt"
 import "core:os"
+import "core:strings"
 import sdl "vendor:sdl3"
 
 input_event :: proc(v: ^Preview, e: ^sdl.Event) {
@@ -207,6 +208,10 @@ open_document :: proc(v: ^Preview, r: ^sdl.Renderer, path: string) {
 		sdl.SetRenderLogicalPresentation(r, 0, 0, .DISABLED)
 		sdl.SetWindowTitle(desk.window, "A3 Workbench")
 		return
+	}
+	if strings.equal_fold(os.ext(path), ".obj") || strings.equal_fold(os.ext(path), ".fbx") {
+		if v.mod.job.running {v.status = "Stop the active build before importing."; return}
+		stop_input(); open_import(v, path); return
 	}
 	stop_input(); open_path(v, r, path)
 }

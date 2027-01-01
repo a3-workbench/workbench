@@ -15,6 +15,7 @@ main :: proc() {
 }
 
 run :: proc() -> bool {
+	_ = sdl.SetAppMetadata("A3 Workbench", nil, "io.github.a3_workbench.Workbench")
 	if !sdl.Init({.VIDEO}) {return false}
 	defer sdl.Quit()
 
@@ -40,6 +41,10 @@ run :: proc() -> bool {
 				os.args[1] != "--texture-smoke" &&
 				os.args[1] != "--dialog-smoke")
 	if save_options {restore_preferences()}
+	tray: ^sdl.Tray
+	if save_options {tray = create_tray(window)}
+	defer if tray != nil {sdl.DestroyTray(tray)}
+	defer clear_messages()
 	renderer := create_renderer(window)
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
@@ -76,6 +81,11 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 	defer delete(desk.heights)
 	defer names.destroy(&display_names)
 	defer destroy_previews()
+	defer destroy_game_icons()
+	defer destroy_browser()
+	defer close_face()
+	defer close_anim()
+	defer close_import()
 	defer release_scenery(&scenery)
 	defer if desk.background != nil {sdl.DestroyTexture(desk.background)}
 	view := Preview {
@@ -106,6 +116,7 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool {
 	closing := false
 	for {
+		observe_status(view)
 		if !draw_preview(view, renderer) {return false}
 		if smoke && view.mod.active {return mod_smoke(view, renderer)}
 		if smoke && view.model.active {return model_smoke(view, renderer)}
@@ -115,7 +126,10 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 		if scenery.worker != nil {
 			if thread.is_done(scenery.worker) {finish_scenery(&scenery); continue}
 			if !sdl.WaitEventTimeout(&event, 40) {continue}
-		} else if !sdl.WaitEventTimeout(&event, 25 if view.mod.job.running else 1000) {continue}
+		} else if !sdl.WaitEventTimeout(
+			&event,
+			25 if view.mod.job.running || anim_editor.playing || importer.worker != nil || (browser.active && browser.classes && browser.worker != nil) else 1000,
+		) {continue}
 		// Merge motion only within a continuous drag. Never consume a click or key.
 		if event.type == .MOUSE_MOTION {
 			next: sdl.Event
@@ -128,8 +142,9 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 		}
 		if path, handled := picker_result(&event); handled {
+			if browser.picking {browser.picking = false; if path != "" {browse_directory(path); delete(path)}; continue}
 			if path != "" {
-				if choosing_folder() {set_game_folder(renderer, path)} else if creating_mission() {
+				if face_editor.active {face_pick(path)} else if choosing_folder() {set_game_folder(renderer, path)} else if creating_mission() {
 					create_mission(view, path)
 				} else {
 					open_document(view, renderer, path)
@@ -138,10 +153,12 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 			continue
 		}
+		if shell_event(view, renderer, &event) {continue}
 		if project_event(view, renderer, &event) {continue}
 		#partial switch event.type {
 		case .QUIT, .WINDOW_CLOSE_REQUESTED:
-			if closing || !(map_dirty(view.scene) || view.texture_dirty) {return true}
+			if closing ||
+			   !(map_dirty(view.scene) || view.texture_dirty || face_editor.dirty) {return true}
 			closing = true
 			view.status = "Unsaved changes. Save a copy or close again to discard."
 		case .DROP_FILE:
