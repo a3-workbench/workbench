@@ -9,6 +9,12 @@ run_model :: proc(args: []string) -> int {
 		fmt.println(
 			"Usage: a3wb model <source.obj|source.fbx> <new.p3d> [--texture <path.paa>] [--material <path.rvmat>]",
 		)
+		fmt.println(
+			"                  [--slot-texture <name=path.paa>] [--slot-material <name=path.rvmat>]",
+		)
+		fmt.println(
+			"Repeat slot options for each imported material name. Unspecified fields use the global defaults.",
+		)
 		fmt.println("Uses Blender to create an editable MLOD with one visual LOD.")
 		return 0
 	}
