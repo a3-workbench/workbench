@@ -99,7 +99,7 @@ start :: proc(j: ^Job, tool, action, root: string) -> bool {
 	if j.running {return false}
 	destroy_job(j)
 	j.status = 126
-	if action != "check" && action != "build" && action != "release" {
+	if action != "format" && action != "check" && action != "build" && action != "release" {
 		j.message = "Unknown HEMTT action."
 		return false
 	}

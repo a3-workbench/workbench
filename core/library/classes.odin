@@ -114,7 +114,7 @@ read_classes :: proc(defs: ^Definitions, source: string) {
 }
 
 @(private)
-class_archive :: proc(defs: ^Definitions, path: string, budget: ^int) {
+class_archive :: proc(defs: ^Definitions, path: string, budget: ^int, list: ^Class_List = nil) {
 	table, issue := pbo.open(path)
 	if issue != "" {return}
 	defer pbo.destroy(&table)
@@ -129,7 +129,9 @@ class_archive :: proc(defs: ^Definitions, path: string, budget: ^int) {
 		budget^ -= size
 		buf := make([]u8, size)
 		n, read_err := os.read_full_at(file, buf, entry.offset)
-		if read_err == nil && n == size {read_classes(defs, string(buf))}
+		if read_err == nil &&
+		   n ==
+			   size {if list != nil {read_catalogue(list, string(buf), os.base(path))} else {read_classes(defs, string(buf))}}
 		delete(buf)
 	}
 }

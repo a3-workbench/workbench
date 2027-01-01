@@ -45,8 +45,9 @@ status=0
 grep -q 'truncated PBO payload' diagnostic.txt
 
 if [[ $1 == linux ]]; then
-  odin test apps/desktop -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true
+  odin test apps/desktop -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true
   mv a3wb out/
+  python3 scripts/test-mcp.py out/a3wb
   cp /usr/lib/x86_64-linux-gnu/libSDL3.so.0 out/
   cp /usr/share/doc/libsdl3-0/copyright out/LICENSE-SDL3.txt
   # shellcheck disable=SC2016 # Pass literal $ORIGIN through the linker.
