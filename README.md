@@ -1,31 +1,70 @@
 # A3 Workbench
 
-A desktop editor and command-line toolkit for Arma 3 modding on Linux and Windows.
+[![CI on master](https://github.com/a3-workbench/workbench/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/a3-workbench/workbench/actions/workflows/ci.yml)
+[![CodeQL on master](https://github.com/a3-workbench/workbench/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/a3-workbench/workbench/actions/workflows/codeql.yml)
+[![License MPL 2.0](docs/badges/license.svg)](LICENSE)
 
-The first release will focus on building addons, browsing game assets and editing
-missions on installed terrains. The goal is to place a patrol in 3D, edit its
-route on the map, then run the mission in Arma 3 and inspect the results.
+A desktop editor and command-line toolkit for Arma 3 missions and addons on Linux and Windows.
 
-## Development build
+[Build and install](docs/build.md) · [Mission editor](docs/mission.md) · [Releases](https://github.com/a3-workbench/workbench/releases) · [Roadmap](TODO.md)
 
-Run `make linux` or `make windows` on Linux with rootless Podman. Outputs
-go to `dist/linux` or `dist/windows`. See [Build instructions](docs/build.md).
+![A squad and its markers in the Workbench terrain view of Kavala](docs/screenshots/harbour.webp)
 
-- Connect an agent to a [local wiki archive](docs/workbench-wiki.md) with `a3wb wiki`.
-- [View mission positions](docs/mission.md) on a 2D grid with a minimap.
-- Identify a mission, addon or HEMTT project with `a3wb inspect <directory>`.
-- Validate text mission syntax and [inspect binary missions](docs/rap.md) with `a3wb inspect mission.sqm`.
-- [Check and build an addon](docs/hemtt.md) with bundled HEMTT.
-- [List a PBO](docs/pbo.md) without extracting its contents.
-- [Convert and edit PNG or PAA textures](docs/textures.md) in the desktop app or CLI.
-- [Convert OBJ and FBX meshes](docs/models.md) to editable P3D with Blender.
-- [Design an Arma dialog](docs/dialogs.md) with `a3-workbench --dialog panel.a3dialog`.
-- [Move a waypoint](docs/mission.md) in a separate copy of a text mission.
+**In development.** Workbench edits Eden missions and previews static scenery on Altis. Run the mission in Arma 3 to check gameplay. The [release checklist](TODO.md) tracks multiplayer testing, runtime debugging and support for additional worlds.
 
-The 3D mission editor is still in development.
+## Start a mission
 
-[Issues](https://github.com/a3-workbench/workbench/issues) · [Testing](docs/testing.md) · [Releases](docs/releases.md)
+1. Open `mission.sqm` with **Ctrl+O**, or press **Ctrl+Shift+N** to create a playable Altis mission.
+2. Select a unit and press **Enter** to edit its attributes. Use **Shift+P** for the group's route. Press **Ctrl+K** to find other commands.
+3. Press **Ctrl+S** in the mission editor to save a numbered copy. Review it in Eden before replacing your original.
 
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
+The optional terrain preview and class browser read your local Arma 3 installation. Check the [content permissions](LEGAL.md#arma-3-and-official-tools) before loading game assets.
 
-A3 Workbench is an independent community project. Bohemia Interactive does not sponsor or endorse it. Game files and wiki archives are not included.
+| Map and terrain | Visual SQF editor | Graphics settings |
+| --- | --- | --- |
+| [![Split map and 3D views](docs/screenshots/survey.webp)](docs/screenshots/survey.webp) | [![Branching graph and generated SQF](docs/screenshots/sequence.webp)](docs/screenshots/sequence.webp) | [![Terrain and object settings](docs/screenshots/graphics.webp)](docs/screenshots/graphics.webp) |
+
+## Tools
+
+| Task | Documentation |
+| --- | --- |
+| Edit entities, triggers, waypoints, weather and SQF graphs | [Mission editor](docs/mission.md) |
+| Search classes, browse files and capture the viewport | [Desktop tools](docs/desktop-tools.md) |
+| Convert textures and import static OBJ or FBX meshes | [PAA editor](docs/textures.md) · [P3D conversion](docs/models.md) |
+| Design dialogs, convert audio and prepare Workshop manifests | [Dialogs](docs/dialogs.md) · [Asset tools](docs/tools.md) |
+| Inspect archives and build addons | [PBO](docs/pbo.md) · [HEMTT](docs/hemtt.md) |
+| Connect an MCP client to a project or a local wiki | [Workspace API](docs/mcp.md) · [Offline wiki](docs/workbench-wiki.md) |
+
+## Command line
+
+With `a3wb` on your path, run these commands in a writable directory. The first creates a new mission folder. The others inspect it.
+
+```sh
+a3wb new mission Landing .
+a3wb inspect Landing.Altis/mission.sqm
+a3wb entities Landing.Altis/mission.sqm
+```
+
+Use `a3wb --help` for the command list. Run `a3wb graph sequence.a3graph` to print SQF from a saved graph.
+
+## Development
+
+Build with rootless Podman on x86-64 Linux. The [build guide](docs/build.md) lists prerequisites and package formats.
+
+```sh
+make linux
+make verify
+make package
+```
+
+[Contributing](CONTRIBUTING.md) · [Testing](docs/testing.md) · [Release verification](docs/releases.md) · [Security](SECURITY.md) · [Branding](branding/README.md)
+
+## AI disclosure
+
+We use GPT 6.3 Astra and other AI models during development. AI-assisted changes still need review and testing. The editor and CLI work without an AI service. MCP integration is optional.
+
+## License and contact
+
+Original code is licensed under [MPL 2.0](LICENSE). A3 Workbench is an independent community project. Bohemia Interactive a.s. has not authorized or endorsed it. Arma and related marks belong to Bohemia Interactive a.s. The screenshots depict separately licensed game content.
+
+[Legal notices](LEGAL.md) · [a3workbench@fastmail.com](mailto:a3workbench@fastmail.com)

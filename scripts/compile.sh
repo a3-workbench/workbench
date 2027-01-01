@@ -45,11 +45,13 @@ status=0
 grep -q 'truncated PBO payload' diagnostic.txt
 
 if [[ $1 == linux ]]; then
+  odin test apps/desktop -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true
   mv a3wb out/
+  python3 scripts/test-mcp.py out/a3wb
   cp /usr/lib/x86_64-linux-gnu/libSDL3.so.0 out/
   cp /usr/share/doc/libsdl3-0/copyright out/LICENSE-SDL3.txt
   # shellcheck disable=SC2016 # Pass literal $ORIGIN through the linker.
-  odin build apps/desktop -out:out/a3-workbench -extra-linker-flags:'-Wl,-rpath,\$ORIGIN'
+  odin build apps/desktop -o:speed -out:out/a3-workbench -extra-linker-flags:'-Wl,-rpath,\$ORIGIN'
   ldd out/a3-workbench | grep 'SDL3.*out/libSDL3'
   SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software out/a3-workbench --smoke-test
   bash scripts/smoke.sh
@@ -63,14 +65,17 @@ else
   build_windows() {
     local app=$1 name=$2
     shift 2
-    odin build "apps/$app" -target:windows_amd64 -build-mode:obj -use-single-module -out:"$name.obj"
+    odin build "apps/$app" -o:speed -target:windows_amd64 -build-mode:obj -use-single-module -out:"$name.obj"
     # Odin emits wmain and uses the MSVC spelling for MinGW's stack probe.
     x86_64-w64-mingw32-gcc "$name.obj" -o "out/$name.exe" -municode \
       -Wl,-u,___chkstk_ms,--defsym,__chkstk=___chkstk_ms,--no-insert-timestamp \
       -lntdll -lbcrypt "$@"
   }
   build_windows cli a3wb
-  build_windows desktop a3-workbench -mwindows -L"$sdl/lib" -lSDL3
+  echo '1 ICON "apps/desktop/art/workbench.ico"' >icon.rc
+  x86_64-w64-mingw32-windres icon.rc -O coff -o icon.o
+  build_windows desktop a3-workbench -mwindows icon.o -lsynchronization -L"$sdl/lib" -lSDL3
   x86_64-w64-mingw32-objdump -p out/a3-workbench.exe | grep 'DLL Name: SDL3.dll'
 fi
-cp apps/desktop/font/LICENSE-DejaVu.txt out/
+cp apps/desktop/art/workbench.svg out/
+cp apps/desktop/art/LICENSE-*.txt out/

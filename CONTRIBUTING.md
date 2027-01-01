@@ -4,6 +4,8 @@ Start with an [existing issue](https://github.com/a3-workbench/workbench/issues)
 or open one describing the workflow you want to improve. For security issues,
 follow the [private reporting process](SECURITY.md).
 
+Read the [legal notices](LEGAL.md) before submitting assets, screenshots or file format changes. Cite the public specification or other authorized source for format changes and use synthetic fixtures. Include credits and license terms for any third-party material you are permitted to share.
+
 ## Development
 
 Create a branch from `master`. Keep each change focused enough to review and test
@@ -39,3 +41,7 @@ checks you could not run.
 
 Contributions to the Workbench source are licensed under the
 [Mozilla Public License 2.0](LICENSE).
+
+## Agent-assisted changes
+
+Follow [AGENTS.md](AGENTS.md) and the [contribution checklist](.agents/skills/contributing/SKILL.md). Review generated changes and record the tests you ran.

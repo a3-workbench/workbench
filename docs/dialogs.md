@@ -10,7 +10,27 @@ The parent directory must already exist.
 Add a label, button or edit box from the toolbar. Drag the control to place
 it, or drag its lower right corner to resize it. The 80 by 45 grid maps to
 the player's safe zone. Fonts and colors are approximate. The game uses its
-own control styles.
+own control styles. The Controls list shows the caption and ID of each
+widget. Scroll the list and select a row to reach a control behind another
+one. Click the Caption field to edit it.
+
+## Display settings
+
+Click a field below the canvas. Type to replace the selected value. Enter
+or a click outside applies a valid edit. Escape cancels it. Ctrl+Z and
+Ctrl+Y also work for these settings after the edit is applied.
+
+| Field | Purpose | Accepted values |
+| --- | --- | --- |
+| Class | Name passed to `createDialog` | Up to 48 ASCII letters, digits or underscores. Start with a letter or underscore. |
+| IDD | Display ID used by `findDisplay` | Positive decimal integer of up to nine digits |
+| IDC | Selected control's ID | 1000 to 99999, unique within this dialog |
+
+Switch between 16:9, 16:10, 4:3 and 21:9 to check placement. These previews
+scale the same 80 by 45 grid. Editing and resizing work in each view.
+Changing the preview leaves the exported safe-zone expressions unchanged.
+
+## Shortcuts
 
 | Key | Action |
 | --- | --- |
@@ -36,10 +56,16 @@ of `description.ext`.
 #include "panel.hpp"
 ```
 
-Open it from a player script with `createDialog "A3WB_Dialog";`. The
-generated display ID is 7100. The inspector shows each control ID. Buttons
-need your own event handlers. Avoid duplicate display IDs or class names
-if combining dialogs.
+The defaults are `createDialog "A3WB_Dialog";` and `findDisplay 7100`. Replace
+these with your chosen class and IDD in your scripts. Buttons need your
+own event handlers.
+
+Before export the editor checks valid sibling `.a3dialog` files for a
+matching class name (case-insensitive) or IDD. It excludes the layout with
+the same stem as the HPP. Files outside the folder, hand-written HPPs and
+mission configs still need manual review. Keep dialog layouts together in
+a folder with at most 8192 entries. Original version 1 layouts load with
+the defaults. Custom display names or IDs use a version 2 header.
 
 The smoke check uses a fresh path. It creates, moves and resizes a button,
 saves and reloads the layout, writes the HPP and renders one frame.

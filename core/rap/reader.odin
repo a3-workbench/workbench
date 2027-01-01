@@ -16,12 +16,15 @@ Summary :: struct {
 }
 
 Reader :: struct {
+	intel:    ^Intel_Layout,
+	layout:   ^Layout,
 	data:     string,
 	at:       int,
 	err:      Error,
 	budget:   int,
 	summary:  Summary,
 	entities: ^[dynamic]Entity,
+	edit:     ^Edit,
 }
 
 octet :: proc(r: ^Reader) -> u8 {

@@ -29,8 +29,16 @@ positioned_items :: proc(t: ^testing.T) {
 	testing.expect_value(t, err, .None)
 	testing.expect(t, len(items) == 2)
 	if len(items) != 2 {return}
-	testing.expect_value(t, items[0], Entity{7, "Object", "B_Soldier_F", {-3, 1.5, 42}})
-	testing.expect_value(t, items[1], Entity{9, "Waypoint", "", {-3, 1.5, 42}})
+	testing.expect_value(
+		t,
+		items[0],
+		Entity{id = 7, kind = "Object", object_type = "B_Soldier_F", position = {-3, 1.5, 42}},
+	)
+	testing.expect_value(
+		t,
+		items[1],
+		Entity{id = 9, kind = "Waypoint", object_type = "", position = {-3, 1.5, 42}},
+	)
 	summary, check := inspect(MAP_SAMPLE)
 	testing.expect_value(t, check, .None)
 	testing.expect_value(t, summary.entities, 3)
@@ -70,4 +78,63 @@ map_truncation :: proc(t: ^testing.T) {
 		testing.expect(t, len(items) == 0)
 		delete(items)
 	}
+}
+
+@(test)
+display_attributes :: proc(t: ^testing.T) {
+	data: [dynamic]u8
+	defer delete(data)
+	add_bytes(&data, "\x00\x04\x01\x00dataType\x00Trigger\x00")
+	add_bytes(&data, "\x02position\x00\x03")
+	for _ in 0 ..< 3 {add_bytes(&data, "\x02\x00\x00\x00\x00")}
+	add_bytes(&data, "\x01\x02angle\x00\x1e\x00\x00\x00")
+	add_bytes(&data, "\x00Attributes\x00")
+	child := reserve_word(&data)
+	end := reserve_word(&data)
+	put_word(data[:], child, len(data))
+	add_bytes(&data, "\x00\x05\x01\x00name\x00gate\x00")
+	add_bytes(&data, "\x01\x01sizeA\x00\x00\x00\xc0?")
+	add_bytes(&data, "\x01\x02sizeB\x00\x05\x00\x00\x00")
+	add_bytes(&data, "\x01\x02isRectangle\x00\x01\x00\x00\x00")
+	add_bytes(&data, "\x01\x02isPlayable\x00\x01\x00\x00\x00")
+	attr_end := reserve_word(&data)
+	put_word(data[:], attr_end, len(data))
+	put_word(data[:], end, len(data))
+	items: [dynamic]Entity
+	defer delete(items)
+	r := Reader {
+		data     = string(data[:]),
+		budget   = 100,
+		entities = &items,
+	}
+	body(&r, .Item, 0)
+	testing.expect(t, r.err == .None && len(items) == 1)
+	if len(items) != 1 {return}
+	a := items[0]
+	testing.expect(
+		t,
+		a.label == "gate" &&
+		a.radius_a == 1.5 &&
+		a.radius_b == 5 &&
+		a.rectangular &&
+		a.angle == 30 &&
+		a.player == "PLAY CDG",
+	)
+}
+
+@(test)
+object_angles :: proc(t: ^testing.T) {
+	bytes :: "angles\x00\x03\x02\xff\xff\xff\xff\x01\x00\x00\xc0?\x02\x01\x00\x00\x00"
+	list: [dynamic]Entity
+	r := Reader {
+		data     = bytes,
+		budget   = 10,
+		entities = &list,
+	}
+	parent: Item
+	array_property(&r, .Position_Info, nil, &parent)
+	testing.expect(
+		t,
+		r.at == len(bytes) && r.err == .None && parent.entity.angles == [3]f64{-1, 1.5, 1},
+	)
 }

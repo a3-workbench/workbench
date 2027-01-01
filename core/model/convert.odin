@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 package model
 
+import "core:encoding/json"
 import "core:fmt"
 import "core:os"
 import "core:strings"
 
+Slot :: struct {
+	name, texture, material: string,
+}
+
 Options :: struct {
 	source, output:    string,
 	texture, material: string,
+	slots:             []Slot,
 }
 
 valid_reference :: proc(name, suffix: string) -> bool {
@@ -25,6 +31,33 @@ valid_reference :: proc(name, suffix: string) -> bool {
 	return true
 }
 
+// Names match the materials in Blender after import. The parsed slice is
+// temporary, and its strings borrow the command line until conversion ends.
+add_slot :: proc(slots: ^[dynamic]Slot, value: string, texture: bool) -> bool {
+	at := strings.index_byte(value, '=')
+	if at < 1 || at > 255 {return false}
+	name, path := value[:at], value[at + 1:]
+	for c in name {if c < 32 || c == 127 {return false}}
+	if !valid_reference(path, ".paa" if texture else ".rvmat") {return false}
+	index := len(slots^)
+	for slot, i in slots^ {
+		if slot.name == name {index = i; break}
+	}
+	if index == len(slots^) {
+		if index >= 256 {return false}
+		append(slots, Slot{name = name})
+	}
+	slot := &slots^[index]
+	if texture {
+		if slot.texture != "" {return false}
+		slot.texture = path
+	} else {
+		if slot.material != "" {return false}
+		slot.material = path
+	}
+	return true
+}
+
 parse :: proc(args: []string) -> (Options, bool) {
 	if len(args) < 2 || len(args) % 2 != 0 {return {}, false}
 	input := os.ext(args[0])
@@ -34,9 +67,12 @@ parse :: proc(args: []string) -> (Options, bool) {
 		source = args[0],
 		output = args[1],
 	}
+	slots := make([dynamic]Slot, 0, 0, context.temp_allocator)
 	for i := 2; i < len(args); i += 2 {
 		value := args[i + 1]
 		switch args[i] {
+		case "--slot-texture", "--slot-material":
+			if !add_slot(&slots, value, args[i] == "--slot-texture") {return {}, false}
 		case "--texture":
 			if opts.texture != "" || !valid_reference(value, ".paa") {return {}, false}
 			opts.texture = value
@@ -47,6 +83,7 @@ parse :: proc(args: []string) -> (Options, bool) {
 			return {}, false
 		}
 	}
+	opts.slots = slots[:]
 	return opts, true
 }
 
@@ -99,6 +136,14 @@ convert :: proc(opts: Options) -> (int, string) {
 	append(&cmd, ..command)
 	if opts.texture != "" {append(&cmd, "--texture", opts.texture)}
 	if opts.material != "" {append(&cmd, "--material", opts.material)}
+	if len(opts.slots) > 0 {
+		path := fmt.tprintf("%s/slots.json", tmp)
+		data, issue := json.marshal(opts.slots, {}, context.temp_allocator)
+		if issue != nil ||
+		   os.write_entire_file(path, data) !=
+			   nil {return 1, "could not prepare material slot mappings"}
+		append(&cmd, "--slots", path)
+	}
 	child, start_err := os.process_start(
 		{command = cmd[:], stdout = os.stdout, stderr = os.stderr},
 	)

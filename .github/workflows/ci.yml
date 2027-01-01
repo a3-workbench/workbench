@@ -43,6 +43,9 @@ jobs:
         with:
           persist-credentials: false
       - run: make ${{ matrix.target }}
+      - name: Exercise X11 and Wayland in Podman
+        if: matrix.target == 'linux'
+        run: bash scripts/verify-display.sh
       - name: Verify model export in Blender
         if: matrix.target == 'linux'
         run: bash scripts/verify-model.sh
@@ -51,10 +54,12 @@ jobs:
         run: make dast
       - name: Package and check archive
         run: python3 ci/package.py ${{ matrix.target }}
+      - name: Build platform installers in Podman
+        run: bash scripts/installers.sh ${{ matrix.target }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.target }}
-          path: dist/a3-workbench-*.zip
+          path: dist/a3-workbench-*
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
@@ -81,11 +86,55 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "CLI failed" }
           $env:SDL_VIDEO_DRIVER = "dummy"
           $env:SDL_RENDER_DRIVER = "software"
-          foreach ($mode in @("--smoke-test", "--texture-smoke", "--dialog-smoke panel.a3dialog")) {
+          'version=54; class Mission { class Entities { class Item0 { id=1; dataType="Waypoint"; position[]={1,2,3}; }; }; };' |
+            Set-Content -Path mission.sqm -Encoding ascii
+          foreach ($mode in @("--smoke-test mission.sqm", "--edit-smoke mission.sqm", "--texture-smoke", "--dialog-smoke panel.a3dialog")) {
             $p = Start-Process .\app\a3-workbench.exe -ArgumentList $mode -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "SDL failed for $mode" }
           }
           if (!(Test-Path panel.hpp)) { throw "Missing dialog export" }
+      - name: Test per-user install, reinstall and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = (Resolve-Path .\a3-workbench-windows-x86_64-setup.exe).Path
+          $installed = Join-Path $env:LOCALAPPDATA "Programs\A3 Workbench"
+          $desktop = Join-Path ([Environment]::GetFolderPath("DesktopDirectory")) "A3 Workbench.lnk"
+          $menu = Join-Path ([Environment]::GetFolderPath("Programs")) "A3 Workbench.lnk"
+          $entry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\A3Workbench"
+          foreach ($path in @($installed, $menu, $desktop, $entry)) {
+            if (Test-Path -LiteralPath $path) { throw "Expected a clean runner at $path" }
+          }
+          function Invoke-Installer([string]$Path) {
+            $process = Start-Process -FilePath $Path -ArgumentList "/S" -Wait -PassThru
+            if ($process.ExitCode -ne 0) { throw "Installer failed at $Path" }
+          }
+          Invoke-Installer $setup
+          foreach ($path in @($menu, $desktop, $entry)) {
+            if (!(Test-Path -LiteralPath $path)) { throw "Missing $path" }
+          }
+          foreach ($file in Get-ChildItem .\app -File) {
+            $copy = Join-Path $installed $file.Name
+            if ((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) {
+              throw "Installed file differs from portable build at $copy"
+            }
+          }
+          $marker = Join-Path $installed "local.txt"
+          Set-Content -LiteralPath $marker -Value "keep" -NoNewline
+          Invoke-Installer $setup
+          & (Join-Path $installed "a3wb.exe") new mission Landing .
+          if ($LASTEXITCODE -ne 0) { throw "Installed CLI failed" }
+          $env:SDL_RENDER_DRIVER = "software"
+          $env:SDL_VIDEO_DRIVER = "dummy"
+          $editor = Join-Path $installed "a3-workbench.exe"
+          $p = Start-Process -FilePath $editor -ArgumentList "--edit-smoke Landing.Altis/mission.sqm" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installed editor failed" }
+          Invoke-Installer (Join-Path $installed "Uninstall.exe")
+          foreach ($path in @($menu, $desktop, $entry)) {
+            if (Test-Path -LiteralPath $path) { throw "Uninstaller left $path" }
+          }
+          if ((Get-Content -LiteralPath $marker -Raw) -ne "keep") { throw "Lost user file" }
+          if (@(Get-ChildItem -LiteralPath $installed -Force).Count -ne 1) { throw "Unexpected leftover files" }
 
   gate:
     if: always()

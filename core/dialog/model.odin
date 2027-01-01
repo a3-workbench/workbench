@@ -20,8 +20,10 @@ Widget :: struct {
 	length:         int,
 }
 Layout :: struct {
-	items: [48]Widget,
-	count: int,
+	name:             [48]u8,
+	name_length, idd: int,
+	items:            [48]Widget,
+	count:            int,
 }
 History :: struct {
 	past, future: [dynamic]Layout,
@@ -44,7 +46,13 @@ add :: proc(doc: ^Layout, kind: Kind) -> int {
 	if doc.count >= len(doc.items) {return -1}
 	id := 1000
 	for i in 0 ..< doc.count {id = max(id, doc.items[i].id + 1)}
-	if id > 99999 {return -1}
+	if id > 99999 {
+		for candidate in 1000 ..= 1000 + doc.count {
+			used := false
+			for j in 0 ..< doc.count {if doc.items[j].id == candidate {used = true; break}}
+			if !used {id = candidate; break}
+		}
+	}
 	i := doc.count
 	w := &doc.items[i]
 	w^ = Widget {

@@ -15,7 +15,9 @@ valid_workspace :: proc(path: string) -> bool {
 }
 
 run :: proc(tool, action, path: string) -> (status: int, message: string) {
-	if action != "check" && action != "build" {return 2, "expected check or build"}
+	if action != "format" &&
+	   action != "check" &&
+	   action != "build" {return 2, "expected format, check or build"}
 	if !valid_workspace(path) {return 2, "expected a directory containing .hemtt/project.toml"}
 	if tool == "" {return 127, "install HEMTT beside a3wb or on PATH"}
 	if !os.is_absolute_path(tool) || strings.contains(tool, "\x00") || !os.is_file(tool) {

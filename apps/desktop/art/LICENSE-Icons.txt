@@ -1,0 +1,3 @@
+The original A3 Workbench icons drawn by ci/art.py are licensed under the
+Mozilla Public License, version 2.0. See the LICENSE file distributed with
+A3 Workbench or https://mozilla.org/MPL/2.0/.

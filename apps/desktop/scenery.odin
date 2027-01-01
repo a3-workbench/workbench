@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: MPL-2.0
+package main
+
+import "../../core/library"
+import "../../core/mesh"
+import "../../core/odol"
+import "../../core/paa"
+import "../../core/raster"
+import "../../core/terrain"
+import "base:runtime"
+import "core:fmt"
+import "core:math"
+import "core:strings"
+import "core:thread"
+import sdl "vendor:sdl3"
+
+Terrain_Data :: struct {
+	storage:       runtime.Allocator,
+	path, problem: string,
+	world:         terrain.World,
+	index:         terrain.Spatial,
+	archive:       library.Index,
+}
+
+Scenery :: struct {
+	rows:         [3]Row_Worker,
+	images:       map[string]Surface_Image,
+	base:         Terrain_Layer,
+	placements:   [dynamic]Placed_Model,
+	root:         string,
+	plan, patch:  Patch,
+	data:         Terrain_Data,
+	worker:       ^thread.Thread,
+	started:      bool,
+	cache:        []Shape,
+	bytes, stamp: int,
+	canvas:       raster.Frame,
+	texture:      ^sdl.Texture,
+	scratch:      []Projected,
+	ready:        bool,
+	camera:       Orbit,
+	drawn, faces: int,
+	settings:     Preferences,
+	sun:          Sun_Map,
+}
+
+Shape :: struct {
+	body:        bool,
+	foot:        f32,
+	geometry:    mesh.Mesh,
+	materials:   odol.Materials,
+	textures:    []paa.Image,
+	color:       raster.Pixel,
+	radius:      f32,
+	attempted:   bool,
+	cutouts:     [32]bool,
+	deferred:    int,
+	last, bytes: int,
+}
+scenery: Scenery
+
+read_scenery :: proc(d: ^Terrain_Data) {
+	// Match the owner allocator for arrays released on the rendering thread.
+	context.allocator = d.storage
+	d.world, d.problem = terrain.load_objects(d.path)
+	if d.problem != "" {return}
+	d.index = terrain.build_index(d.world.objects)
+	d.archive = library.open(d.path)
+	library.load_classes(&d.archive)
+}
+
+finish_scenery :: proc(s: ^Scenery) {
+	if s.worker == nil {return}
+	thread.join(s.worker)
+	thread.destroy(s.worker)
+	s.worker = nil
+	s.cache = make(
+		[]Shape,
+		len(s.data.world.models) * 2 + len(catalogue) + len(s.data.archive.paths),
+	)
+	if s.data.problem != "" {fmt.eprintln(s.data.problem)}
+}
+
+release_scenery :: proc(s: ^Scenery) {
+	stop_rows(s)
+	finish_scenery(s)
+	for &shape in s.cache {free_shape(s, &shape)}
+	delete(s.cache)
+	delete(s.images)
+	delete(s.scratch)
+	delete(s.placements)
+	if s.base.texture != nil {sdl.DestroyTexture(s.base.texture)}
+	delete(s.data.path)
+	release_patch(&s.plan)
+	release_patch(&s.patch)
+	terrain.destroy_world(&s.data.world)
+	terrain.destroy_index(&s.data.index)
+	library.destroy(&s.data.archive)
+	raster.destroy(&s.canvas)
+	raster.destroy(&s.sun.frame)
+	delete(s.sun.scratch)
+	if s.texture != nil {sdl.DestroyTexture(s.texture)}
+	s^ = {}
+}
+
+// Keep the UI responsive during the first WRP read. The worker exclusively
+// owns Terrain_Data from launch until join, including all its string buffers.
+scene_available :: proc(s: ^Scenery) -> bool {
+	if !s.started {
+		if s.data.path == "" {return false}
+		s.started = true
+		s.data.storage = context.allocator
+		s.worker = thread.create_and_start_with_poly_data(&s.data, read_scenery)
+	}
+	if s.worker != nil {
+		if !thread.is_done(s.worker) {return false}
+		finish_scenery(s)
+	}
+	return s.data.problem == "" && len(s.cache) > 0
+}
+
+shape_color :: proc(path: string) -> raster.Pixel {
+	switch {
+	case strings.contains(path, "plants") || strings.contains(path, "vegetation"):
+		return {100, 119, 74, 255}
+	case strings.contains(path, "rocks"):
+		return {155, 146, 128, 255}
+	case strings.contains(path, "households") || strings.contains(path, "shops"):
+		return {224, 209, 181, 255}
+	case strings.contains(path, "industrial"):
+		return {176, 184, 184, 255}
+	case strings.contains(path, "walls"):
+		return {176, 162, 140, 255}
+	}
+	return {178, 174, 158, 255}
+}
+
+evict_shapes :: proc(s: ^Scenery, required: int) -> bool {
+	for s.bytes + required > 128 << 20 {
+		oldest := s.stamp
+		victim := -1
+		for &shape, i in s.cache {
+			if shape.bytes > 0 && shape.last < oldest {oldest = shape.last; victim = i}
+		}
+		if victim < 0 {return false}
+		entry := &s.cache[victim]
+		s.bytes -= entry.bytes
+		free_shape(s, entry)
+		entry^ = {}
+	}
+	return true
+}
+
+load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
+	shape := &s.cache[idx]
+	if shape.deferred != 0 && shape.deferred == s.stamp {return nil}
+	shape.last = s.stamp
+	if shape.attempted {return shape if shape.bytes > 0 else nil}
+	shape.attempted = true
+	data, ok := library.read_model(&s.data.archive, path)
+	if !ok {return nil}
+	defer delete(data)
+	m: mesh.Mesh
+	valid: bool
+	if idx >= len(s.data.world.models) * 2 {
+		m, valid = odol.parse(data, &shape.materials)
+		if valid && odol.head_proxy(data) {
+			shape.body = true
+			for face in m.faces {for i in face {shape.foot = min(shape.foot, m.vertices[i].y)}}
+		}
+	} else {
+		m, valid = odol.scenery(data, idx % 2, &shape.materials)
+	}
+	if !valid {odol.destroy_materials(&shape.materials); return nil}
+	bytes := cap(m.vertices) * size_of(mesh.Point) + cap(m.faces) * size_of([3]int)
+	shape.geometry = m
+	bytes += bind_textures(s, shape)
+	if !evict_shapes(s, bytes) {
+		free_shape(s, shape)
+		shape.deferred = s.stamp
+		return nil
+	}
+	shape.color = shape_color(path)
+	s.bytes += bytes
+	shape.bytes = bytes
+	for p in m.vertices {
+		shape.radius = max(shape.radius, p.x * p.x + p.y * p.y + p.z * p.z)
+	}
+	shape.radius = math.sqrt(shape.radius)
+	return shape
+}
+
+scene_cutoff :: proc() -> f64 {
+	limits := [5]f64{950, 1700, 0, 350, 2500}
+	return limits[desk.prefs.objects]
+}
+
+scene_begin :: proc(s: ^Scenery, a: Region, c: Orbit) -> (frame: ^raster.Frame, visible: bool) {
+	if c.distance > scene_cutoff() || !scene_available(s) {return nil, false}
+	if s.settings.texture != desk.prefs.texture {
+		for &shape in s.cache {free_shape(s, &shape)}
+		s.bytes = 0
+	}
+	if s.ready &&
+	   s.camera == c &&
+	   s.settings == desk.prefs &&
+	   s.canvas.width == a.w &&
+	   s.canvas.height == a.h {return nil, true}
+	s.ready = false
+	if s.texture != nil && (s.canvas.width != a.w || s.canvas.height != a.h) {
+		sdl.DestroyTexture(s.texture)
+		s.texture = nil
+	}
+	if !raster.begin(&s.canvas, a.w, a.h) {return nil, false}
+	s.camera, s.settings = c, desk.prefs
+	s.drawn, s.faces = 0, 0
+	s.stamp += 1
+	return &s.canvas, true
+}
+
+scene_present :: proc(s: ^Scenery, r: ^sdl.Renderer, a: Region) -> bool {
+	if !s.ready {
+		c := s.camera
+		cam, valid := relief_camera(a, desk.heights, c.center, c.distance, c.yaw, c.pitch)
+		if !valid {return false}
+		detail_surface(s, &cam)
+		begin_sun(&s.sun, c)
+		draw_placements(s, &cam)
+		draw_world(s, &cam)
+		world_rows(s, &cam, atmosphere)
+		if s.texture == nil {
+			s.texture = sdl.CreateTexture(r, .RGBA32, .STREAMING, i32(a.w), i32(a.h))
+			if s.texture == nil {return false}
+			sdl.SetTextureBlendMode(s.texture, sdl.BLENDMODE_BLEND)
+			sdl.SetTextureScaleMode(s.texture, .NEAREST)
+		}
+		if !sdl.UpdateTexture(
+			s.texture,
+			nil,
+			raw_data(s.canvas.pixels),
+			i32(a.w) * 4,
+		) {return false}
+		s.ready = true
+	}
+	dest := sdl.FRect{f32(a.x), f32(a.y), f32(a.w), f32(a.h)}
+	return sdl.RenderTexture(r, s.texture, nil, &dest)
+}

@@ -18,6 +18,12 @@ run_length :: proc(input: ^[]u8, field, mask, base, limit: int) -> int {
 
 @(private)
 unpack_lzo1x :: proc(source, output: []u8) -> bool {
+	return len(source) > 0 && unpack_stream(source, output) == len(source)
+}
+
+// A WRP can contain consecutive LZO1X streams. Return bytes consumed for
+// one exact-sized output, or zero for a malformed or incomplete stream.
+unpack_stream :: proc(source, output: []u8) -> int {
 	input := source
 	written, state := 0, 0
 	for len(input) > 0 {
@@ -29,7 +35,7 @@ unpack_lzo1x :: proc(source, output: []u8) -> bool {
 		if written == 0 && op > 17 || op < 16 && state == 0 {
 			count := op - 17
 			if op < 16 {count = run_length(&input, op, 15, 3, left)}
-			if count < 1 || count > left || count > len(input) {return false}
+			if count < 1 || count > left || count > len(input) {return 0}
 			copy(output[written:], input[:count])
 			input = input[count:]
 			written += count
@@ -41,7 +47,7 @@ unpack_lzo1x :: proc(source, output: []u8) -> bool {
 		if op >= 16 && op < 64 {
 			mask := op < 32 ? 7 : 31
 			count = run_length(&input, op & mask, mask, 2, left)
-			if len(input) < 2 {return false}
+			if len(input) < 2 {return 0}
 			pair := le16(input)
 			input = input[2:]
 			state = pair & 3
@@ -49,11 +55,12 @@ unpack_lzo1x :: proc(source, output: []u8) -> bool {
 			if op < 32 {
 				distance += 16383 + ((op & 8) << 11)
 				if distance == 16384 {
-					return op == 17 && pair == 0 && left == 0 && len(input) == 0
+					if op != 17 || pair != 0 || left != 0 {return 0}
+					return len(source) - len(input)
 				}
 			}
 		} else {
-			if len(input) == 0 {return false}
+			if len(input) == 0 {return 0}
 			high := int(input[0])
 			input = input[1:]
 			if op >= 64 {
@@ -65,8 +72,8 @@ unpack_lzo1x :: proc(source, output: []u8) -> bool {
 			}
 			state = op & 3
 		}
-		if count < 2 || count > left || distance > written {return false}
-		if state > left - count || state > len(input) {return false}
+		if count < 2 || count > left || distance > written {return 0}
+		if state > left - count || state > len(input) {return 0}
 		// Overlapping copies repeat the pattern as the output grows.
 		for i in 0 ..< count {
 			output[written + i] = output[written + i - distance]
@@ -76,5 +83,5 @@ unpack_lzo1x :: proc(source, output: []u8) -> bool {
 		written += state
 		input = input[state:]
 	}
-	return false
+	return 0
 }

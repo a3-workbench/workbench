@@ -2,6 +2,7 @@
 """Blender background worker. Write one static Arma visual LOD."""
 
 import argparse
+import json
 import math
 import struct
 import sys
@@ -40,7 +41,42 @@ def checked(*values):
     return values
 
 
-def write_meshes(file, meshes, references, needs_uv):
+def encode_refs(texture, material):
+    return (texture + "\0" + material + "\0").replace("/", "\\").encode("ascii")
+
+
+def material_refs(meshes, args):
+    """Resolve only slots used by faces. An unused mapping is usually a typo."""
+    overrides = {}
+    if args.slots:
+        for slot in json.loads(args.slots.read_text(encoding="utf-8")):
+            overrides[slot["name"]] = encode_refs(
+                slot["texture"] or args.texture, slot["material"] or args.material
+            )
+    default = encode_refs(args.texture, args.material)
+    used = set()
+    result = []
+    for obj in meshes:
+        refs = {}
+        for index in {tri.material_index for tri in obj.data.loop_triangles}:
+            slots = obj.material_slots
+            name = slots[index].name if index < len(slots) else ""
+            used.add(name)
+            refs[index] = overrides.get(name, default)
+            if refs[index] != bytes(2) and not obj.data.uv_layers.active:
+                raise ValueError(
+                    f"{obj.name}: material assignment requires UV coordinates"
+                )
+        result.append(refs)
+    if missing := overrides.keys() - used:
+        available = sorted(used - {""})[:20]
+        raise ValueError(
+            f"Unused mappings: {sorted(missing)!r}. Used materials: {available!r}"
+        )
+    return result
+
+
+def write_meshes(file, meshes, references):
     vertices = sum(len(obj.data.vertices) for obj in meshes)
     triangles = sum(len(obj.data.loop_triangles) for obj in meshes)
     if vertices > 1_000_000 or triangles > 1_000_000:
@@ -82,11 +118,9 @@ def write_meshes(file, meshes, references, needs_uv):
                 file.write(struct.pack("<3f", *checked(-n.x, -n.z, -n.y)))
 
     base = normal = 0
-    for obj in meshes:
+    for obj, refs in zip(meshes, references, strict=True):
         mesh = obj.data
         uv = mesh.uv_layers.active
-        if needs_uv and not uv:
-            raise ValueError("Texture or material assignment requires UV coordinates")
         order = (2, 1, 0) if obj.matrix_world.to_3x3().determinant() < 0 else (0, 1, 2)
         for tri in mesh.loop_triangles:
             file.write(struct.pack("<I", 3))
@@ -96,7 +130,7 @@ def write_meshes(file, meshes, references, needs_uv):
                 u, v = uv.data[loop].uv if uv else (0, 1)
                 file.write(struct.pack("<IIff", point, normal + i, *checked(u, 1 - v)))
             file.write(bytes(20))  # Unused fourth corner and face flags
-            file.write(references)
+            file.write(refs[tri.material_index])
             normal += 3
         base += len(mesh.vertices)
     file.write(b"TAGG\x01#EndOfFile#\0" + struct.pack("<If", 0, 1.0))
@@ -108,15 +142,14 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--texture", default="")
     parser.add_argument("--material", default="")
+    parser.add_argument("--slots", type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     meshes = import_meshes(args.source.absolute())
-    refs = (
-        (args.texture + "\0" + args.material + "\0").replace("/", "\\").encode("ascii")
-    )
+    refs = material_refs(meshes, args)
     output = args.output.open("xb")
     try:
         with output:
-            write_meshes(output, meshes, refs, bool(args.texture or args.material))
+            write_meshes(output, meshes, refs)
     except BaseException:
         args.output.unlink(missing_ok=True)
         raise

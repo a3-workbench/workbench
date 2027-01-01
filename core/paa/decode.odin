@@ -27,38 +27,80 @@ le24 :: proc(data: []u8) -> int {
 	return le16(data) | int(data[2]) << 16
 }
 
-// Decode the first mipmap only. Caller owns the returned RGBA8 buffer.
-decode :: proc(data: []u8) -> (Image, Error) {
-	if len(data) < 2 {return {}, .Truncated}
+@(private)
+mip_header :: proc(data: []u8) -> ([]u8, bool, Error) {
+	if len(data) < 2 {return nil, false, .Truncated}
 	format := le16(data)
-	if format != 0xff01 && format != 0xff05 {return {}, .Unsupported_Format}
+	if format != 0xff01 && format != 0xff05 {return nil, false, .Unsupported_Format}
 	dxt5 := format == 0xff05
 
 	rest := data[2:]
 	for len(rest) >= 4 && string(rest[:4]) == "GGAT" {
-		if len(rest) < 12 {return {}, .Truncated}
+		if len(rest) < 12 {return nil, false, .Truncated}
 		tag := string(rest[4:8])
-		if tag == "ZIWS" || tag == "CORP" {return {}, .Unsupported_Tag}
+		if tag == "ZIWS" || tag == "CORP" {return nil, false, .Unsupported_Tag}
 		size := u32(le24(rest[8:])) | u32(rest[11]) << 24
-		if u64(size) > u64(len(rest) - 12) {return {}, .Truncated}
+		if u64(size) > u64(len(rest) - 12) {return nil, false, .Truncated}
 		rest = rest[12 + int(size):]
 	}
-	if len(rest) < 9 {return {}, .Truncated}
-	if le16(rest) != 0 {return {}, .Palette}
-	width, height := le16(rest[2:]), le16(rest[4:])
+	if len(rest) < 9 {return nil, false, .Truncated}
+	if le16(rest) != 0 {return nil, false, .Palette}
+	return rest[2:], dxt5, .None
+}
+
+Max_Mips :: 16
+
+@(private)
+Mip :: struct {
+	width, height: int,
+	compressed:    bool,
+	blocks:        []u8,
+}
+
+@(private)
+mip_record :: proc(rest: []u8, dxt5: bool) -> (Mip, Error) {
+	if len(rest) < 7 {return {}, .Truncated}
+	width, height := le16(rest), le16(rest[2:])
 	compressed := width & 0x8000 != 0
 	width &= 0x7fff
-	// Bound output memory to 64 MiB even with forged dimensions.
 	if width == 0 || height == 0 || width > 8192 || height > 8192 || width * height > 4096 * 4096 {
 		return {}, .Dimensions
 	}
-	length := le24(rest[6:])
-	stride := dxt5 ? 16 : 8
+	length := le24(rest[4:])
+	expected := ((width + 3) / 4) * ((height + 3) / 4) * (16 if dxt5 else 8)
+	if !compressed && length != expected {return {}, .Size_Mismatch}
+	if length > len(rest) - 7 {return {}, .Truncated}
+	return {width, height, compressed, rest[7:7 + length]}, .None
+}
+
+// Inspect sequential mip records without decompressing their payloads. A bad
+// trailing level does not prevent displaying the preceding valid levels.
+mip_count :: proc(data: []u8) -> int {
+	rest, dxt5, err := mip_header(data)
+	if err != .None {return 0}
+	for i in 0 ..< Max_Mips {
+		m, e := mip_record(rest, dxt5)
+		if e != .None {return i}
+		rest = rest[7 + len(m.blocks):]
+	}
+	return Max_Mips
+}
+
+// Decode one mipmap only. Caller owns the returned RGBA8 buffer.
+decode :: proc(data: []u8, level := 0) -> (Image, Error) {
+	if level < 0 || level >= Max_Mips {return {}, .Dimensions}
+	rest, dxt5, err := mip_header(data)
+	if err != .None {return {}, err}
+	m: Mip
+	for _ in 0 ..= level {
+		m, err = mip_record(rest, dxt5)
+		if err != .None {return {}, err}
+		rest = rest[7 + len(m.blocks):]
+	}
+	width, height, blocks, compressed := m.width, m.height, m.blocks, m.compressed
+	stride := 16 if dxt5 else 8
 	cols, rows := (width + 3) / 4, (height + 3) / 4
 	expected := cols * rows * stride
-	if !compressed && length != expected {return {}, .Size_Mismatch}
-	if length > len(rest) - 9 {return {}, .Truncated}
-	blocks := rest[9:9 + length]
 	scratch: []u8
 	defer delete(scratch)
 	if compressed {

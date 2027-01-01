@@ -9,9 +9,9 @@ Use **Actions**, **Release**, **Run workflow** on `master` for a manual run.
 - **verify** runs the checks and creates attested workflow artifacts only.
 - **nightly** publishes a prerelease if this commit has no nightly tag.
 - **stable** takes a new version such as `v1.2.3`. Use only after native release
-  qualification. The current ZIP packages are development builds.
+  qualification. The current packages are development builds.
 
-The workflow runs CI and advanced CodeQL, verifies both archives, generates
+The workflow runs CI and advanced CodeQL, verifies the portable archives and packages installers, generates
 SHA256SUMS and signs SLSA build provenance with GitHub's OIDC identity.
 Only the publishing job can write releases. It verifies the attestations,
 uploads to a draft and compares the downloaded files before publishing.
@@ -20,12 +20,12 @@ Use a new version or commit to correct a release.
 
 ## Verify a download
 
-Download both archives and SHA256SUMS from the same release. Set COMMIT to
+Download all five packages and SHA256SUMS from the same release. Set COMMIT to
 the full commit ID expected for the tag.
 
 ```sh
 sha256sum --check SHA256SUMS
-for file in SHA256SUMS a3-workbench-{linux,windows}-x86_64.zip; do
+for file in SHA256SUMS a3-workbench-{linux,windows}-x86_64.zip a3-workbench-linux-x86_64.{AppImage,flatpak} a3-workbench-windows-x86_64-setup.exe; do
   gh attestation verify "$file" --repo a3-workbench/workbench --source-digest "$COMMIT"
 done
 ```

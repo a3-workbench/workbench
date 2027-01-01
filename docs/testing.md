@@ -41,6 +41,8 @@ There is no public HTTP service in the current build.
 
 ## Native release checks
 
+`make verify` runs the Linux editors in isolated Xvfb and headless Weston sessions. The test compares generated HPP files and exercises keyboard input on compositors without the Wayland text input protocol.
+
 Test the built packages on Linux with X11 and Wayland and on an isolated
 Windows runner or VM. Cross-compilation alone cannot verify installation,
 graphics drivers or Steam integration. Record the commit, package, platform,
@@ -49,3 +51,70 @@ steps and results. If a required test cannot run, leave the release check open.
 ## Asset tests
 
 `make verify` runs texture round trips with HEMTT, then tests OBJ and FBX conversion in a separate Blender container. The scene and textures are synthetic. CI checks P3D headers, normals, UVs, virtual paths and failure cases. The desktop smoke tests use SDL software rendering without launching Arma 3.
+
+## Optional Altis integration
+
+Run `bash scripts/test-altis.sh "/path/to/Arma 3/Addons"` after building the Linux container. The test mounts local assets read-only and renders a scene in Kavala without launching the game. It checks visible geometry, texture sampling, picking, cache reuse and reduced detail settings. Never include the source game archives or personal mission files in fixtures.
+
+### Frame profiling
+
+Set `A3WB_PROFILE=1` for the Altis test to print elapsed and CPU milliseconds per frame, resident memory and the mesh and texture cache footprint. The first frame includes scene drawing and texture decoding after terrain and archive indexing. The stationary sample contains 30 presentations. The moving sample orbits in 12 increments of 0.01 radians. The test uses the SDL software renderer at 800 by 480 with allocator tracking.
+
+On a Ryzen 9 5900X, one comparison at Kavala gave the following results. These are observations for this fixture, not release thresholds.
+
+| Measurement | Baseline at 0c598b9 | Updated renderer |
+| --- | ---: | ---: |
+| First frame | 303.35 ms | 250.43 ms |
+| Stationary frame | 11.09 ms | 0.30 ms |
+| Orbit frame | 99.09 ms | 72.69 ms |
+| Orbit CPU time per frame | 101.78 ms | 74.77 ms |
+| Resident memory after orbit | 502.4 MiB | 428.7 MiB |
+| Mesh and texture cache after orbit | 89.6 MiB | 52.9 MiB |
+
+Both runs drew 5,265 objects. The new renderer processed 312,524 triangles, up from 302,233. Changes include a cached terrain layer, shared texture pixels, compact world transforms, vertex projection reuse, subpixel culling and reuse of static shadows. Check similar object counts before comparing other runs.
+
+## Steam single-player check
+
+Use an empty staging path. The preparation command creates a mission and mod and invokes HEMTT on the generated source.
+
+```sh
+python3 scripts/mission_probe.py prepare dist/linux/a3wb /tmp/a3wb-flight
+```
+
+Preparation also generates `probe.sqf` from a client graph. The Linux build exercises preparation offline. Only run a fixture you prepared yourself. Close Arma first. Set `GAME` to the installation containing `arma3_x64.exe` and `REPORTS` to Arma's local report directory. Under Proton the reports are usually in `steamapps/compatdata/107410/pfx/drive_c/users/steamuser/AppData/Local/Arma 3`.
+
+```sh
+python3 scripts/mission_probe.py run /tmp/a3wb-flight "$GAME" "$REPORTS" --launch
+```
+
+Add `--flatpak` for Steam Flatpak, or supply the Steam executable with `--steam`. Review any Steam prompt. The runner installs uniquely named copies, launches Arma through Steam and reads only new reports. It requires a local NATO rifleman near the Altis airfield, the addon patch, exactly two client graph ticks and a live player after three seconds. A launch error, failed assertion or timeout returns a nonzero status. The default timeout is 180 seconds. Set `--timeout` to change it.
+
+Close the test window when finished. The runner leaves Steam and the game process under your control. It removes unchanged files it created, including on timeout. If it reports locked or changed paths, inspect them after closing Arma. Never commit reports or player profiles.
+
+To recheck a completed run, use the mission name printed at launch, without the terrain suffix.
+
+```sh
+python3 scripts/mission_probe.py check "/path/to/Arma3_x64_session.rpt" --mission "$MISSION"
+```
+
+For a manual check of **Scenario / Quick play with mod**, copy the staged `A3WBFlightTest.Altis` into `Missions` and `@WBProbe` into the game root. Stop if either name exists. Open that installed mission, select the installed mod and check the report without `--mission`. Remove only your test copies. Use `check --legacy` only for old fixtures without a graph.
+
+The automated Steam Flatpak run on Linux with Proton reported two graph ticks, an active addon, a live local player at 3.009 seconds and normal shutdown after closing the window. Both temporary paths were removed. Native Windows, Eden and multiplayer need separate checks.
+
+### Parallel software rendering
+
+Three alternating serial and parallel runs of the Kavala orbit fixture on a Ryzen 9 5900X gave median wall times of 74.15 and 66.41 ms per frame. CPU time rose from about 76 to 82 ms and resident memory from 429 to 441 MiB. All 19 sampled color and picking buffers matched. Small surfaces below 160,000 pixels stay serial.
+
+### Windows installer
+
+After `make package`, run the following on Linux with the absolute path to a trusted Proton installation. The test mounts only its `files` directory read-only and runs the installer in an offline container with a disposable prefix and virtual display.
+
+```sh
+bash scripts/verify-nsis.sh "/path/to/Proton - Experimental/files"
+```
+
+The test compares the installed files with the portable ZIP, checks the Desktop and Start Menu shortcuts, creates and edits a mission, exercises the texture and dialog tools, reinstalls the same version and uninstalls. A local file must survive removal. The native Windows CI job also checks the uninstall registry entry. Verify upgrades from the previous released version separately.
+
+### Linux packages
+
+After `make package`, run `bash scripts/verify-linux-packages.sh` on a Linux host with FUSE 3, Flatpak and the system Freedesktop 26.08 runtime. The test mounts the AppImage, installs the Flatpak in a temporary user directory and compares both copies of `LEGAL.md` with the repository. It exercises the editor with a synthetic mission and texture. The Flatpak must be able to read the selected mission without writing to it or reading a sibling directory. This test uses explicit filesystem permissions. Check the desktop portal and file picker separately.

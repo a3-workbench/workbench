@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="20" role="img" aria-label="License MPL 2.0">
+  <title>License MPL 2.0</title>
+  <clipPath id="badge"><rect width="112" height="20" rx="3"/></clipPath>
+  <g clip-path="url(#badge)">
+    <rect width="53" height="20" fill="#41464d"/>
+    <rect x="53" width="59" height="20" fill="#526478"/>
+  </g>
+  <g fill="white" font-family="Verdana, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">
+    <text x="26.5" y="14">license</text>
+    <text x="82.5" y="14">MPL 2.0</text>
+  </g>
+</svg>
