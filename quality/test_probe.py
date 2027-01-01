@@ -8,6 +8,8 @@ from scripts.mission_probe import verify
 LOG = b"""16:28:27 Starting mission:
 16:28:27  Mission file: A3WBFlightTest
 16:28:32 "A3WB_PROBE init world=Altis player=B_Soldier_F local=true addon=true pos=[14545,16765,-0.01]"
+16:28:35 "A3WB_GRAPH tick"
+16:28:36 "A3WB_GRAPH tick"
 16:28:39 "A3WB_PROBE running time=3.003 alive=true fps=51.6"
 """
 
@@ -30,3 +32,19 @@ class TestProbe(unittest.TestCase):
                 path.write_bytes(damaged)
                 with self.assertRaises(ValueError):
                     verify(path)
+
+    def test_graph_check(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "record.rpt"
+            tick = b'"A3WB_GRAPH tick"'
+            for record in (
+                LOG.replace(tick, b"", 1),
+                LOG.replace(tick, tick + b"\n" + tick),
+                LOG.replace(tick, b'"A3WB_GRAPH wrong locality"'),
+                LOG.replace(b"A3WBFlightTest", b"A3WBFlightTestOld"),
+            ):
+                path.write_bytes(record)
+                with self.assertRaises(ValueError):
+                    verify(path)
+            path.write_bytes(LOG.replace(tick, b""))
+            self.assertIn("Legacy", verify(path, legacy=True))

@@ -81,15 +81,25 @@ Use an empty staging path. The preparation command creates a mission and mod and
 python3 scripts/mission_probe.py prepare dist/linux/a3wb /tmp/a3wb-flight
 ```
 
-Copy the new `A3WBFlightTest.Altis` directory into the game's `Missions` directory and `@WBProbe` into the game root. Stop if either name already exists. Open that installed mission in Workbench, choose **Scenario / Quick play with mod** and select the installed `@WBProbe`. Review the Steam prompt. Wait for the simulation to run for several seconds, close the session, then select its new report.
+Preparation also generates `probe.sqf` from a client graph. The Linux build exercises preparation offline. Only run a fixture you prepared yourself. Close Arma first. Set `GAME` to the installation containing `arma3_x64.exe` and `REPORTS` to Arma's local report directory. Under Proton the reports are usually in `steamapps/compatdata/107410/pfx/drive_c/users/steamuser/AppData/Local/Arma 3`.
 
 ```sh
-python3 scripts/mission_probe.py check "/path/to/Arma3_x64_session.rpt"
+python3 scripts/mission_probe.py run /tmp/a3wb-flight "$GAME" "$REPORTS" --launch
 ```
 
-The checker requires the expected mission, a local NATO rifleman near the airfield spawn, the addon patch, and a live player after three seconds. It rejects incomplete checks and detected SQF expression errors. Remove only the test directories you copied. Never commit a report or player profile.
+Add `--flatpak` for Steam Flatpak, or supply the Steam executable with `--steam`. Review any Steam prompt. The runner installs uniquely named copies, launches Arma through Steam and reads only new reports. It requires a local NATO rifleman near the Altis airfield, the addon patch, exactly two client graph ticks and a live player after three seconds. A launch error, failed assertion or timeout returns a nonzero status. The default timeout is 180 seconds. Set `--timeout` to change it.
 
-On Linux with Steam Flatpak and Proton, the generated mission and HEMTT addon passed these checks via Steam launch arguments. The editor report reader also found both records in the completed log. Native Windows, Eden round trips and dedicated server tests remain separate checks.
+Close the test window when finished. The runner leaves Steam and the game process under your control. It removes unchanged files it created, including on timeout. If it reports locked or changed paths, inspect them after closing Arma. Never commit reports or player profiles.
+
+To recheck a completed run, use the mission name printed at launch, without the terrain suffix.
+
+```sh
+python3 scripts/mission_probe.py check "/path/to/Arma3_x64_session.rpt" --mission "$MISSION"
+```
+
+For a manual check of **Scenario / Quick play with mod**, copy the staged `A3WBFlightTest.Altis` into `Missions` and `@WBProbe` into the game root. Stop if either name exists. Open that installed mission, select the installed mod and check the report without `--mission`. Remove only your test copies. Use `check --legacy` only for old fixtures without a graph.
+
+The automated Steam Flatpak run on Linux with Proton reported two graph ticks, an active addon, a live local player at 3.009 seconds and normal shutdown after closing the window. Both temporary paths were removed. Native Windows, Eden and multiplayer need separate checks.
 
 ### Parallel software rendering
 

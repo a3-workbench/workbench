@@ -42,7 +42,8 @@ The first public release requires a complete mission workflow on installed world
 - [ ] Compare Vulkan and OpenGL on native GPUs with software fallback. Test installed worlds beyond Altis, foliage, vehicle and character rendering, view distance and quality controls.
 - [x] [Save and reopen graph revisions](apps/desktop/script_files_test.odin) with node positions, pan and execution target. Protect unsaved changes when opening a different graph.
 - [x] [Compile a client graph with a branch, loop and delay](scripts/test-hemtt.sh) through the CLI and HEMTT. Check for SQFC in the PBO and reject unfinished graphs.
-- [ ] Verify generated conditions, loops, scheduling and multiplayer locality in a running mission.
+- [x] [Run a generated client condition, timed loop and scheduled script on Altis](docs/testing.md#steam-single-player-check).
+- [ ] Verify graph execution locality and scheduling on a dedicated server, headless client and connected players.
 
 ## 6. Runtime and API [#8](https://github.com/a3-workbench/workbench/issues/8)
 
@@ -51,7 +52,7 @@ The first public release requires a complete mission workflow on installed world
 
 ## 7. Automated acceptance [#9](https://github.com/a3-workbench/workbench/issues/9)
 
-- [ ] Automate the single-player test with explicit launch consent and per-run assertions. Exercise failure, timeout and cleanup paths.
+- [x] [Run the single-player test through Steam on Proton](scripts/mission_probe.py) with explicit launch consent and per-run assertions. Cover failure, timeout and cleanup in [isolated tests](quality/test_probe_session.py).
 - [ ] Run a dedicated server, headless AI owner, connected player and late joiner on Windows and Proton. Assert ownership transfer, replicated state, disconnects and reconnection. Preserve per-instance results and timings.
 
 ## 8. Release qualification [#10](https://github.com/a3-workbench/workbench/issues/10)
