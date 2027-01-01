@@ -53,6 +53,9 @@ if [[ $1 == linux ]]; then
   ldd out/a3-workbench | grep 'SDL3.*out/libSDL3'
   SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software out/a3-workbench --smoke-test
   bash scripts/smoke.sh
+  SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software out/a3-workbench --texture-smoke
+  SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software out/a3-workbench --dialog-smoke panel.a3dialog
+  test -s panel.hpp
 else
   sdl=/opt/sdl/x86_64-w64-mingw32
   cp "$sdl/bin/SDL3.dll" out/
@@ -70,3 +73,4 @@ else
   build_windows desktop a3-workbench -mwindows -L"$sdl/lib" -lSDL3
   x86_64-w64-mingw32-objdump -p out/a3-workbench.exe | grep 'DLL Name: SDL3.dll'
 fi
+cp apps/desktop/font/LICENSE-DejaVu.txt out/

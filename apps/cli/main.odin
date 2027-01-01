@@ -7,6 +7,12 @@ import "core:fmt"
 import "core:os"
 
 main :: proc() {
+	if len(os.args) >= 2 && os.args[1] == "model" {
+		os.exit(run_model(os.args[2:]))
+	}
+	if len(os.args) >= 2 && os.args[1] == "texture" {
+		os.exit(run_texture(os.args[2:]))
+	}
 	if len(os.args) >= 2 && os.args[1] == "wiki" {os.exit(run_wiki(os.args[2:]))}
 	if len(os.args) == 3 && (os.args[1] == "check" || os.args[1] == "build") {
 		os.exit(run_hemtt(os.args[1], os.args[2]))
@@ -35,6 +41,8 @@ main :: proc() {
 	}
 	fmt.println("Usage: a3wb inspect <directory>")
 	fmt.println("       a3wb inspect <mission.sqm>")
+	fmt.println("       a3wb texture <source> <new.png|new.paa> [options]")
+	fmt.println("       a3wb model <source.obj|source.fbx> <new.p3d> [options]")
 	fmt.println("       a3wb check <project>")
 	fmt.println("       a3wb build <project>")
 	fmt.println("       a3wb wiki [--check | --help]")

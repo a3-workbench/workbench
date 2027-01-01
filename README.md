@@ -16,7 +16,9 @@ go to `dist/linux` or `dist/windows`. See [Build instructions](docs/build.md).
 - Validate text mission syntax and [inspect binary missions](docs/rap.md) with `a3wb inspect mission.sqm`.
 - [Check and build an addon](docs/hemtt.md) with bundled HEMTT.
 - [List a PBO](docs/pbo.md) without extracting its contents.
-- Drop a [PAA texture](docs/paa.md) onto the desktop window to preview it.
+- [Convert and edit PNG or PAA textures](docs/textures.md) in the desktop app or CLI.
+- [Convert OBJ and FBX meshes](docs/models.md) to editable P3D with Blender.
+- [Design an Arma dialog](docs/dialogs.md) with `a3-workbench --dialog panel.a3dialog`.
 - [Move a waypoint](docs/mission.md) in a separate copy of a text mission.
 
 The 3D mission editor is still in development.

@@ -22,14 +22,21 @@ run :: proc() -> bool {
 	renderer := sdl.CreateRenderer(window, nil)
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
+	if !load_font(renderer) {return false}
+	defer sdl.DestroyTexture(font_atlas)
 
+	if len(os.args) == 3 && (os.args[1] == "--dialog" || os.args[1] == "--dialog-smoke") {
+		return run_dialog(window, renderer, os.args[2], os.args[1] == "--dialog-smoke")
+	}
+
+	if len(os.args) == 2 && os.args[1] == "--texture-smoke" {
+		return texture_smoke(renderer)
+	}
 	view := Preview {
 		zoom   = 1,
-		status = "Drop a PAA texture, mission folder or addon here.",
+		status = "Drop a PNG, PAA, mission folder or addon here.",
 	}
-	defer {
-		if view.texture != nil {sdl.DestroyTexture(view.texture)}
-	}
+	defer destroy_preview(&view)
 	smoke := len(os.args) >= 2 && os.args[1] == "--smoke-test"
 	if len(os.args) > 1 && !smoke {
 		open_path(&view, renderer, os.args[1])
@@ -49,12 +56,8 @@ run :: proc() -> bool {
 			return true
 		case .DROP_FILE:
 			open_path(&view, renderer, string(event.drop.data))
-		case .MOUSE_WHEEL:
-			y := event.wheel.y
-			if event.wheel.direction == .FLIPPED {y = -y}
-			view.zoom = clamp(view.zoom * (1 + 0.15 * clamp(y, -3, 3)), 0.1, 32)
-		case .MOUSE_BUTTON_DOWN:
-			if event.button.clicks == 2 {view.zoom = 1}
+		case .MOUSE_WHEEL, .MOUSE_BUTTON_DOWN:
+			preview_event(&view, renderer, &event)
 		}
 	}
 }

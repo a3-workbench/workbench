@@ -1,95 +1,103 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
-import "../../core/input"
 import "../../core/paa"
+import tex "../../core/texture"
 import "../../core/workspace"
-import "core:fmt"
 import "core:strings"
 import sdl "vendor:sdl3"
 
 Preview :: struct {
-	texture:       ^sdl.Texture,
-	width, height: f32,
-	zoom:          f32,
-	status:        cstring,
+	texture:        ^sdl.Texture,
+	source:         paa.Image,
+	options:        tex.Edit,
+	path, exported: string,
+	zoom:           f32,
+	status:         string,
 }
 
-open_path :: proc(view: ^Preview, renderer: ^sdl.Renderer, path: string) -> bool {
-	if len(path) >= 4 && strings.equal_fold(path[len(path) - 4:], ".paa") {
-		data, ok := input.read(path, 128 << 20)
-		if !ok {
-			view.status = "Cannot read texture. Input limit is 128 MiB."
-			return false
-		}
-		defer delete(data)
-		image, err := paa.decode(data)
-		if err != .None {
-			fmt.eprintln("PAA:", err)
-			view.status = "Unsupported or damaged PAA. Expected a DXT1 or DXT5 texture."
-			return false
-		}
-		defer delete(image.pixels)
-		texture := sdl.CreateTexture(
-			renderer,
-			.RGBA32,
-			.STATIC,
-			i32(image.width),
-			i32(image.height),
-		)
-		if texture == nil ||
-		   !sdl.UpdateTexture(texture, nil, raw_data(image.pixels), i32(image.width * 4)) {
-			if texture != nil {sdl.DestroyTexture(texture)}
-			view.status = "Texture upload failed."
-			return false
-		}
-		sdl.SetTextureScaleMode(texture, .NEAREST)
-		if view.texture != nil {sdl.DestroyTexture(view.texture)}
-		view^ = Preview {
-			texture,
-			f32(image.width),
-			f32(image.height),
-			1,
-			"Scroll to zoom. Double-click to fit.",
-		}
-		return true
-	}
+destroy_preview :: proc(view: ^Preview) {
+	if view.texture != nil {sdl.DestroyTexture(view.texture)}
+	delete(view.source.pixels)
+	delete(view.path)
+	delete(view.exported)
+	view^ = {}
+}
 
-	switch workspace.detect(path) {
-	case .Mission:
-		view.status = "Eden mission"
-	case .Addon:
-		view.status = "Arma 3 addon"
-	case .HEMTT:
-		view.status = "HEMTT project"
-	case .Unknown:
-		view.status = "Choose a mission, addon or PAA texture."
+preview_upload :: proc(view: ^Preview, r: ^sdl.Renderer, pixels: []u8) -> bool {
+	w, h := view.source.width, view.source.height
+	next := sdl.CreateTexture(r, .RGBA32, .STATIC, i32(w), i32(h))
+	if next == nil {return false}
+	if !sdl.UpdateTexture(next, nil, raw_data(pixels), i32(w * 4)) ||
+	   !sdl.SetTextureBlendMode(next, sdl.BLENDMODE_BLEND) {
+		sdl.DestroyTexture(next)
 		return false
 	}
+	sdl.SetTextureScaleMode(next, .NEAREST)
 	if view.texture != nil {sdl.DestroyTexture(view.texture)}
-	view.texture = nil
+	view.texture = next
 	return true
 }
 
-draw_preview :: proc(view: Preview, renderer: ^sdl.Renderer) -> bool {
+open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
+	ext := strings.to_lower(path[max(0, len(path) - 4):], context.temp_allocator)
+	if ext == ".paa" || ext == ".png" {
+		src, err := tex.load(path)
+		if err != "" {view.status = err; return false}
+		next := Preview {
+			source = src,
+			path   = strings.clone(path),
+			zoom   = 1,
+			status = "Scroll to zoom. Double-click to fit.",
+		}
+		if !preview_upload(&next, r, src.pixels) {
+			destroy_preview(&next)
+			view.status = "Texture upload failed."
+			return false
+		}
+		destroy_preview(view)
+		view^ = next
+		return true
+	}
+	status: string
+	switch workspace.detect(path) {
+	case .Mission:
+		status = "Eden mission"
+	case .Addon:
+		status = "Arma 3 addon"
+	case .HEMTT:
+		status = "HEMTT project"
+	case .Unknown:
+		view.status = "Choose a mission, addon, PNG or PAA texture."
+		return false
+	}
+	destroy_preview(view)
+	view.status = status
+	return true
+}
+
+preview_event :: proc(view: ^Preview, r: ^sdl.Renderer, event: ^sdl.Event) {
+	if view.texture == nil {return}
+	if event.type == .MOUSE_WHEEL {
+		y := event.wheel.y
+		if event.wheel.direction == .FLIPPED {y = -y}
+		view.zoom = clamp(view.zoom * (1 + 0.15 * clamp(y, -3, 3)), 0.1, 32)
+		return
+	}
+	if event.type != .MOUSE_BUTTON_DOWN || event.button.button != sdl.BUTTON_LEFT {return}
+	if !sdl.ConvertEventToRenderCoordinates(r, event) {return}
 	w, h: i32
-	if !sdl.GetRenderOutputSize(renderer, &w, &h) {return false}
-	if !sdl.SetRenderDrawColor(renderer, 29, 32, 36, 255) ||
-	   !sdl.RenderClear(renderer) {return false}
-	if view.texture != nil && w > 48 && h > 96 {
-		scale := view.zoom * min(f32(w - 48) / view.width, f32(h - 96) / view.height)
-		width, height := scale * view.width, scale * view.height
-		rect := sdl.FRect{(f32(w) - width) / 2, (f32(h) - height) / 2 + 16, width, height}
-		if !sdl.RenderTexture(renderer, view.texture, nil, &rect) {return false}
+	if !sdl.GetRenderOutputSize(r, &w, &h) {return}
+	x, y := int(event.button.x), int(event.button.y)
+	if y >= texture_bar_height(int(w)) {
+		if event.button.clicks == 2 {view.zoom = 1}
+		return
 	}
-	bar := sdl.FRect{0, 0, f32(w), 44}
-	if !sdl.SetRenderDrawColor(renderer, 38, 42, 47, 255) ||
-	   !sdl.RenderFillRect(renderer, &bar) {return false}
-	if !sdl.SetRenderDrawColor(renderer, 231, 235, 240, 255) {return false}
-	if !sdl.RenderDebugText(renderer, 18, 18, view.status) {return false}
-	if view.texture != nil && w > 780 {
-		size := fmt.ctprintf("%d x %d px", int(view.width), int(view.height))
-		if !sdl.RenderDebugText(renderer, f32(w - 154), 18, size) {return false}
+	for _, i in Texture_Actions {
+		bx, by := texture_button(int(w), i)
+		if x >= bx && x < bx + 88 && y >= by && y < by + 28 {
+			texture_action(view, r, i)
+			return
+		}
 	}
-	return sdl.RenderPresent(renderer)
 }
