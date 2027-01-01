@@ -4,6 +4,7 @@ import argparse
 import zipfile
 from pathlib import Path
 
+NOTICES = ["LICENSE", "LEGAL.md"]
 TARGETS = {
     "linux": ["a3wb", "a3-workbench", "libSDL3.so.0", "hemtt"],
     "windows": ["a3wb.exe", "a3-workbench.exe", "SDL3.dll", "hemtt.exe"],
@@ -28,9 +29,13 @@ def package(target):
             if source.is_symlink() or not source.stat().st_size:
                 raise ValueError(f"Invalid build output: {source}")
             output.write(source, name)
-        output.write("LICENSE")
+        for name in NOTICES:
+            source = Path(name)
+            if source.is_symlink() or not source.is_file() or not source.stat().st_size:
+                raise ValueError(f"Invalid distribution notice: {source}")
+            output.write(source)
     with zipfile.ZipFile(archive) as check:
-        if check.namelist() != files + ["LICENSE"] or check.testzip():
+        if check.namelist() != files + NOTICES or check.testzip():
             raise ValueError(f"Invalid contents: {archive}")
 
 
