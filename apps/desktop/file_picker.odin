@@ -9,7 +9,7 @@ import sdl "vendor:sdl3"
 // the single pending path outlive the window. Queued events own no pointers.
 @(private = "file")
 picker_filters := [?]sdl.DialogFileFilter {
-	{"Workbench files", "sqm;paa;png;a3dialog;obj;fbx;p3d;wav;toml"},
+	{"Workbench files", "sqm;paa;png;a3dialog;obj;fbx;p3d;wav;toml;rpt"},
 	{"Arma 3 missions", "sqm"},
 	{"Textures", "paa;png"},
 	{"3D models", "obj;fbx;p3d"},
@@ -17,21 +17,29 @@ picker_filters := [?]sdl.DialogFileFilter {
 	{"Dialog layouts", "a3dialog"},
 	{"HEMTT project", "toml"},
 	{"Face textures", "jpg;jpeg;png;paa"},
+	{"Arma reports", "rpt"},
 	{"All files", "*"},
 }
 
 @(private = "file")
 picker: struct {
-	message: u32,
-	create:  bool,
-	folder:  bool,
-	busy:    bool,
+	message:  u32,
+	create:   bool,
+	folder:   bool,
+	play_mod: bool,
+	busy:     bool,
 	// Covers even a 32,767-code-unit Windows path encoded as UTF-8.
-	bytes:   [128 * 1024]u8,
+	bytes:    [128 * 1024]u8,
 }
 
 // Call from the main thread. Duplicate requests are ignored until consumed.
-choose_file :: proc(window: ^sdl.Window, create := false, folder := false) {
+choose_file :: proc(
+	window: ^sdl.Window,
+	create := false,
+	folder := false,
+	report := false,
+	play_mod := false,
+) {
 	if sync.atomic_load(&picker.busy) {return}
 	if picker.message == 0 {
 		picker.message = sdl.RegisterEvents(1)
@@ -40,12 +48,17 @@ choose_file :: proc(window: ^sdl.Window, create := false, folder := false) {
 			return
 		}
 	}
+	picker.play_mod = play_mod
 	picker.create = create
 	picker.folder = folder
 	sync.atomic_store(&picker.busy, true)
 	if folder {sdl.ShowOpenFolderDialog(picker_callback, nil, window, nil, false); return}
 	if create {
 		sdl.ShowSaveFileDialog(picker_callback, nil, window, &picker_filters[1], 1, "mission.sqm")
+		return
+	}
+	if report {
+		sdl.ShowOpenFileDialog(picker_callback, nil, window, &picker_filters[8], 1, nil, false)
 		return
 	}
 	sdl.ShowOpenFileDialog(
@@ -93,3 +106,5 @@ picker_result :: proc(event: ^sdl.Event) -> (path: string, handled: bool) {
 }
 creating_mission :: proc() -> bool {return picker.create}
 choosing_folder :: proc() -> bool {return picker.folder}
+
+choosing_play_mod :: proc() -> bool {return picker.play_mod}

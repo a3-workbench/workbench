@@ -46,9 +46,11 @@ change. Auto requests SDL Vulkan, OpenGL and software in order. An explicit
 
 ## Creating missions
 
-Use Ctrl+N in an empty mission directory such as `Training.Altis`. Save the
+Use Ctrl+Shift+N and choose Mission for a playable Altis project. The template starts a NATO rifleman at the airfield. Select the rifleman to move the starting position or edit the group route.
+
+For a blank document use Ctrl+N in an empty mission directory such as `Training.Altis`. Save the
 initial file as `mission.sqm`. Press P and search for a class or display name.
-New missions contain no playable unit. Placeable items include static props
+Blank documents contain no playable unit. Placeable items include static props
 and a circular 50 m trigger with empty attributes. The editor can display
 rectangle and ellipse outlines when both dimensions are known. Use Attributes to edit available trigger fields. Workbench does not execute mission scripts or infer all addon dependencies.
 
@@ -94,6 +96,8 @@ The script uses [setTerrainHeight](https://community.bistudio.com/wiki/setTerrai
 ## Launching
 
 **Eden** passes the original mission.sqm to the editor. **Play** uses an installed single-player scenario in the configured game's Missions directory. Both require a clean document matching the file on disk. To run an exported copy, prepare a separate scenario folder with that copy named mission.sqm. Workbench never replaces the original. A HEMTT project has a separate Play button for the local build.
+
+Choose **Scenario / Quick play with mod** to skip the intro and briefing and launch the installed scenario with a local addon. Select the mod directory containing `addons` or a HEMTT project with a completed build. On Proton, Steam needs access to the folder.
 
 Only build and run projects you trust. HEMTT hooks and mission scripts can execute code. These integrations require Steam and a local installation. The sandboxed Flatpak cannot start a host Steam process directly.
 

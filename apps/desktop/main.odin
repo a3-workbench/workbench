@@ -45,6 +45,7 @@ run :: proc() -> bool {
 	if save_options {tray = create_tray(window)}
 	defer if tray != nil {sdl.DestroyTray(tray)}
 	defer clear_messages()
+	defer stop_rpt()
 	renderer := create_renderer(window)
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
@@ -128,7 +129,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			if !sdl.WaitEventTimeout(&event, 40) {continue}
 		} else if !sdl.WaitEventTimeout(
 			&event,
-			25 if view.mod.job.running || anim_editor.playing || importer.worker != nil || (browser.active && browser.classes && browser.worker != nil) else 1000,
+			25 if view.mod.job.running || anim_editor.playing || importer.worker != nil || (browser.active && browser.classes && browser.worker != nil) else (250 if rpt_active() else 1000),
 		) {continue}
 		// Merge motion only within a continuous drag. Never consume a click or key.
 		if event.type == .MOUSE_MOTION {
@@ -142,6 +143,10 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 		}
 		if path, handled := picker_result(&event); handled {
+			if choosing_play_mod() {
+				if path != "" {launch_scenario(view, path); delete(path)}
+				continue
+			}
 			if browser.picking {browser.picking = false; if path != "" {browse_directory(path); delete(path)}; continue}
 			if path != "" {
 				if face_editor.active {face_pick(path)} else if choosing_folder() {set_game_folder(renderer, path)} else if creating_mission() {

@@ -65,6 +65,7 @@ row_less :: proc(a, b: Asset_Row) -> bool {
 asset_category :: proc(name: string) -> string {
 	ext := os.ext(name)
 	for suffix in ([]string{".obj", ".p3d", ".fbx"}) {if strings.equal_fold(ext, suffix) {return "Model"}}
+	if strings.equal_fold(ext, ".rpt") {return "Report"}
 	if strings.equal_fold(ext, ".sqm") {return "Mission"}
 	if strings.equal_fold(ext, ".paa") || strings.equal_fold(ext, ".png") {return "Texture"}
 	if strings.equal_fold(ext, ".wav") {return "Audio"}

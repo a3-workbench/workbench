@@ -15,12 +15,13 @@ Log_Line :: struct {
 	level:   Level,
 	message: string,
 	stamp:   u64,
+	report:  bool,
 }
 Console :: struct {
-	lines:                 [128]Log_Line,
-	total, scroll, filter: int,
-	visible:               bool,
-	last:                  string,
+	lines:                        [512]Log_Line,
+	total, scroll, filter, focus: int,
+	visible:                      bool,
+	last:                         string,
 }
 console: Console
 levels := [Level]string {
@@ -41,15 +42,23 @@ clear_messages :: proc() {
 }
 
 notify :: proc(level: Level, message: string) {
+	add_message(level, message, false)
+}
+
+add_message :: proc(level: Level, message: string, report: bool) {
 	if message == "" {return}
 	line := &console.lines[console.total % len(console.lines)]
 	delete(line.message)
-	line^ = {level, strings.clone(message[:min(2048, len(message))]), sdl.GetTicks()}
+	line^ = {level, strings.clone(message[:min(2048, len(message))]), sdl.GetTicks(), report}
 	console.total += 1
-	console.scroll = 0
+	if console.focus <= console.total - len(console.lines) {console.focus = 0}
+	if !report {console.scroll = 0} else if console.scroll > 0 && (console.filter == 0 || console.filter == int(level) + 1) {
+		console.scroll = min(len(console.lines) - 1, console.scroll + 1)
+	}
 }
 
 observe_status :: proc(v: ^Preview) {
+	poll_rpt()
 	if console.last == v.status {return}
 	delete(console.last)
 	console.last = strings.clone(v.status)
@@ -82,7 +91,7 @@ present_editor :: proc(r: ^sdl.Renderer) -> bool {
 	}
 	if !console.visible && console.total > 0 {
 		line := console.lines[(console.total - 1) % len(console.lines)]
-		if sdl.GetTicks() - line.stamp < 3600 {
+		if !line.report && sdl.GetTicks() - line.stamp < 3600 {
 			w := min(desk.w - 36, 490, ui_width(line.message) + 44)
 			x, y := desk.w - w - 18, desk.h - 88
 			dialog_rect(r, x, y, w, 42, Pane)
@@ -107,19 +116,21 @@ draw_console :: proc(r: ^sdl.Renderer) {
 	ui_text(r, desk.w - 183, top + 12, "Copy", Accent)
 	ui_text(r, desk.w - 111, top + 12, "Clear", Soft)
 	icon(r, desk.w - 34, top + 12, .Cross, Soft)
+	rpt_bar(r, top + 41)
+	if console.focus > 0 {draw_console_context(r, top + 75); return}
 	n := 0
 	for i in 0 ..< min(console.total, len(console.lines)) {
 		line := console.lines[(console.total - i - 1) % len(console.lines)]
 		if console.filter > 0 && console.filter != int(line.level) + 1 {continue}
 		n += 1
 		if n <= console.scroll {continue}
-		y := top + 52 + (n - console.scroll - 1) * 24
+		y := top + 83 + (n - console.scroll - 1) * 24
 		if y > desk.h - 25 {break}
-		ui_text(r, 16, y, fmt.tprintf("%ds", line.stamp / 1000), Dim)
+		ui_text(r, 16, y, "RPT" if line.report else fmt.tprintf("%ds", line.stamp / 1000), Dim)
 		ui_text(r, 90, y, levels[line.level], level_color(line.level))
 		ui_text(r, 180, y, line.message, Ink, false, desk.w - 199)
 	}
-	if n == 0 {ui_text(r, 16, top + 60, "No messages", Soft)}
+	if n == 0 {ui_text(r, 16, top + 83, "No messages", Soft)}
 	console.scroll = min(console.scroll, max(0, n - 1))
 }
 
@@ -127,40 +138,45 @@ console_event :: proc(r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 	if !console.visible {return false}
 	#partial switch e.type {
 	case .KEY_DOWN:
-		if e.key.scancode == .ESCAPE {console.visible = false}
+		if e.key.scancode ==
+		   .ESCAPE {if console.focus > 0 {console.focus = 0} else {console.visible = false}}
 	case .MOUSE_WHEEL:
 		console.scroll = max(0, console.scroll - int(e.wheel.y))
 	case .MOUSE_BUTTON_DOWN:
 		if !sdl.ConvertEventToRenderCoordinates(r, e) {return true}
 		x, y := int(e.button.x), int(e.button.y) - desk.h / 2
 		if y < 0 {console.visible = false; return true}
-		if y >= 41 {return true}
+		if y >= 75 {
+			if console.focus == 0 {select_console_line((y - 79) / 24)}
+			return true
+		}
+		if y >= 41 {rpt_click(x); return true}
 		switch {
 		case x >= desk.w - 50:
 			console.visible = false
 		case x >= desk.w - 120:
 			clear_messages(); console.visible = true
 		case x >= desk.w - 192:
-			b: strings.Builder
-			defer strings.builder_destroy(&b)
-			for i in max(0, console.total - 128) ..< console.total {
-				line := console.lines[i % 128]
-				if console.filter == 0 ||
-				   console.filter ==
-					   int(line.level) +
-						   1 {fmt.sbprintf(&b, "%s  %s\n", levels[line.level], line.message)}
-			}
-			_ = sdl.SetClipboardText(
-				strings.clone_to_cstring(strings.to_string(b), context.temp_allocator),
-			)
+			copy_console(console.focus > 0)
 		case x >= 106 && x < 414:
-			console.filter = (x - 106) / 77; console.scroll = 0
+			console.filter = (x - 106) / 77; console.scroll = 0; console.focus = 0
 		}
 	case .TEXT_INPUT, .MOUSE_BUTTON_UP, .MOUSE_MOTION:
 	case:
 		return false
 	}
 	return true
+}
+
+select_console_line :: proc(row: int) {
+	skip := row + console.scroll
+	for i in 0 ..< min(console.total, len(console.lines)) {
+		index := console.total - i
+		line := console.lines[(index - 1) % len(console.lines)]
+		if console.filter > 0 && console.filter != int(line.level) + 1 {continue}
+		if skip == 0 {console.focus = index; return}
+		skip -= 1
+	}
 }
 
 shell_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
@@ -171,6 +187,10 @@ shell_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 			return true
 		}
 		if ctrl && e.key.scancode == .J {console.visible = !console.visible; return true}
+	}
+	if e.type == .DROP_FILE && e.drop.data != nil && rpt_path(string(e.drop.data)) {
+		open_rpt(string(e.drop.data))
+		return true
 	}
 	if console_event(r, e) {return true}
 	if e.type == .QUIT || e.type == .WINDOW_CLOSE_REQUESTED {return false}

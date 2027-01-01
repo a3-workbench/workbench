@@ -14,6 +14,7 @@ commands := [?]Entry {
 	{1, .Help, "Game folder and setup", "F1"},
 	{4, .Launch, "Open in Eden", ""},
 	{4, .Play, "Play installed scenario", ""},
+	{4, .Play_Mod, "Quick play with mod...", ""},
 	{2, .Snap_Size, "Cycle snap spacing", "Shift G"},
 	{2, .Sculpt, "Sculpt terrain", ""},
 	{2, .Visual_Script, "Visual SQF editor", ""},
@@ -63,6 +64,7 @@ commands := [?]Entry {
 	{5, .Animation_Editor, "Animation sequencer", ""},
 	{5, .Import_Model, "Import model", ""},
 	{5, .Captures, "Open screenshots", "Shift F12"},
+	{5, .Open_Report, "Follow game report", ""},
 	{5, .Console_View, "Console", "Ctrl J"},
 	{6, .Palette, "Commands", "Ctrl K"},
 }
@@ -94,9 +96,10 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 	     .Classes,
 	     .Capture,
 	     .Captures,
+	     .Open_Report,
 	     .Console_View:
 		tool_command(v, cmd)
-	case .Game_Folder, .Launch, .Play, .Visual_Script, .Sculpt, .Snap_Size:
+	case .Game_Folder, .Launch, .Play, .Play_Mod, .Visual_Script, .Sculpt, .Snap_Size:
 		tool_command(v, cmd)
 	case .Attributes:
 		open_attributes(v)
@@ -276,6 +279,8 @@ tool_command :: proc(v: ^Preview, cmd: Command) {
 		capture_pending = true
 	case .Captures:
 		show_captures()
+	case .Open_Report:
+		choose_rpt()
 	case .Console_View:
 		console.visible = true
 	case .Game_Folder:
@@ -283,6 +288,8 @@ tool_command :: proc(v: ^Preview, cmd: Command) {
 		choose_file(desk.window, false, true)
 	case .Launch:
 		launch_mission(v)
+	case .Play_Mod:
+		if scenario_name(v) != "" {choose_file(desk.window, folder = true, play_mod = true)}
 	case .Play:
 		launch_scenario(v)
 	case .Visual_Script:

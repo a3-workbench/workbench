@@ -168,7 +168,7 @@ draw_project :: proc(r: ^sdl.Renderer) {
 	ui_text(r, x + 20, y + 16, "New project", Ink, true)
 	titles := [6]string{"Mission", "Mod", "Terrain", "Choose parent folder", "Cancel", "Create"}
 	summary := [3]string {
-		"Altis mission with Eden data and initialization scripts.",
+		"Altis mission with a playable NATO rifleman at the airfield.",
 		"HEMTT project with a main addon and config.cpp.",
 		"512 × 512 elevation grid and a HEMTT addon for Terrain Builder.",
 	}

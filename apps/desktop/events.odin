@@ -190,6 +190,7 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 }
 
 open_document :: proc(v: ^Preview, r: ^sdl.Renderer, path: string) {
+	if rpt_path(path) {open_rpt(path); return}
 	if os.is_file(fmt.tprintf("%s/map_altis.pbo", path)) {
 		load_world(r, path)
 		desk.satellite = altis(v)

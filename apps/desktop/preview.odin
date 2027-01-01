@@ -69,6 +69,7 @@ preview_upload :: proc(
 }
 
 open_path :: proc(view: ^Preview, r: ^sdl.Renderer, path: string) -> bool {
+	if rpt_path(path) {return open_rpt(path)}
 	if view.mod.job.running {view.status = "Stop the active build before changing projects."; return false}
 	if strings.equal_fold(os.base(path), "project.toml") &&
 	   strings.equal_fold(os.base(os.dir(path)), ".hemtt") {

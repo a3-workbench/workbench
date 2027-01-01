@@ -14,7 +14,7 @@ Select your game folder before searching for classes. Try `CfgVehicles mrap` to 
 
 Map icons use the local game archives for supported units, vehicles, markers, flags, triggers and waypoints. Unsupported types keep a fallback symbol. No textures are downloaded.
 
-The console holds the last 128 messages in memory. Build output remains in the project window. The tray menu can raise or quit Workbench on desktops that support it.
+The console holds the last 512 messages in memory. Build output remains in the project window. The tray menu can raise or quit Workbench on desktops that support it.
 
 ## Animation sequencer
 
@@ -31,3 +31,7 @@ Choose a local reference, or drop your own square PNG, JPEG or PAA texture onto 
 ## Model import
 
 Drop an OBJ or FBX on the main editor. OBJ can be previewed directly. To convert, review the output path and optional addon-relative PAA and RVMAT references, then start [Blender conversion](models.md). The result is an editable static P3D with one visual LOD. The importer does not generate collision geometry or a rig.
+
+## Game reports
+
+Choose **Tools / Follow game report** or drop an Arma `.rpt` file on the editor. The console starts at the last 64 KiB and follows changes even when the panel is hidden. Select a message to see nearby lines. Error counts refer to matching lines, so a multiline SQF error can count more than once. **Stop report** ends polling. Review copied text for local paths or player details before sharing it.
