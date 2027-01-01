@@ -181,7 +181,7 @@ select_console_line :: proc(row: int) {
 
 shell_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 	if e.type == .KEY_DOWN && !e.key.repeat {
-		ctrl := e.key.mod & sdl.KMOD_CTRL != {}
+		ctrl := e.key.mod & sdl.KMOD_CTRL != {} && e.key.mod & (sdl.KMOD_ALT | sdl.KMOD_GUI) == {}
 		if e.key.scancode == .F12 {
 			if e.key.mod & sdl.KMOD_SHIFT != {} {show_captures()} else {capture_pending = true}
 			return true
@@ -209,6 +209,7 @@ shell_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 	if e.type == .KEY_DOWN &&
 	   !e.key.repeat &&
 	   e.key.mod & sdl.KMOD_CTRL != {} &&
+	   e.key.mod & (sdl.KMOD_ALT | sdl.KMOD_GUI) == {} &&
 	   !attributes_open() &&
 	   !script_open() &&
 	   !project_form.active &&

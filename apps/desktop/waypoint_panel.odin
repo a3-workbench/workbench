@@ -90,7 +90,7 @@ draw_waypoints :: proc(r: ^sdl.Renderer, v: ^Preview) {
 		r,
 		x + 14,
 		y + 338,
-		"Click map to place" if s.placing else "Ctrl+S    Export mission copy",
+		"Click map to place" if s.placing else fmt.tprintf("%s    Export mission copy", shortcut(.Save)),
 		Soft,
 	)
 	ui_text(r, x + 14, y + 361, "Esc    Close route panel", Soft)
@@ -167,31 +167,24 @@ route_map_click :: proc(v: ^Preview, a: Region) {
 	append(&g.stops, Route_Stop{edit = change, point = -1})
 	s.stop = len(g.stops) - 1
 	s.revision += 1
-	v.status = "Waypoint added. Ctrl+S exports a mission copy."
+	v.status = "Waypoint added. Save a mission copy to export."
 }
 
 waypoint_event :: proc(v: ^Preview, e: ^sdl.Event) -> bool {
 	s := &route_editor
-	if e.type == .KEY_DOWN &&
-	   !e.key.repeat &&
-	   desk.typing == .None &&
-	   !desk.settings &&
-	   e.key.scancode == .P &&
-	   e.key.mod & sdl.KMOD_SHIFT != {} {
-		waypoint_toggle(v)
-		return true
-	}
 	if !s.active {return false}
-	if e.type == .KEY_DOWN &&
-	   !e.key.repeat &&
-	   e.key.scancode ==
-		   .G {if e.key.mod & sdl.KMOD_SHIFT != {} {cycle_snap()} else {desk.snap = !desk.snap}; return true}
+	if e.type == .KEY_DOWN && !e.key.repeat {
+		cmd := bound_command(e.key)
+		#partial switch cmd {
+		case .Routes, .Snap, .Snap_Size, .Save:
+			execute(v, cmd); return true
+		}
+	}
 	panel := waypoint_panel()
 	a := layout()
 	#partial switch e.type {
 	case .KEY_DOWN:
 		if e.key.scancode == .ESCAPE {waypoint_toggle(v); v.status = ""}
-		if e.key.scancode == .S && e.key.mod & sdl.KMOD_CTRL != {} && !e.key.repeat {map_save(v)}
 	case .MOUSE_BUTTON_DOWN:
 		desk.x, desk.y = int(e.button.x), int(e.button.y)
 		if inside(panel) {

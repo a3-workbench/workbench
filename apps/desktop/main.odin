@@ -40,6 +40,7 @@ run :: proc() -> bool {
 				os.args[1] != "--edit-smoke" &&
 				os.args[1] != "--texture-smoke" &&
 				os.args[1] != "--dialog-smoke")
+	init_bindings(save_options)
 	if save_options {restore_preferences()}
 	if save_options {load_profiles()} else {profiles = profile_parse(nil)}
 	tray: ^sdl.Tray
@@ -159,6 +160,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 			continue
 		}
+		if binding_event(&event) {continue}
 		fallback_text(&event)
 		if shell_event(view, renderer, &event) {continue}
 		if project_event(view, renderer, &event) {continue}

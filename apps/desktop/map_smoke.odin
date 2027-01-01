@@ -50,6 +50,7 @@ map_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
 	execute(v, .Option, 1)
 	if desk.prefs.theme != 1 || !draw_preview(v, r) {return false}
 	execute(v, .Reset_Options)
+	if !binding_smoke(v, r) {return false}
 	execute(v, .Layouts)
 	if !desk.settings || preference_page != 3 || !draw_preview(v, r) {return false}
 	execute(v, .Layout_Load, 3)
@@ -121,4 +122,42 @@ save_smoke :: proc(v: ^Preview) -> bool {
 	expected := v.scene.points[0].position.z + 1
 	actual := scratch.scene.points[0].position.z
 	return actual == expected || actual == f64(f32(expected))
+}
+
+// Exercise the dialog without touching user preferences.
+binding_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
+	execute(v, .Bindings)
+	if !desk.settings || preference_page != 4 || !draw_preview(v, r) {return false}
+	execute(v, .Key_Search)
+	key: sdl.Event
+	key.type = .TEXT_INPUT
+	key.text.text = "toggle grid"
+	if !binding_event(&key) || binding_results().count != 1 {return false}
+	key = {}
+	key.type = .KEY_DOWN
+	key.key.scancode = .RETURN
+	if !binding_event(&key) || key_panel.capture == 0 {return false}
+	idx := key_panel.capture - 1
+	if commands[idx].cmd != .Grid {return false}
+	key.key.scancode = .S
+	key.key.mod = sdl.KMOD_CTRL
+	if !binding_event(&key) || key_panel.conflict == 0 || !draw_preview(v, r) {return false}
+	key.key.scancode = .ESCAPE
+	if !binding_event(&key) || key_panel.capture != 0 {return false}
+	execute(v, .Close)
+	preference_page = 0
+	next := factory_keys
+	next[idx] = {.F8, true, false}
+	apply_bindings(next)
+	defer apply_bindings(factory_keys)
+	key.key.scancode = .F8
+	original := desk.grid
+	desk_key(v, &key)
+	if desk.grid == original || shortcut(.Grid) != "Ctrl F8" {return false}
+	key.key.repeat = true
+	desk_key(v, &key)
+	if desk.grid == original {return false}
+	key.key.repeat = false
+	desk_key(v, &key)
+	return desk.grid == original
 }

@@ -23,7 +23,8 @@ The first public release requires a complete mission workflow on installed world
 
 - [x] Exercise split map and terrain views, the command palette, class search and numbered PNG capture.
 - [x] Save and recall four named [layouts](docs/mission.md) with panel sizes, visibility, map mode, grid and minimap. Check [damaged settings](apps/desktop/layouts_test.odin) and [keyboard recall](apps/desktop/map_smoke.odin).
-- [ ] Persist docked and detached panels. Support independent cameras, linked selection, per-display scaling, user fonts and keybinding conflicts. Recover off-screen panels after monitor removal.
+- [x] Reassign mission commands and reject conflicting or reserved shortcuts. [Test default mappings, swaps and corrupt overrides](apps/desktop/shortcuts_test.odin).
+- [ ] Persist docked and detached panels. Support independent cameras, linked selection, per-display scaling and user fonts. Recover off-screen panels after monitor removal.
 - [ ] Test first-run detection, the guided tutorial and reset controls at minimum size, high DPI and in each theme.
 
 ## 4. Addons and assets [#6](https://github.com/a3-workbench/workbench/issues/6)

@@ -5,7 +5,7 @@ import sdl "vendor:sdl3"
 
 
 appearance_key :: proc(e: sdl.KeyboardEvent) -> bool {
-	if e.mod & sdl.KMOD_CTRL == {} {return false}
+	if e.mod & (sdl.KMOD_ALT | sdl.KMOD_GUI) != {} || e.mod & sdl.KMOD_CTRL == {} {return false}
 	#partial switch e.scancode {
 	case .EQUALS:
 		desk.scale = clamp(desk.scale + 1, 0, 4)
