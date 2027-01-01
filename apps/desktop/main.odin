@@ -22,6 +22,8 @@ run :: proc() -> bool {
 	renderer := sdl.CreateRenderer(window, nil)
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
+	if !load_font(renderer) {return false}
+	defer sdl.DestroyTexture(font_atlas)
 
 	if len(os.args) == 3 && (os.args[1] == "--dialog" || os.args[1] == "--dialog-smoke") {
 		return run_dialog(window, renderer, os.args[2], os.args[1] == "--dialog-smoke")

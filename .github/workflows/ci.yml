@@ -81,8 +81,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "CLI failed" }
           $env:SDL_VIDEO_DRIVER = "dummy"
           $env:SDL_RENDER_DRIVER = "software"
-          $p = Start-Process .\app\a3-workbench.exe -ArgumentList "--smoke-test" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "SDL failed" }
+          foreach ($mode in @("--smoke-test", "--texture-smoke", "--dialog-smoke panel.a3dialog")) {
+            $p = Start-Process .\app\a3-workbench.exe -ArgumentList $mode -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "SDL failed for $mode" }
+          }
+          if (!(Test-Path panel.hpp)) { throw "Missing dialog export" }
 
   gate:
     if: always()

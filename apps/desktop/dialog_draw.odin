@@ -20,11 +20,6 @@ dialog_rect :: proc(r: ^sdl.Renderer, x, y, w, h, color: int, outline := false) 
 	if outline {sdl.RenderRect(r, &rect)} else {sdl.RenderFillRect(r, &rect)}
 }
 
-dialog_text :: proc(r: ^sdl.Renderer, x, y: int, label: string, color := D_Text, limit := 96) {
-	text := label[:min(len(label), limit)]
-	dialog_color(r, color)
-	sdl.RenderDebugText(r, f32(x), f32(y), fmt.ctprintf("%s", text))
-}
 
 dialog_control :: proc(r: ^sdl.Renderer, w: ^dialog.Widget, selected: bool) {
 	x, y, width, height := 24 + 10 * w.x, 80 + 10 * w.y, 10 * w.w, 10 * w.h

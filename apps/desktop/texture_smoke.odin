@@ -46,5 +46,6 @@ texture_smoke :: proc(r: ^sdl.Renderer) -> bool {
 	original, message := texture.load(path)
 	if message != "" {return false}
 	defer delete(original.pixels)
+	if !open_path(&view, r, path) {return false}
 	return original.pixels[2] == 255 && original.pixels[3] == 255 && draw_preview(view, r)
 }
