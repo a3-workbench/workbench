@@ -29,6 +29,6 @@ The preview renders static scenery. Gameplay runs in Arma 3.
 
 Run `make linux` or `make windows` with rootless Podman. Use `make verify` for checks and `make package` for installers and portable archives.
 
-[Contributing](CONTRIBUTING.md) · [Branding](branding/README.md) · [Testing](docs/testing.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
+[Roadmap](TODO.md) · [Contributing](CONTRIBUTING.md) · [Branding](branding/README.md) · [Testing](docs/testing.md) · [Security](SECURITY.md) · [MPL 2.0](LICENSE)
 
 A3 Workbench is an independent community project. Bohemia Interactive does not sponsor or endorse it. Screenshots show locally installed Arma 3 content. Game files and wiki archives are excluded from distributions.

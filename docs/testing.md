@@ -70,3 +70,25 @@ On a Ryzen 9 5900X, one comparison at Kavala gave the following results. These a
 | Mesh and texture cache after orbit | 89.6 MiB | 52.9 MiB |
 
 Both runs drew 5,265 objects. The new renderer processed 312,524 triangles, up from 302,233. Changes include a cached terrain layer, shared texture pixels, compact world transforms, vertex projection reuse, subpixel culling and reuse of static shadows. Check similar object counts before comparing other runs.
+
+## Steam single-player check
+
+Use an empty staging path. The preparation command creates a mission and mod and invokes HEMTT on the generated source.
+
+```sh
+python3 scripts/mission_probe.py prepare dist/linux/a3wb /tmp/a3wb-flight
+```
+
+Copy the new `A3WBFlightTest.Altis` directory into the game's `Missions` directory and `@WBProbe` into the game root. Stop if either name already exists. Open that installed mission in Workbench, choose **Scenario / Quick play with mod** and select the installed `@WBProbe`. Review the Steam prompt. Wait for the simulation to run for several seconds, close the session, then select its new report.
+
+```sh
+python3 scripts/mission_probe.py check "/path/to/Arma3_x64_session.rpt"
+```
+
+The checker requires the expected mission, a local NATO rifleman near the airfield spawn, the addon patch, and a live player after three seconds. It rejects incomplete checks and detected SQF expression errors. Remove only the test directories you copied. Never commit a report or player profile.
+
+On Linux with Steam Flatpak and Proton, the generated mission and HEMTT addon passed these checks via Steam launch arguments. The editor report reader also found both records in the completed log. Native Windows, Eden round trips and dedicated server tests remain separate checks.
+
+### Parallel software rendering
+
+Three alternating serial and parallel runs of the Kavala orbit fixture on a Ryzen 9 5900X gave median wall times of 74.15 and 66.41 ms per frame. CPU time rose from about 76 to 82 ms and resident memory from 429 to 441 MiB. All 19 sampled color and picking buffers matched. Small surfaces below 160,000 pixels stay serial.
