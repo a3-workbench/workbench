@@ -54,6 +54,7 @@ commands := [?]Entry {
 	{3, .Split, "Split views", "3"},
 	{3, .Full, "Maximize viewport", "Space"},
 	{3, .Layouts, "Saved layouts", ""},
+	{3, .Bindings, "Keyboard shortcuts", ""},
 	{3, .Theme, "Switch color theme", "Ctrl T"},
 	{3, .Scale_Up, "Larger interface", "Ctrl +"},
 	{3, .Scale_Down, "Smaller interface", "Ctrl -"},
@@ -89,6 +90,7 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 	v.status = ""
 	old := desk.menu
 	prepare_command(cmd)
+	if desk.settings {preference_action(v, cmd, arg); return}
 	#partial switch cmd {
 	case .Face_Editor,
 	     .Animation_Editor,
@@ -116,16 +118,6 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 		folded[arg] = !folded[arg]
 	case .New_Project:
 		begin_project(v)
-	case .Choose_Option:
-		choose_option(arg)
-	case .Settings_Tab:
-		preference_page = arg
-	case .Preferences_View:
-		return
-	case .Option:
-		cycle_option(arg)
-	case .Reset_Options:
-		desk.prefs = {}; desk.scale = 0; desk.left = 246; desk.right = 276
 	case .New_Mission, .Props, .Remove_Prop, .Choose_Prop:
 		prop_command(v, cmd, arg)
 	case .Open:
@@ -308,7 +300,19 @@ tool_command :: proc(v: ^Preview, cmd: Command) {
 
 prepare_command :: proc(cmd: Command) {
 	profile_stop()
+	if key_panel.searching && cmd != .Key_Scroll {binding_end_search()}
+	if cmd != .Key_Edit &&
+	   cmd != .Key_Reset &&
+	   cmd != .Key_Scroll &&
+	   cmd != .Key_Search &&
+	   cmd != .Reset_Options {key_panel = {}}
+	if cmd != .Reset_Options {binding_action(.None, 0)}
 	desk.settings =
+		cmd == .Bindings ||
+		cmd == .Key_Edit ||
+		cmd == .Key_Reset ||
+		cmd == .Key_Scroll ||
+		cmd == .Key_Search ||
 		cmd == .Choose_Option ||
 		cmd == .Layouts ||
 		cmd == .Layout_Save ||

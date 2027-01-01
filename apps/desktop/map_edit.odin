@@ -71,17 +71,7 @@ map_key :: proc(view: ^Preview, key: sdl.KeyboardEvent) {
 	m := &view.scene
 	if key.scancode == .ESCAPE {map_finish(m, true); return}
 	if m.dragging {return}
-	if key.mod & sdl.KMOD_CTRL != {} {
-		#partial switch key.scancode {
-		case .Z:
-			map_action(view, 0)
-		case .Y:
-			map_action(view, 1)
-		case .S:
-			if !key.repeat {map_save(view)}
-		}
-		return
-	}
+	if key.mod & (sdl.KMOD_CTRL | sdl.KMOD_ALT | sdl.KMOD_GUI) != {} {return}
 	if key.scancode == .TAB && len(m.points) > 0 {
 		m.selected = (m.selected + 1) % len(m.points)
 		p := m.points[m.selected].position

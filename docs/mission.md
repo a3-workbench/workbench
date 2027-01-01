@@ -36,6 +36,10 @@ is at the top of the map.
 | Increase, decrease or reset UI scale | Ctrl+Plus, Ctrl+Minus or Ctrl+0 |
 | Show the quick start panel | F1 |
 
+To change the defaults above, open **View / Keyboard shortcuts** or the **Keys** tab in Preferences. Press Ctrl+F to search by command, menu or key. Click a row or press Enter on the first match, then press the new shortcut. Use Backspace to unbind a command or Esc to cancel. If another command owns the key, clear that binding first. Changes are saved immediately. The reset icon beside a changed command restores its default. Click **Restore defaults** twice on this tab to reset all mission shortcuts.
+
+Mission shortcuts use physical keys with optional Ctrl and Shift. The editor reserves navigation keys, Alt combinations, layout slots and commands labeled **Global**. Text fields and other editors keep their own shortcuts.
+
 Open **View / Saved layouts** to store a workspace. Choose **Save as** in one of four slots, type a name and press Enter. Esc cancels. Each slot remembers panel widths and visibility, the view mode, the grid and the minimap. Loading a layout keeps your selection. If terrain is unavailable, the layout opens in map view. The reset button restores just that slot.
 
 Drag either panel divider to resize it. Click or drag the overview to recenter the visible views. The outline shows the map viewport. A camera icon shows the 3D viewpoint and the lines show the horizontal field of view. Panels collapse at narrow widths. UI scale adjusts in 25%

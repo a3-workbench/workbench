@@ -232,19 +232,25 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 	ui_text(r, x + 50, y + 16, "Preferences", Ink, true)
 	button(r, {x + w - 46, y + 10, 32, 30}, .Cross, "", .Close)
 	dialog_rect(r, x + 1, y + 48, w - 2, 45, Edge)
-	for title, i in ([4]string{"Appearance", "Graphics", "Map", "Layouts"}) {
+	tabs := [5]string{"Appearance", "Graphics", "Map", "Layouts", "Keys"}
+	offset := x + 12; widths := [5]int{141, 117, 86, 110, 92}
+	for title, i in tabs {
+		width := widths[i]
 		button(
 			r,
-			{x + 14 + 146 * i, y + 54, 138, 33},
-			.Sun if i == 0 else .Layout if i == 3 else .Layers,
+			{offset, y + 54, width, 33},
+			.Sun if i == 0 else .Layout if i == 3 else .Command if i == 4 else .Map if i == 2 else .Layers,
 			title,
 			.Settings_Tab,
 			preference_page == i,
 			true,
 			i,
 		)
+		offset += width + 4
 	}
 	switch preference_page {
+	case 4:
+		bindings_panel(r, x + 24, y + 103, w - 48)
 	case 3:
 		layout_panel(r, x + 24, y + 103, w - 48)
 	case 0:
@@ -270,4 +276,24 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 	if register(b, .Reset_Options) {dialog_rect(r, b.x, b.y, b.w, b.h, Raised)}
 	ui_text(r, b.x + 8, b.y + 7, "Restore defaults", Ink)
 	button(r, {x + w - 113, y + 441, 94, 32}, .Check, "Done", .Close, true)
+}
+
+preference_action :: proc(v: ^Preview, cmd: Command, arg: int) {
+	#partial switch cmd {
+	case .Layouts, .Layout_Save, .Layout_Reset:
+		view_command(v, cmd, arg)
+	case .Choose_Option:
+		choose_option(arg)
+	case .Bindings, .Key_Edit, .Key_Reset, .Key_Scroll, .Key_Search:
+		binding_action(cmd, arg)
+	case .Settings_Tab:
+		preference_page = arg
+	case .Preferences_View:
+		return
+	case .Option:
+		cycle_option(arg)
+	case .Reset_Options:
+		if preference_page == 4 {binding_action(cmd, 0); return}
+		desk.prefs = {}; desk.scale = 0; desk.left = 246; desk.right = 276
+	}
 }
