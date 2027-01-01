@@ -212,6 +212,7 @@ shell_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 	   !attributes_open() &&
 	   !script_open() &&
 	   !project_form.active &&
+	   !desk.settings &&
 	   !v.scene.dragging {
 		if e.key.scancode == .B ||
 		   e.key.scancode == .L {open_browser(v, e.key.scancode == .L); return true}

@@ -57,7 +57,7 @@ import_blocked :: proc(v: ^Preview) -> bool {
 		v.scene.dragging ||
 		attributes_open() ||
 		len(sculpt.changes) > 0 ||
-		len(script_view.blocks) > 0 ||
+		script_dirty() ||
 		(v.sound.active && v.sound.edit != {}) \
 	)
 }

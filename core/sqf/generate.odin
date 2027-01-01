@@ -151,16 +151,9 @@ generate :: proc(blocks: []Block, audience: Audience) -> (string, bool) {
 
 // Restrict export to a new, named script alongside the open mission.
 export_file :: proc(mission, filename: string, blocks: []Block, audience: Audience) -> bool {
-	if len(filename) < 5 ||
-	   len(filename) > 96 ||
-	   !strings.has_suffix(filename, ".sqf") ||
+	if !safe_name(filename) ||
 	   !strings.equal_fold(os.ext(mission), ".sqm") ||
 	   !os.is_file(mission) {return false}
-	for c in filename[:len(filename) - 4] {
-		if c != '-' &&
-		   c != '_' &&
-		   !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {return false}
-	}
 	data, ok := generate(blocks, audience)
 	if !ok {return false}
 	defer delete(data)

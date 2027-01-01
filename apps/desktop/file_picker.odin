@@ -9,7 +9,7 @@ import sdl "vendor:sdl3"
 // the single pending path outlive the window. Queued events own no pointers.
 @(private = "file")
 picker_filters := [?]sdl.DialogFileFilter {
-	{"Workbench files", "sqm;paa;png;a3dialog;obj;fbx;p3d;wav;toml;rpt"},
+	{"Workbench files", "sqm;paa;png;a3dialog;obj;fbx;p3d;wav;toml;rpt;a3graph"},
 	{"Arma 3 missions", "sqm"},
 	{"Textures", "paa;png"},
 	{"3D models", "obj;fbx;p3d"},
@@ -18,6 +18,7 @@ picker_filters := [?]sdl.DialogFileFilter {
 	{"HEMTT project", "toml"},
 	{"Face textures", "jpg;jpeg;png;paa"},
 	{"Arma reports", "rpt"},
+	{"Visual SQF graphs", "a3graph"},
 	{"All files", "*"},
 }
 

@@ -41,6 +41,7 @@ run :: proc() -> bool {
 				os.args[1] != "--texture-smoke" &&
 				os.args[1] != "--dialog-smoke")
 	if save_options {restore_preferences()}
+	if save_options {load_profiles()} else {profiles = profile_parse(nil)}
 	tray: ^sdl.Tray
 	if save_options {tray = create_tray(window)}
 	defer if tray != nil {sdl.DestroyTray(tray)}
@@ -164,7 +165,10 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 		#partial switch event.type {
 		case .QUIT, .WINDOW_CLOSE_REQUESTED:
 			if closing ||
-			   !(map_dirty(view.scene) || view.texture_dirty || face_editor.dirty) {return true}
+			   !(map_dirty(view.scene) ||
+					   view.texture_dirty ||
+					   face_editor.dirty ||
+					   script_dirty()) {return true}
 			closing = true
 			view.status = "Unsaved changes. Save a copy or close again to discard."
 		case .DROP_FILE:

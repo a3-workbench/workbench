@@ -54,11 +54,17 @@ input_event :: proc(v: ^Preview, e: ^sdl.Event) {
 }
 
 desk_key :: proc(v: ^Preview, e: ^sdl.Event) {
+	if desk.settings && profile_draft.slot != 0 {profile_key(e); return}
 	if environment_open {if e.type == .KEY_DOWN && e.key.scancode == .ESCAPE {environment_open = false}; return}
 	if desk.previewing {if e.type == .KEY_DOWN && (e.key.scancode == .ESCAPE || e.key.scancode == .F5) {desk.previewing = false}; return}
 	if desk.settings {if e.type == .KEY_DOWN && e.key.scancode == .ESCAPE {desk.settings = false}; return}
 	if desk.typing != .None {input_event(v, e); return}
 	if e.type != .KEY_DOWN {return}
+	if e.key.mod & sdl.KMOD_ALT != {} && e.key.scancode >= ._1 && e.key.scancode <= ._4 {
+		if e.key.mod & (sdl.KMOD_CTRL | sdl.KMOD_SHIFT | sdl.KMOD_GUI) != {} {return}
+		if !e.key.repeat {execute(v, .Layout_Load, int(e.key.scancode) - int(sdl.Scancode._1))}
+		return
+	}
 	if e.key.scancode ==
 	   .ESCAPE {if desk.welcome {save_setup()}; desk.menu = 0; desk.welcome = false; desk.placing = 0}
 	if e.key.mod & sdl.KMOD_CTRL != {} {
@@ -190,6 +196,8 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 }
 
 open_document :: proc(v: ^Preview, r: ^sdl.Renderer, path: string) {
+	if strings.equal_fold(os.ext(path), ".a3graph") {open_graph(v, path); return}
+	if script_open() {v.status = "Choose an .a3graph file."; return}
 	if rpt_path(path) {open_rpt(path); return}
 	if os.is_file(fmt.tprintf("%s/map_altis.pbo", path)) {
 		load_world(r, path)
@@ -199,7 +207,7 @@ open_document :: proc(v: ^Preview, r: ^sdl.Renderer, path: string) {
 			"Loaded Altis" if desk.background != nil else "Could not open the Altis archives."
 		return
 	}
-	if map_dirty(v.scene) || v.texture_dirty {
+	if map_dirty(v.scene) || v.texture_dirty || script_dirty() {
 		v.status = "Export your edits or reset before opening another file."
 		return
 	}

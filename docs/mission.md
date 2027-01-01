@@ -29,11 +29,14 @@ is at the top of the map.
 | Pan or zoom | Middle drag or wheel |
 | Frame selection or fit all | F or Home |
 | Switch between map, terrain and split views | 1, 2 or 3 |
+| Recall a saved layout | Alt+1 through Alt+4 |
 | Hide or restore both panels | Space |
 | Find commands | Ctrl+K |
 | Change theme | Ctrl+T |
 | Increase, decrease or reset UI scale | Ctrl+Plus, Ctrl+Minus or Ctrl+0 |
 | Show the quick start panel | F1 |
+
+Open **View / Saved layouts** to store a workspace. Choose **Save as** in one of four slots, type a name and press Enter. Esc cancels. Each slot remembers panel widths and visibility, the view mode, the grid and the minimap. Loading a layout keeps your selection. If terrain is unavailable, the layout opens in map view. The reset button restores just that slot.
 
 Drag either panel divider to resize it. Click or drag the overview to recenter the visible views. The outline shows the map viewport. A camera icon shows the 3D viewpoint and the lines show the horizontal field of view. Panels collapse at narrow widths. UI scale adjusts in 25%
 steps up to 200% within the available space. Workbench saves display preferences on exit. Ctrl+K searches command names,
@@ -85,7 +88,11 @@ Select a group member and press Shift+P. Pick a group, add stops on the map, the
 
 Use Enter to search nested fields, including arrays and inventory. Structural IDs and position fields are protected. Use the inspector for coordinates. Review names, player slots, references and initialization code after duplicating an entity. Undo covers moves and placements. Export a copy before making larger attribute or environment changes.
 
-Open the visual SQF editor from Edit. Search 58 nodes with Ctrl+F or expand a category in the sidebar. Conditions and loops insert a matching end block. Use Otherwise for an alternate path. Drag the canvas to pan. Drag a node to change its position or connect an output to another node to change the execution order. Auto layout restores spacing. Choose clients, server or all machines and review the generated source. The editor validates block structure and parameters before export. Graphs hold up to 128 nodes. Export creates a new script beside the mission. Nothing invokes it automatically.
+Open the visual SQF editor from Edit. Search 58 nodes with Ctrl+F or expand a category in the sidebar. Conditions and loops insert a matching end block. Use Otherwise for an alternate path. Drag the canvas to pan. Drag a node to change its position or connect an output to another node to change the execution order. Auto layout restores spacing. Choose clients, server or all machines and review the generated source. The editor validates block structure and parameters before export. Graphs hold up to 128 nodes.
+
+With a mission open, press Ctrl+Shift+S to save an editable draft beside the mission. Each save creates a new file such as `sequence.a3graph` or `sequence-2.a3graph`. Incomplete blocks are allowed. Each parameter fits on one line of up to 1,024 bytes. Ctrl+O in the graph editor restores nodes, positions, pan, execution target and script name. To discard unsaved edits, press Ctrl+Shift+D twice.
+
+Ctrl+S exports a separate SQF script. Export does not save the graph or run the script.
 
 ## Terrain brushes
 

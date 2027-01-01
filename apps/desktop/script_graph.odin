@@ -158,8 +158,10 @@ drag_graph :: proc(s: ^Script_View, g: Script_Layout, x, y: int) {
 	d := [2]int{x, y} - s.graph.start
 	for &v in d {v = clamp(v, -20000, 20000)}
 	if s.graph.drag == .Pan {s.graph.pan = d}
-	if s.graph.drag == .Entry {s.graph.entry = d}
-	if s.graph.drag == .Move && len(s.blocks) > 0 {s.graph.offsets[s.row] = d}
+	if s.graph.drag == .Entry && s.graph.entry != d {s.graph.entry = d; s.dirty = true}
+	if s.graph.drag == .Move &&
+	   len(s.blocks) > 0 &&
+	   s.graph.offsets[s.row] != d {s.graph.offsets[s.row] = d; s.dirty = true}
 }
 
 // Generated SQF is a single execution chain. Reconnect by inserting the

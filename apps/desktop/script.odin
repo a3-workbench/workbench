@@ -6,18 +6,20 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Script_View :: struct {
-	category:             sqf.Category,
-	collapsed, searching: bool,
-	library_scroll:       int,
-	filter:               Attribute_Panel,
-	flow:                 sqf.Plan,
-	graph:                Script_Graph,
-	visible, filename:    bool,
-	row, code_scroll:     int,
-	blocks:               [dynamic]sqf.Block,
-	audience:             sqf.Audience,
-	editor, name:         Attribute_Panel,
-	message, source:      string,
+	initialized, dirty, confirm: bool,
+	notice:                      string,
+	category:                    sqf.Category,
+	collapsed, searching:        bool,
+	library_scroll:              int,
+	filter:                      Attribute_Panel,
+	flow:                        sqf.Plan,
+	graph:                       Script_Graph,
+	visible, filename:           bool,
+	row, code_scroll:            int,
+	blocks:                      [dynamic]sqf.Block,
+	audience:                    sqf.Audience,
+	editor, name:                Attribute_Panel,
+	message, source:             string,
 }
 
 script_view: Script_View
@@ -31,15 +33,20 @@ script_open :: proc() -> bool {return script_view.visible}
 
 hide_script :: proc() {
 	if script_open() && desk.window != nil {end_typing(desk.window)}
+	script_view.confirm = false
 	script_view.graph.drag = .None
 	script_view.visible = false
 }
 
 close_script :: proc() {
 	hide_script()
-	s := &script_view
+	release_script(&script_view)
+}
+
+release_script :: proc(s: ^Script_View) {
 	for block in s.blocks {delete(block.value)}
 	delete(s.blocks)
+	delete(s.notice)
 	delete(s.source)
 	delete(s.editor.editor.data)
 	delete(s.name.editor.data)
@@ -51,10 +58,15 @@ open_script :: proc(v: ^Preview) {
 	stop_input()
 	desk.action = .None
 	s := &script_view
-	if len(s.name.editor.data) == 0 {script_input(&s.name.editor, "sequence.sqf")}
-	if len(s.blocks) == 0 {script_add(s, .Hint)}
+	if !s.initialized {
+		s.initialized = true
+		script_input(&s.name.editor, "sequence.sqf")
+		script_add(s, .Hint)
+		s.dirty = false
+	}
 	s.visible = true
 	s.message = ""
+	if len(s.name.editor.data) == 0 {s.filename = true}
 	if desk.window != nil {begin_typing(desk.window)}
 }
 
@@ -66,6 +78,7 @@ script_input :: proc(b: ^Attribute_Input, value: string) {
 }
 
 script_refresh :: proc(s: ^Script_View) {
+	s.dirty = true
 	delete(s.source)
 	s.flow = sqf.plan(s.blocks[:])
 	s.source, _ = sqf.generate(s.blocks[:], s.audience)
@@ -116,6 +129,7 @@ script_reorder :: proc(s: ^Script_View, delta: int) {
 	} else {
 		idx := clamp(s.row + delta, 0, len(s.blocks) - 1)
 		s.blocks[s.row], s.blocks[idx] = s.blocks[idx], s.blocks[s.row]
+		s.graph.offsets[s.row], s.graph.offsets[idx] = s.graph.offsets[idx], s.graph.offsets[s.row]
 		script_select(s, idx)
 	}
 	script_refresh(s)
@@ -148,6 +162,7 @@ script_copy :: proc(s: ^Script_View) {
 }
 
 script_key :: proc(v: ^Preview, s: ^Script_View, k: sdl.KeyboardEvent, g: Script_Layout) {
+	if graph_shortcut(v, s, k) {return}
 	ctrl := k.mod & sdl.KMOD_CTRL != {}
 	if ctrl && k.scancode == .F {
 		s.searching = true
@@ -195,6 +210,10 @@ script_key :: proc(v: ^Preview, s: ^Script_View, k: sdl.KeyboardEvent, g: Script
 		return
 	case:
 		if !s.filename && !script_editable(s) {return}
+		if s.filename &&
+		   (k.scancode == .BACKSPACE ||
+				   k.scancode == .DELETE ||
+				   ctrl && (k.scancode == .X || k.scancode == .V)) {s.dirty = true}
 		attribute_key(v, &s.name if s.filename else &s.editor, k, g.rows)
 		script_edit(s)
 		return
@@ -211,8 +230,10 @@ script_event :: proc(v: ^Preview, e: ^sdl.Event, x, y: int) -> bool {
 		s.graph.drag = .None
 		script_key(v, s, e.key, g)
 	case .TEXT_INPUT:
+		s.confirm = false
 		if s.searching {attribute_edit(&s.filter, string(e.text.text)); s.library_scroll = 0; return true}
 		if !s.filename && !script_editable(s) {return true}
+		if s.filename {s.dirty = true}
 		attribute_edit(&s.name if s.filename else &s.editor, string(e.text.text))
 		script_edit(s)
 	case .MOUSE_MOTION:
@@ -223,8 +244,10 @@ script_event :: proc(v: ^Preview, e: ^sdl.Event, x, y: int) -> bool {
 		   s.graph.drag == .First {connect_node(s, g, int(e.button.x), int(e.button.y))}
 		s.graph.drag = .None
 	case .WINDOW_FOCUS_LOST:
+		s.confirm = false
 		s.graph.drag = .None
 	case .MOUSE_BUTTON_DOWN:
+		s.confirm = false
 		desk.x, desk.y = int(e.button.x), int(e.button.y)
 		if e.button.button == sdl.BUTTON_LEFT {script_click(v, s, g)}
 		if e.button.button == sdl.BUTTON_MIDDLE &&

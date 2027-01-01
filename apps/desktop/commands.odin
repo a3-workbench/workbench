@@ -53,6 +53,7 @@ commands := [?]Entry {
 	{3, .Relief, "Terrain view", "2"},
 	{3, .Split, "Split views", "3"},
 	{3, .Full, "Maximize viewport", "Space"},
+	{3, .Layouts, "Saved layouts", ""},
 	{3, .Theme, "Switch color theme", "Ctrl T"},
 	{3, .Scale_Up, "Larger interface", "Ctrl +"},
 	{3, .Scale_Down, "Smaller interface", "Ctrl -"},
@@ -157,13 +158,17 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 	case .Resize_Left, .Resize_Right:
 		desk.action = cmd
 	case:
-		view_command(v, cmd)
+		view_command(v, cmd, arg)
 	}
 }
 
-view_command :: proc(v: ^Preview, cmd: Command) {
+view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 	m := &v.scene
 	#partial switch cmd {
+	case .Layouts:
+		preference_page = 3
+	case .Layout_Save, .Layout_Reset, .Layout_Load:
+		profile_action(v, cmd, slot)
 	case .Fit:
 		map_action(v, 2); desk.camera = {}; center_camera(m, true)
 	case .Focus:
@@ -302,8 +307,12 @@ tool_command :: proc(v: ^Preview, cmd: Command) {
 }
 
 prepare_command :: proc(cmd: Command) {
+	profile_stop()
 	desk.settings =
 		cmd == .Choose_Option ||
+		cmd == .Layouts ||
+		cmd == .Layout_Save ||
+		cmd == .Layout_Reset ||
 		cmd == .Settings_Tab ||
 		cmd == .Preferences_View ||
 		cmd == .Option ||

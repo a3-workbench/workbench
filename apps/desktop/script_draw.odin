@@ -6,6 +6,7 @@ import "core:fmt"
 import sdl "vendor:sdl3"
 
 Script_Layout :: struct {
+	graph_open, graph_save:                                                           Region,
 	box, close, audience, reset, focus, steps, preview, editor, filename, copy, save: Region,
 	library, filter:                                                                  Region,
 	arrange:                                                                          [3]Region,
@@ -36,6 +37,9 @@ script_layout :: proc(w, h: int) -> Script_Layout {
 	g.reset = {x + min(side, 165) + 16, y + 10, 96, 32}
 	g.focus = {g.reset.x + 99, y + 10, 83, 32}
 	g.filename = {x + 16, y + height - 69, width - 254, 32}
+	g.filename.w -= 180
+	g.graph_open = {x + width - 410, y + height - 69, 66, 32}
+	g.graph_save = {x + width - 338, y + height - 69, 102, 32}
 	g.copy = {x + width - 230, y + height - 69, 96, 32}
 	g.save = {x + width - 128, y + height - 69, 112, 32}
 	return g
@@ -58,6 +62,10 @@ script_click :: proc(v: ^Preview, s: ^Script_View, g: Script_Layout) {
 		}
 	}
 	switch {
+	case inside(g.graph_open):
+		choose_graph(s)
+	case inside(g.graph_save):
+		save_script_graph(v, s)
 	case inside(g.close):
 		hide_script()
 	case inside(g.copy):
@@ -67,6 +75,7 @@ script_click :: proc(v: ^Preview, s: ^Script_View, g: Script_Layout) {
 	case inside(g.steps):
 		begin_graph(s, g, desk.x, desk.y, false)
 	case inside(g.reset):
+		s.dirty = true
 		s.graph = {}
 		reveal_node(s, g)
 	case inside(g.focus):
@@ -168,7 +177,7 @@ draw_script :: proc(r: ^sdl.Renderer, w, h: int) {
 	dialog_rect(r, b.x, b.y, b.w, b.h, Pane)
 	dialog_rect(r, b.x, b.y, b.w, b.h, Border, true)
 	icon(r, b.x + 16, b.y + 16, .Command, Accent)
-	ui_text(r, b.x + 44, b.y + 15, "SQF graph", Ink, true)
+	ui_text(r, b.x + 44, b.y + 15, "SQF graph *" if s.dirty else "SQF graph", Ink, true)
 	icon(r, g.close.x + 8, g.close.y + 8, .Cross, Ink)
 	script_button(r, g.audience, script_audiences[s.audience], true)
 	dialog_rect(r, b.x + 1, b.y + 51, b.w - 2, 1, Border)
@@ -183,9 +192,11 @@ draw_script :: proc(r: ^sdl.Renderer, w, h: int) {
 		s,
 	) {script_field(r, g.editor, &s.editor.editor, !s.filename && !s.searching)}
 	script_field(r, g.filename, &s.name.editor, s.filename && !s.searching)
+	script_button(r, g.graph_open, "Open")
+	script_button(r, g.graph_save, "Save graph", s.dirty)
 	script_button(r, g.copy, "Copy SQF")
-	script_button(r, g.save, "Export", true)
-	label := "New nodes follow the selection. Drag a connection to reorder. Export creates a new script in the mission folder."
+	script_button(r, g.save, "Export SQF", true)
+	label := "Ctrl+O  Open graph     Ctrl+Shift+S  Save graph     Ctrl+S  Export SQF"
 	if s.message != "" {label = s.message}
 	ui_text(r, b.x + 16, b.y + b.h - 28, label, Soft, false, b.w - 32)
 }

@@ -189,7 +189,9 @@ prop_command :: proc(v: ^Preview, cmd: Command, arg: int) {
 }
 
 create_mission :: proc(v: ^Preview, path: string) {
-	if map_dirty(v.scene) || v.texture_dirty {v.status = "Save your edits first."; return}
+	if map_dirty(v.scene) ||
+	   v.texture_dirty ||
+	   script_dirty() {v.status = "Save your edits first."; return}
 	status := scene.export_copy(path, mission.new_document(), nil)
 	if status != .None {v.status = "Choose an unused .sqm file in a writable folder."; return}
 	stop_input()

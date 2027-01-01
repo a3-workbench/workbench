@@ -27,7 +27,7 @@ project_picker: struct {
 }
 
 begin_project :: proc(v: ^Preview) {
-	if map_dirty(v.scene) || v.texture_dirty {
+	if map_dirty(v.scene) || v.texture_dirty || script_dirty() {
 		v.status = "Save your changes before creating a project."
 		return
 	}

@@ -22,7 +22,8 @@ The first public release requires a complete mission workflow on installed world
 ## 3. Desktop [#5](https://github.com/a3-workbench/workbench/issues/5)
 
 - [x] Exercise split map and terrain views, the command palette, class search and numbered PNG capture.
-- [ ] Save and restore named layouts with docked and detached panels. Support independent cameras, linked selection, per-display scaling, user fonts and keybinding conflicts. Recover off-screen panels after monitor removal.
+- [x] Save and recall four named [layouts](docs/mission.md) with panel sizes, visibility, map mode, grid and minimap. Check [damaged settings](apps/desktop/layouts_test.odin) and [keyboard recall](apps/desktop/map_smoke.odin).
+- [ ] Persist docked and detached panels. Support independent cameras, linked selection, per-display scaling, user fonts and keybinding conflicts. Recover off-screen panels after monitor removal.
 - [ ] Test first-run detection, the guided tutorial and reset controls at minimum size, high DPI and in each theme.
 
 ## 4. Addons and assets [#6](https://github.com/a3-workbench/workbench/issues/6)
@@ -39,7 +40,8 @@ The first public release requires a complete mission workflow on installed world
 - [x] Render, edit, reopen and compare disposable copies of 17 missions, including Dynamic Bulwarks.
 - [ ] Verify linked entity creation, groups, all waypoint controls, triggers, weather, time, intro and outro in Eden and in game. Test selective import of external edits without overwriting unsaved changes.
 - [ ] Compare Vulkan and OpenGL on native GPUs with software fallback. Test installed worlds beyond Altis, foliage, vehicle and character rendering, view distance and quality controls.
-- [ ] Reopen saved visual graphs and verify generated conditions, loops, scheduling and multiplayer locality in a running mission.
+- [x] [Save and reopen graph revisions](apps/desktop/script_files_test.odin) with node positions, pan and execution target. Protect unsaved changes when opening a different graph.
+- [ ] Verify generated conditions, loops, scheduling and multiplayer locality in a running mission.
 
 ## 6. Runtime and API [#8](https://github.com/a3-workbench/workbench/issues/8)
 

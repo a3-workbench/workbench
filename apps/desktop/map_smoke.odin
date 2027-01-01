@@ -50,6 +50,20 @@ map_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
 	execute(v, .Option, 1)
 	if desk.prefs.theme != 1 || !draw_preview(v, r) {return false}
 	execute(v, .Reset_Options)
+	execute(v, .Layouts)
+	if !desk.settings || preference_page != 3 || !draw_preview(v, r) {return false}
+	execute(v, .Layout_Load, 3)
+	if desk.settings || !desk.no_right {return false}
+	key: sdl.Event
+	key.key.type = .KEY_DOWN
+	key.key.scancode = ._1
+	key.key.mod = sdl.KMOD_ALT | sdl.KMOD_CTRL
+	desk_key(v, &key)
+	if !desk.no_right {return false}
+	key.key.mod = sdl.KMOD_ALT
+	desk_key(v, &key)
+	preference_page = 0
+	if desk.no_right || desk.mode != .Map_View {return false}
 	execute(v, .Close)
 	if desk.settings || desk.prefs.theme != 0 {return false}
 	execute(v, .Palette)

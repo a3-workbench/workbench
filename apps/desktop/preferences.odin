@@ -232,11 +232,11 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 	ui_text(r, x + 50, y + 16, "Preferences", Ink, true)
 	button(r, {x + w - 46, y + 10, 32, 30}, .Cross, "", .Close)
 	dialog_rect(r, x + 1, y + 48, w - 2, 45, Edge)
-	for title, i in ([3]string{"Appearance", "Graphics", "Map"}) {
+	for title, i in ([4]string{"Appearance", "Graphics", "Map", "Layouts"}) {
 		button(
 			r,
 			{x + 14 + 146 * i, y + 54, 138, 33},
-			.Sun if i == 0 else .Layers,
+			.Sun if i == 0 else .Layout if i == 3 else .Layers,
 			title,
 			.Settings_Tab,
 			preference_page == i,
@@ -245,6 +245,8 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 		)
 	}
 	switch preference_page {
+	case 3:
+		layout_panel(r, x + 24, y + 103, w - 48)
 	case 0:
 		choose_theme(r, x + 24, y + 114, w - 48)
 	case 1:
