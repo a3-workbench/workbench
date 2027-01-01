@@ -60,7 +60,7 @@ texture_smoke :: proc(r: ^sdl.Renderer) -> bool {
 
 texture_edit_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
 	texture_action(v, r, 19)
-	if v.source.width != 2 || v.source.pixels[2] != 255 {return false}
+	if v.texture_dirty || v.source.width != 2 || v.source.pixels[2] != 255 {return false}
 	texture_action(v, r, 16)
 	if v.source.width != 4 {return false}
 	texture_action(v, r, 17)

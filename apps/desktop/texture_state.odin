@@ -92,7 +92,7 @@ texture_apply :: proc(
 	v.options = next.options
 	s.channel = channel
 	s.field = 0
-	v.texture_dirty = next != s.saved && next != Texture_Edit{}
+	v.texture_dirty = next != s.saved && next.options != texture.Edit{}
 	v.status =
 		"Channel isolation affects preview only." if channel > 0 else "Export a copy to keep edits."
 	return true
