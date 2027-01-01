@@ -19,8 +19,8 @@ tar cf - apps core scripts |
 
 python3 ci/hemtt.py "$target"
 if [[ $target == linux ]]; then
-  tar cf - dist/linux/a3wb dist/linux/hemtt scripts/test-hemtt.sh |
+  tar cf - dist/linux/a3wb dist/linux/hemtt scripts/test-hemtt.sh scripts/test-textures.sh |
     podman run -i --rm --network=none --userns=keep-id --cap-drop=all \
       --security-opt=no-new-privileges -w /tmp "$image" \
-      bash -ec 'tar xf -; bash scripts/test-hemtt.sh'
+      bash -ec 'tar xf -; bash scripts/test-hemtt.sh; bash scripts/test-textures.sh "$PWD/dist/linux/a3wb"'
 fi

@@ -45,3 +45,7 @@ Test the built packages on Linux with X11 and Wayland and on an isolated
 Windows runner or VM. Cross-compilation alone cannot verify installation,
 graphics drivers or Steam integration. Record the commit, package, platform,
 steps and results. If a required test cannot run, leave the release check open.
+
+## Asset tests
+
+`make verify` runs texture round trips with HEMTT, then tests OBJ and FBX conversion in a separate Blender container. The scene and textures are synthetic. CI checks P3D headers, normals, UVs, virtual paths and failure cases. The desktop smoke tests use SDL software rendering without launching Arma 3.

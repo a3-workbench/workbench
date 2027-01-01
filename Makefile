@@ -32,3 +32,4 @@ dast:
 	bash ci/dast.sh
 
 verify: check test lint linux windows dast
+	bash scripts/verify-model.sh
