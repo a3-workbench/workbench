@@ -39,3 +39,7 @@ checks you could not run.
 
 Contributions to the Workbench source are licensed under the
 [Mozilla Public License 2.0](LICENSE).
+
+## Agent-assisted changes
+
+Follow [AGENTS.md](AGENTS.md) and the [contribution checklist](.agents/skills/contributing/SKILL.md). Review generated changes and record the tests you ran.
