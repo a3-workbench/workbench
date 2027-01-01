@@ -3,7 +3,9 @@ package mission
 
 import "core:testing"
 
-HEAD :: "\xEF\xBB\xBFversion=54;\r\n" + `class Mission {
+HEAD ::
+	"\xEF\xBB\xBFversion=54;\r\n" +
+	`class Mission {
 	// No preprocessor directive here: #include "fake.hpp"
 	class Entities {
 		items=1;
@@ -49,11 +51,17 @@ byte_identical_noop :: proc(t: ^testing.T) {
 
 @(test)
 reject_ambiguous_or_invalid :: proc(t: ^testing.T) {
-	sources := []string{
-		"", SAMPLE+"}", SAMPLE+"/*", SAMPLE+"class Extra {",
-		HEAD+"1,2"+TAIL, HEAD+"1,2,3,4"+TAIL, HEAD+"1,2,bad"+TAIL,
-		HEAD+"1,2,3}; id=7; bogus[]={1"+TAIL,
-		"class Mission {x=1};", "class Mission {a=\"broken;};",
+	sources := []string {
+		"",
+		SAMPLE + "}",
+		SAMPLE + "/*",
+		SAMPLE + "class Extra {",
+		HEAD + "1,2" + TAIL,
+		HEAD + "1,2,3,4" + TAIL,
+		HEAD + "1,2,bad" + TAIL,
+		HEAD + "1,2,3}; id=7; bogus[]={1" + TAIL,
+		"class Mission {x=1};",
+		"class Mission {a=\"broken;};",
 		"class Mission {class Entities {class Item0 {dataType=\"Waypoint\";id=3;};};};",
 	}
 	for source in sources {
@@ -65,7 +73,7 @@ reject_ambiguous_or_invalid :: proc(t: ^testing.T) {
 
 @(test)
 unsupported_or_missing :: proc(t: ^testing.T) {
-	testing.expect_value(t, validate("#include \"x.hpp\"\n"+SAMPLE), .Unsupported)
+	testing.expect_value(t, validate("#include \"x.hpp\"\n" + SAMPLE), .Unsupported)
 	testing.expect_value(t, validate("\x00raP"), .Unsupported)
 	testing.expect_value(t, validate("\xff"), .Unsupported)
 	_, err := move_waypoint(SAMPLE, 2, {})
@@ -77,14 +85,15 @@ unsupported_or_missing :: proc(t: ^testing.T) {
 @(test)
 reject_incomplete_document :: proc(t: ^testing.T) {
 	source := SAMPLE
-	for end in 0..<len(source) {
+	for end in 0 ..< len(source) {
 		testing.expect(t, validate(source[:end]) != .None)
 	}
 }
 
 @(test)
 reject_duplicate_ids_and_directives :: proc(t: ^testing.T) {
-	duplicate := HEAD+"0,1,2}; id=42; dataType=\"Waypoint\"; }; class Item2 {position[]={0,1,2"+TAIL
+	duplicate :=
+		HEAD + "0,1,2}; id=42; dataType=\"Waypoint\"; }; class Item2 {position[]={0,1,2" + TAIL
 	testing.expect_value(t, validate(duplicate), .Duplicate)
-	testing.expect_value(t, validate(SAMPLE+"\n#ifdef X\n#endif"), .Unsupported)
+	testing.expect_value(t, validate(SAMPLE + "\n#ifdef X\n#endif"), .Unsupported)
 }

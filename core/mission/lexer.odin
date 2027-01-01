@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 package mission
 
-import "core:strings"
 import "core:strconv"
+import "core:strings"
 
 Token :: struct {
-	text: string,
+	text:  string,
 	start: int,
 }
 
@@ -33,7 +33,7 @@ advance :: proc(p: ^Parser) {
 				continue
 			}
 			if p.at < len(s) && s[p.at] == '*' {
-				end := strings.index(s[p.at+1:], "*/")
+				end := strings.index(s[p.at + 1:], "*/")
 				if end >= 0 {
 					p.at += end + 3
 					continue
@@ -48,7 +48,7 @@ advance :: proc(p: ^Parser) {
 					return
 				}
 				p.at += 1
-				if s[p.at-1] != '"' {continue}
+				if s[p.at - 1] != '"' {continue}
 				if p.at == len(s) || s[p.at] != '"' {break}
 				p.at += 1 // Doubled quotes inside an SQM literal.
 			}
@@ -60,7 +60,8 @@ advance :: proc(p: ^Parser) {
 			if letter(c) {
 				for p.at < len(s) && (letter(s[p.at]) || digit(s[p.at])) {p.at += 1}
 			} else if digit(c) || c == '-' || c == '+' || c == '.' {
-				for p.at < len(s) && (digit(s[p.at]) || strings.index_byte("eE+-.", s[p.at]) >= 0) {
+				for p.at < len(s) &&
+				    (digit(s[p.at]) || strings.index_byte("eE+-.", s[p.at]) >= 0) {
 					p.at += 1
 				}
 			} else {

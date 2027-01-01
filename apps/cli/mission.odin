@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/input"
+import "../../core/mission"
 import "core:fmt"
 import "core:os"
 import "core:strconv"
-import "../../core/input"
-import "../../core/mission"
 
 // Arguments are source, waypoint ID, east, elevation, north, destination.
 move_waypoint :: proc(args: []string) -> int {
@@ -17,7 +17,7 @@ move_waypoint :: proc(args: []string) -> int {
 	}
 	position: [3]f64
 	for &value, i in position {
-		arg := args[i+2]
+		arg := args[i + 2]
 		value, valid = strconv.parse_f64(arg, &consumed)
 		if !valid || consumed != len(arg) {
 			fmt.eprintln("Invalid coordinate:", arg)

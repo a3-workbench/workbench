@@ -5,13 +5,14 @@ import "core:testing"
 
 @(private)
 pixel :: proc(image: Image, x, y: int) -> [4]u8 {
-	i := 4 * (y*image.width + x)
-	p := image.pixels[i:i+4]
+	i := 4 * (y * image.width + x)
+	p := image.pixels[i:i + 4]
 	return {p[0], p[1], p[2], p[3]}
 }
 
 @(test)
 dxt1_clipped_blocks :: proc(t: ^testing.T) {
+	// odinfmt: disable
 	data := []u8{
 		1, 255, 'G', 'G', 'A', 'T', 'C', 'G', 'V', 'A', 4, 0, 0, 0, 0, 0, 0, 0,
 		0, 0, 5, 0, 5, 0, 32, 0, 0,
@@ -21,6 +22,7 @@ dxt1_clipped_blocks :: proc(t: ^testing.T) {
 		255, 255, 0, 0, 0, 0, 0, 0,
 		0, 0, 0, 0, 0, 0,
 	}
+	// odinfmt: enable
 	image, err := decode(data)
 	testing.expect(t, err == .None)
 	if err != .None {return}
@@ -39,11 +41,13 @@ dxt1_clipped_blocks :: proc(t: ^testing.T) {
 @(test)
 dxt5_alpha :: proc(t: ^testing.T) {
 	// Both halves use alpha selectors 0 through 7, including a byte boundary.
+	// odinfmt: disable
 	data := []u8{
 		5, 255, 0, 0, 4, 0, 4, 0, 16, 0, 0,
 		10, 110, 0x88, 0xc6, 0xfa, 0x88, 0xc6, 0xfa,
 		0, 0, 255, 255, 255, 255, 255, 255,
 	}
+	// odinfmt: enable
 	alphas := [2][8]u8{{10, 110, 30, 50, 70, 90, 0, 255}, {210, 0, 180, 150, 120, 90, 60, 30}}
 	for values in alphas {
 		data[11], data[12] = values[0], values[1]
@@ -51,23 +55,29 @@ dxt5_alpha :: proc(t: ^testing.T) {
 		testing.expect(t, err == .None)
 		if err != .None {return}
 		defer delete(image.pixels)
-		for i in 0..<16 {
-			testing.expect(t, pixel(image, i%4, i/4) == [4]u8{170, 170, 170, values[i%8]})
+		for i in 0 ..< 16 {
+			testing.expect(t, pixel(image, i % 4, i / 4) == [4]u8{170, 170, 170, values[i % 8]})
 		}
 	}
 }
 
 @(test)
 invalid_header :: proc(t: ^testing.T) {
+	// odinfmt: disable
 	data := []u8{
 		1, 255, 'G', 'G', 'A', 'T', 'C', 'G', 'V', 'A', 4, 0, 0, 0, 0, 0, 0, 0,
 		0, 0, 4, 0, 4, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	}
-	for i in 0..<len(data) {
+	// odinfmt: enable
+	for i in 0 ..< len(data) {
 		image, err := decode(data[:i])
 		testing.expect(t, err != .None && image.pixels == nil)
 	}
-	cases := []struct{offset: int, value: u8, expected: Error}{
+	cases := []struct {
+		offset:   int,
+		value:    u8,
+		expected: Error,
+	} {
 		{0, 3, .Unsupported_Format},
 		{13, 255, .Truncated},
 		{18, 1, .Palette},

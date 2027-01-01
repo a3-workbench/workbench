@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/pbo"
+import "../../core/workspace"
 import "core:fmt"
 import "core:os"
-import "../../core/workspace"
-import "../../core/pbo"
 
 main :: proc() {
 	if len(os.args) == 8 && os.args[1] == "move-waypoint" {

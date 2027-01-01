@@ -2,6 +2,8 @@
 # Run inside the build container using scripts/build.sh.
 set -euo pipefail
 mkdir out
+odin check apps/cli -vet -warnings-as-errors
+odin check apps/desktop -vet -warnings-as-errors
 cp /opt/odin/LICENSE out/LICENSE-Odin.txt
 shopt -s globstar nullglob
 for package in core/**/; do

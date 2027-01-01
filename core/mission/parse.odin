@@ -15,21 +15,27 @@ Error :: enum {
 }
 
 Parser :: struct {
-	source: string,
-	at: int,
-	token: Token,
-	err: Error,
+	source:  string,
+	at:      int,
+	token:   Token,
+	err:     Error,
 	mission: bool,
-	ids: map[int]bool,
-	target: int,
-	result: [3]Token,
+	ids:     map[int]bool,
+	target:  int,
+	result:  [3]Token,
 }
 
-Scope :: enum {Root, Mission, Entities, Item, Other}
+Scope :: enum {
+	Root,
+	Mission,
+	Entities,
+	Item,
+	Other,
+}
 
 Item :: struct {
-	id: Token,
-	kind: Token,
+	id:       Token,
+	kind:     Token,
 	position: [3]Token,
 }
 
@@ -83,7 +89,7 @@ value :: proc(p: ^Parser, depth: int) {
 	}
 	if accept(p, "{") {
 		for p.err == .None && p.token.text != "}" {
-			value(p, depth+1)
+			value(p, depth + 1)
 			if !accept(p, ",") {break}
 		}
 		expect(p, "}")
@@ -110,7 +116,7 @@ property :: proc(p: ^Parser, item: ^Item, key: string, depth: int) {
 			return
 		}
 		expect(p, "{")
-		for i in 0..<3 {
+		for i in 0 ..< 3 {
 			if i > 0 {expect(p, ",")}
 			if p.err != .None {return}
 			if _, ok := number(p.token.text); !ok {
@@ -156,7 +162,7 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int) {
 		if is_class {
 			expect(p, "{")
 			if p.err != .None {return}
-			parse_block(p, child_scope(p, scope, name), depth+1)
+			parse_block(p, child_scope(p, scope, name), depth + 1)
 			expect(p, "}")
 			expect(p, ";")
 		} else {
@@ -170,7 +176,10 @@ parse :: proc(source: string, id: int) -> ([3]Token, Error) {
 	if strings.index_byte(source, 0) >= 0 || !utf8.valid_string(source) {
 		return {}, .Unsupported
 	}
-	p := Parser{source = source, target = id}
+	p := Parser {
+		source = source,
+		target = id,
+	}
 	defer delete(p.ids)
 	if strings.has_prefix(source, "\xEF\xBB\xBF") {p.at = 3}
 	advance(&p)

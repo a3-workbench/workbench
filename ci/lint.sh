@@ -8,3 +8,7 @@ ruff check quality ci
 ruff format --check quality ci
 actionlint
 zizmor --offline --min-severity medium .github/workflows
+tool odinfmt
+while IFS= read -r -d '' file; do
+  odinfmt "$file" | diff -u "$file" -
+done < <(find apps core -type f -name '*.odin' -print0)

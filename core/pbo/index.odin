@@ -12,17 +12,17 @@ VERS :: 0x56657273
 CPRS :: 0x43707273
 
 Entry :: struct {
-	name: string,
-	offset: i64,
+	name:        string,
+	offset:      i64,
 	stored_size: u32,
-	compressed: bool,
+	compressed:  bool,
 }
 
 Index :: struct {
-	entries: [dynamic]Entry,
+	entries:     [dynamic]Entry,
 	has_trailer: bool,
 	// Names borrow slices of this storage.
-	storage: []byte,
+	storage:     []byte,
 }
 
 destroy :: proc(index: ^Index) {
@@ -79,7 +79,7 @@ parse_header :: proc(index: ^Index, file_size: i64) -> string {
 		first := cursor == 0
 		name, ok := cstring_field(bytes, &cursor)
 		if !ok || len(bytes) - cursor < 20 {return INCOMPLETE_HEADER}
-		record := bytes[cursor:cursor+20]
+		record := bytes[cursor:cursor + 20]
 		cursor += 20
 		method := little_u32(record)
 		if first && name == "" && method == VERS {
@@ -124,7 +124,7 @@ open :: proc(path: string) -> (index: Index, error: string) {
 	// Most archives need only a few KiB. Grow on partial records, rebuilding
 	// borrowed name slices after the buffer moves.
 	limit := int(min(size, MAX_HEADER))
-	for length := min(limit, 64 * 1024); ; length = min(limit, length * 4) {
+	for length := min(limit, 64 * 1024);; length = min(limit, length * 4) {
 		index.storage = make([]byte, length)
 		count, read_err := os.read_full_at(file, index.storage, 0)
 		if read_err != nil || count != length {
@@ -132,8 +132,7 @@ open :: proc(path: string) -> (index: Index, error: string) {
 			return {}, "cannot read archive"
 		}
 		error = parse_header(&index, size)
-		if length == limit || (error != INCOMPLETE_HEADER &&
-		    error != INVALID_PROPERTIES) {break}
+		if length == limit || (error != INCOMPLETE_HEADER && error != INVALID_PROPERTIES) {break}
 		destroy(&index)
 	}
 	if error == "" && index.has_trailer {
