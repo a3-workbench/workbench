@@ -6,10 +6,14 @@ import "core:strconv"
 import "core:strings"
 
 Header :: "A3WB-DIALOG 1"
+Named_Header :: "A3WB-DIALOG 2"
 
 serialize :: proc(doc: ^Layout) -> string {
 	b: strings.Builder
-	fmt.sbprintln(&b, Header)
+	if validation_error(doc) != "" {return ""}
+	if doc.name_length == 0 && doc.idd == 0 {fmt.sbprintln(&b, Header)} else {
+		fmt.sbprintf(&b, "%s\t%s\t%d\n", Named_Header, display_name(doc), display_id(doc))
+	}
 	for i in 0 ..< doc.count {
 		w := &doc.items[i]
 		fmt.sbprintf(
@@ -33,9 +37,16 @@ decode :: proc(source: string) -> (Layout, bool) {
 	defer delete(lines)
 	doc: Layout
 	if len(lines) < 2 ||
-	   lines[0] != Header ||
 	   lines[len(lines) - 1] != "" ||
 	   len(lines) > len(doc.items) + 2 {return {}, false}
+	if lines[0] != Header {
+		fields := strings.split(lines[0], "\t")
+		defer delete(fields)
+		if len(fields) != 3 ||
+		   fields[0] != Named_Header ||
+		   !set_display_name(&doc, fields[1]) ||
+		   !set_display_id(&doc, fields[2]) {return {}, false}
+	}
 	for line in lines[1:len(lines) - 1] {
 		w, ok := parse_widget(line)
 		if !ok {return {}, false}
@@ -77,15 +88,16 @@ parse_widget :: proc(line: string) -> (Widget, bool) {
 
 // Emit safe-zone expressions so the same grid spans each player's viewport.
 export_hpp :: proc(doc: ^Layout) -> string {
+	if validation_error(doc) != "" {return ""}
 	b: strings.Builder
 	fmt.sbprintln(
 		&b,
 		"// A3 Workbench dialog\nimport RscText;\nimport RscButton;\nimport RscEdit;",
 	)
-	fmt.sbprintln(
-		&b,
-		"class A3WB_Dialog {\n    idd = 7100;\n    movingEnable = 0;\n    class controls {",
-	)
+	fmt.sbprintf(&b, "class %s", display_name(doc))
+	fmt.sbprintln(&b, " {")
+	fmt.sbprintf(&b, "    idd = %d;\n", display_id(doc))
+	fmt.sbprintln(&b, "    movingEnable = 0;\n    class controls {")
 	for i in 0 ..< doc.count {
 		w := &doc.items[i]
 		fmt.sbprintf(&b, "        class Control%d : %s", w.id, Base[w.kind])

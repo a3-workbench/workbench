@@ -17,6 +17,7 @@ dialog_commit :: proc(e: ^Dialog_Editor) {
 
 dialog_key :: proc(e: ^Dialog_Editor, key: sdl.KeyboardEvent) {
 	if e.dragging {return}
+	if e.field != .None {dialog_property_key(e, key); return}
 	if e.editing {
 		#partial switch key.scancode {
 		case .ESCAPE:
@@ -143,6 +144,7 @@ dialog_row :: proc(e: ^Dialog_Editor, x, y: int) -> int {
 }
 
 dialog_pointer_down :: proc(e: ^Dialog_Editor, x, y: int) {
+	if dialog_property_hit(e, x, y) {return}
 	if action := dialog_toolbar_hit(x, y); action >= 0 {
 		dialog_action(e, action)
 		return
@@ -156,20 +158,25 @@ dialog_pointer_down :: proc(e: ^Dialog_Editor, x, y: int) {
 		e.status = ""
 		return
 	}
-	if x < 24 || x >= 824 || y < 80 || y >= 530 {return}
+	canvas := dialog_bounds(e)
+	if x < canvas.x ||
+	   x >= canvas.x + canvas.w ||
+	   y < canvas.y ||
+	   y >= canvas.y + canvas.h {return}
 	e.index = -1
 	e.status = ""
 	for i := e.doc.count - 1; i >= 0; i -= 1 {
 		w := &e.doc.items[i]
-		dx, dy := x - 24 - 10 * w.x, y - 80 - 10 * w.y
-		if dx < 0 || dx >= 10 * w.w || dy < 0 || dy >= 10 * w.h {continue}
+		b := dialog_widget_bounds(e, w)
+		dx, dy := x - b.x, y - b.y
+		if dx < 0 || dx >= b.w || dy < 0 || dy >= b.h {continue}
 		e.index = i
 		dialog_reveal(e)
 		e.before = e.doc
 		e.dragging = true
 		e.drag_x = x
 		e.drag_y = y
-		e.resizing = dx >= 10 * w.w - 12 && dy >= 10 * w.h - 12
+		e.resizing = dx >= b.w - 12 && dy >= b.h - 12
 		return
 	}
 }
@@ -177,7 +184,8 @@ dialog_pointer_down :: proc(e: ^Dialog_Editor, x, y: int) {
 dialog_drag :: proc(e: ^Dialog_Editor, x, y: int) {
 	if !e.dragging {return}
 	old := e.before.items[e.index]
-	dx, dy := (x - e.drag_x) / 10, (y - e.drag_y) / 10
+	canvas := dialog_bounds(e)
+	dx, dy := (x - e.drag_x) * dialog.Width / canvas.w, (y - e.drag_y) * dialog.Height / canvas.h
 	w := &e.doc.items[e.index]
 	if e.resizing {dialog.resize(w, old.w + dx, old.h + dy)} else {dialog.move(w, old.x + dx, old.y + dy)}
 }

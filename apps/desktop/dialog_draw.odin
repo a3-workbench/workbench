@@ -22,8 +22,9 @@ dialog_rect :: proc(r: ^sdl.Renderer, x, y, w, h, color: int, outline := false) 
 }
 
 
-dialog_control :: proc(r: ^sdl.Renderer, w: ^dialog.Widget, selected: bool) {
-	x, y, width, height := 24 + 10 * w.x, 80 + 10 * w.y, 10 * w.w, 10 * w.h
+dialog_control :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer, w: ^dialog.Widget, selected: bool) {
+	b := dialog_widget_bounds(e, w)
+	x, y, width, height := b.x, b.y, b.w, b.h
 	switch w.kind {
 	case .Button:
 		dialog_rect(r, x, y, width, height, Chosen if selected else 0x38434E)
@@ -141,16 +142,16 @@ dialog_list :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) {
 }
 
 dialog_canvas :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) {
-	dialog_rect(r, 24, 80, 800, 450, 0x1C2126)
-	for i in 0 ..= 80 {dialog_rect(r, 24 + i * 10, 80, 1, 450, 0x323B43 if i % 5 == 0 else 0x272E35)}
-	for i in 0 ..= 45 {dialog_rect(r, 24, 80 + i * 10, 800, 1, 0x323B43 if i % 5 == 0 else 0x272E35)}
-	dialog_rect(r, 23, 79, 802, 452, Border, true)
-	for i in 0 ..< e.doc.count {dialog_control(r, &e.doc.items[i], e.index == i)}
+	canvas := dialog_bounds(e)
+	dialog_rect(r, canvas.x, canvas.y, canvas.w, canvas.h, 0x1C2126)
+	for i in 0 ..= dialog.Width {dialog_rect(r, canvas.x + i * canvas.w / dialog.Width, canvas.y, 1, canvas.h, 0x323B43 if i % 5 == 0 else 0x272E35)}
+	for i in 0 ..= dialog.Height {dialog_rect(r, canvas.x, canvas.y + i * canvas.h / dialog.Height, canvas.w, 1, 0x323B43 if i % 5 == 0 else 0x272E35)}
+	dialog_rect(r, canvas.x - 1, canvas.y - 1, canvas.w + 2, canvas.h + 2, Border, true)
+	for i in 0 ..< e.doc.count {dialog_control(e, r, &e.doc.items[i], e.index == i)}
 	if e.index >= 0 {
-		w := e.doc.items[e.index]
-		x, y := 24 + w.x * 10, 80 + w.y * 10
-		dialog_rect(r, x, y, w.w * 10, w.h * 10, Accent, true)
-		dialog_rect(r, x + w.w * 10 - 10, y + w.h * 10 - 10, 10, 10, Accent)
+		b := dialog_widget_bounds(e, &e.doc.items[e.index])
+		dialog_rect(r, b.x, b.y, b.w, b.h, Accent, true)
+		dialog_rect(r, b.x + b.w - 10, b.y + b.h - 10, 10, 10, Accent)
 	}
 	if e.doc.count == 0 {
 		hint := "Add a label, button or edit box from the toolbar."
@@ -164,17 +165,12 @@ dialog_draw :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) -> bool {
 	dialog_toolbar(e, r)
 	dialog_canvas(e, r)
 	dialog_inspector(e, r)
-	icon(r, 24, 548, .Grid, Soft)
-	ui_text(r, 48, 547, "80 x 45", Soft)
-	if e.index >= 0 {
-		icon(r, 166, 548, .Move, Soft)
-		ui_text(r, 190, 547, "Drag to move. Resize from the lower right corner.", Soft)
-	}
+	dialog_fields(e, r)
 	dialog_rect(r, 0, 584, 1080, 28, Pane)
 	line := e.status
 	if line ==
 	   "" {line = "Ctrl S   Save layout        Ctrl E   Export HPP        Ctrl Z   Undo        Ctrl Y   Redo"}
 	ui_text(r, 24, 589, line, Soft if e.status == "" else Accent, false, 804)
-	ui_text(r, 856, 589, "Display ID 7100", Soft)
+	ui_text(r, 856, 589, "Safe zone    80 × 45", Soft)
 	return sdl.RenderPresent(r)
 }

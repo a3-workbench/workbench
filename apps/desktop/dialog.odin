@@ -8,6 +8,10 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Dialog_Editor :: struct {
+	field:                                        Dialog_Field,
+	draft:                                        [48]u8,
+	length, aspect:                               int,
+	replace:                                      bool,
 	doc, saved, before:                           dialog.Layout,
 	history:                                      dialog.History,
 	window:                                       ^sdl.Window,
@@ -72,10 +76,7 @@ dialog_save :: proc(e: ^Dialog_Editor) -> bool {
 }
 
 dialog_export :: proc(e: ^Dialog_Editor) -> bool {
-	if !dialog.export_file(e.hpp, &e.doc) {
-		e.status = "Export needs controls and an unused .hpp filename."
-		return false
-	}
+	if msg := dialog.export_checked(e.hpp, &e.doc); msg != "" {e.status = msg; return false}
 	e.status = "Exported HPP alongside layout."
 	return true
 }
@@ -90,6 +91,18 @@ dialog_smoke :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) -> bool {
 	dialog_commit(e)
 	w := e.doc.items[0]
 	if w.x != 10 || w.y != 8 || w.w != 23 || w.h != 6 {return false}
+	for field in ([]Dialog_Field{.Class, .IDD, .IDC}) {
+		b := dialog_field_box(field)
+		dialog_pointer_down(e, b.x + 4, b.y + 4)
+		if e.field != field {return false}
+		value := "WorkbenchPanel" if field == .Class else "8021"
+		dialog_property_input(e, value)
+		if !dialog_accept_field(e) || dialog_value(e, field) != value {return false}
+	}
+	for _ in 0 ..< 3 {dialog_action(e, 3)}
+	if e.doc.items[0] != w ||
+	   dialog.display_id(&e.doc) != dialog.Default_IDD ||
+	   dialog.display_name(&e.doc) != dialog.Default_Name {return false}
 	if !dialog_save(e) || !dialog_export(e) {return false}
 	restored, ok := dialog.load(e.path)
 	return ok && restored == e.doc && dialog_draw(e, r)
@@ -98,12 +111,14 @@ dialog_smoke :: proc(e: ^Dialog_Editor, r: ^sdl.Renderer) -> bool {
 dialog_event :: proc(e: ^Dialog_Editor, ev: ^sdl.Event) -> bool {
 	#partial switch ev.type {
 	case .QUIT, .WINDOW_CLOSE_REQUESTED:
+		if !dialog_accept_field(e) {return false}
 		dialog_commit(e)
 		if e.saved == e.doc || e.closing {return true}
 		e.closing = true
 		e.status = "Unsaved changes. Save or close again to discard."
 	case .MOUSE_BUTTON_DOWN:
 		if ev.button.button == sdl.BUTTON_LEFT {
+			if !dialog_accept_field(e) {return false}
 			dialog_commit(e)
 			e.closing = false
 			dialog_pointer_down(e, int(ev.button.x), int(ev.button.y))
@@ -130,6 +145,7 @@ dialog_event :: proc(e: ^Dialog_Editor, ev: ^sdl.Event) -> bool {
 			dialog_key(e, ev.key)
 		}
 	case .TEXT_INPUT:
+		if e.field != .None {dialog_property_input(e, string(ev.text.text)); return false}
 		if e.editing {
 			w := &e.doc.items[e.index]
 			if !dialog.set_label(w, fmt.tprintf("%s%s", dialog.label(w), string(ev.text.text))) {
