@@ -74,7 +74,7 @@ else
   build_windows cli a3wb
   echo '1 ICON "apps/desktop/art/workbench.ico"' >icon.rc
   x86_64-w64-mingw32-windres icon.rc -O coff -o icon.o
-  build_windows desktop a3-workbench -mwindows icon.o -L"$sdl/lib" -lSDL3
+  build_windows desktop a3-workbench -mwindows icon.o -lsynchronization -L"$sdl/lib" -lSDL3
   x86_64-w64-mingw32-objdump -p out/a3-workbench.exe | grep 'DLL Name: SDL3.dll'
 fi
 cp apps/desktop/art/workbench.svg out/
