@@ -44,6 +44,7 @@ undo_sculpt :: proc() {
 		desk.heights[change.cell] = change.before
 	}
 	scenery.ready = false
+	scenery.base.valid = false
 }
 
 reset_sculpt :: proc() {

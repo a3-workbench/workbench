@@ -23,12 +23,12 @@ build_index :: proc(objects: []Instance) -> Spatial {
 	offsets := make([]int, count + 1)
 	indices := make([]i32, len(objects))
 	for &obj in objects {
-		p := obj.transform[3]
+		p := obj.position
 		offsets[block(p.x) + Blocks * block(p.z)] += 1
 	}
 	for i in 1 ..= count {offsets[i] += offsets[i - 1]}
 	for i := len(objects) - 1; i >= 0; i -= 1 {
-		p := objects[i].transform[3]
+		p := objects[i].position
 		cell := block(p.x) + Blocks * block(p.z)
 		offsets[cell] -= 1
 		indices[offsets[cell]] = i32(i)

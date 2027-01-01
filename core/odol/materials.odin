@@ -81,6 +81,9 @@ sections :: proc(mat: ^Materials, faces, records: []u8, triangles: int) -> bool 
 		finish := word(records, cursor + 4)
 		texture := half(records, cursor + 20)
 		if texture >= len(mat.paths) || mat.paths[texture] == "" {texture = -1}
+		// ODOL proxy sections store attachment transforms as invisible triangles.
+		if half(records, cursor + 20) == 0xffff &&
+		   word(records, cursor + 22) & 0x10000000 != 0 {texture = Proxy_Face}
 		if word(records, cursor + 26) == 0xffffffff {cursor += 1}
 		cursor += 30
 		if cursor + 4 > len(records) {return false}
@@ -101,3 +104,5 @@ sections :: proc(mat: ^Materials, faces, records: []u8, triangles: int) -> bool 
 	}
 	return index == triangles && at == len(faces)
 }
+
+Proxy_Face :: -2

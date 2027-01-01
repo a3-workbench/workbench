@@ -54,6 +54,9 @@ map_scalar :: proc(r: ^Reader, item: ^Item, name: string, kind: u8) {
 
 array_property :: proc(r: ^Reader, scope: Scope, item, parent: ^Item) {
 	name := text(r)
+	if name == "angles" && scope == .Position_Info && parent != nil && r.entities != nil {
+		parent.entity.angles = read_angles(r)
+	}
 	if (r.entities == nil && r.edit == nil && r.layout == nil) ||
 	   name != "position" ||
 	   (scope != .Item && scope != .Position_Info) {
@@ -103,4 +106,20 @@ display_scalar :: proc(r: ^Reader, item: ^Item, name: string, kind: u8) {
 	case:
 		skip_value(r, kind, 0)
 	}
+}
+
+// The generic array reader still validates and consumes this field.
+@(private)
+read_angles :: proc(r: ^Reader) -> [3]f64 {
+	cursor := r^
+	if count(&cursor) != 3 {return {}}
+	out: [3]f64
+	for &v in out {
+		k := octet(&cursor)
+		if k != 1 && k != 2 {return {}}
+		bits := u32(word(&cursor))
+		v = f64(transmute(f32)bits) if k == 1 else f64(i32(bits))
+		if cursor.err != .None || !(abs(v) <= 1e5) {return {}}
+	}
+	return out
 }

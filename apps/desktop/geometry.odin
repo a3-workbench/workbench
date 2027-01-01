@@ -7,7 +7,7 @@ import "core:math"
 
 Placement :: [4][3]f32
 Projected :: struct {
-	local, camera: raster.Point,
+	local, camera, screen: raster.Point,
 }
 
 camera_point :: proc(c: ^Relief_Camera, p: raster.Point) -> raster.Point {
@@ -36,27 +36,41 @@ draw_geometry :: proc(
 	if len(scratch) < len(m.vertices) {return}
 	for p, i in m.vertices {
 		local := pose[0] * p.x + pose[1] * p.y + pose[2] * p.z
-		scratch[i] = {local, camera_point(c, local + pose[3])}
+		camera := camera_point(c, local + pose[3])
+		scratch[i] = {
+			local  = local,
+			camera = camera,
+		}
+		if camera.z >= 1 {scratch[i].screen = raster.project(f, camera)}
 	}
 	for face, i in m.faces {
 		if f.remaining < 0 {return}
 		a, b, d := scratch[face[0]], scratch[face[1]], scratch[face[2]]
+		inside := a.camera.z >= 1 && b.camera.z >= 1 && d.camera.z >= 1
+		if inside && !covers_pixel(a.screen, b.screen, d.screen, f.width, f.height) {continue}
 		color := raster.lighting(b.local - a.local, d.local - a.local, base)
+		mat: raster.Material
+		ptr: ^raster.Material
 		if shape != nil && i < len(shape.materials.faces) {
 			idx := shape.materials.faces[i]
 			if idx >= 0 && idx < len(shape.textures) && shape.textures[idx].width > 0 {
 				uv := shape.materials.uv
-				mat := raster.Material {
+				light := f32(color.r) / f32(base.r) * 1.32
+				if shape.cutouts[idx] && base.g > base.r {light = 1 + 0.5 * light}
+				mat = {
 					image      = shape.textures[idx],
 					uv         = {uv[face[0]], uv[face[1]], uv[face[2]]},
-					brightness = f32(color.r) / f32(base.r) * 1.32,
+					brightness = light,
 					linear     = desk.prefs.sampling == 0,
 				}
-				raster.surface(f, a.camera, b.camera, d.camera, id, color, &mat)
-				continue
+				ptr = &mat
 			}
 		}
-		raster.surface(f, a.camera, b.camera, d.camera, id, color)
+		if inside {
+			raster.triangle(f, a.screen, b.screen, d.screen, id, color, ptr)
+		} else {
+			raster.surface(f, a.camera, b.camera, d.camera, id, color, ptr)
+		}
 	}
 }
 
@@ -70,4 +84,15 @@ visible_sphere :: proc(c: ^Relief_Camera, p: raster.Point, radius: f32) -> bool 
 		abs(q.x) <= q.z * x + radius * math.sqrt(f * f + x * x) &&
 		abs(q.y) <= q.z * y + radius * math.sqrt(f * f + y * y) \
 	)
+}
+
+// Reject subpixel faces whose bounds contain no pixel centre before
+// computing normals or preparing texture coordinates.
+covers_pixel :: #force_inline proc(a, b, c: raster.Point, w, h: int) -> bool {
+	left := max(0, int(min(a.x, b.x, c.x) + 0.4999))
+	right := min(w - 1, int(max(a.x, b.x, c.x) - 0.4999))
+	if left > right {return false}
+	top := max(0, int(min(a.y, b.y, c.y) + 0.4999))
+	bottom := min(h - 1, int(max(a.y, b.y, c.y) - 0.4999))
+	return top <= bottom
 }

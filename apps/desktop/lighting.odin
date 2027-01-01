@@ -5,11 +5,16 @@ import "../../core/raster"
 import "core:math"
 
 Sun_Map :: struct {
-	frame:   raster.Frame,
-	scratch: []raster.Point,
-	origin:  [2]f32,
-	scale:   f32,
-	active:  bool,
+	frame:    raster.Frame,
+	scratch:  []raster.Point,
+	origin:   [2]f32,
+	scale:    f32,
+	active:   bool,
+	reusable: bool,
+	settings: Preferences,
+	// A fixed-size tag table for static scenery only. Collisions cause a
+	// harmless redraw; the full instance ID must match to skip a caster.
+	casters:  [8192]u32,
 }
 
 // An orthographic projection along the sun direction used by raster.lighting.
@@ -22,20 +27,41 @@ begin_sun :: proc(s: ^Sun_Map, c: Orbit) {
 	s.active = false
 	if desk.prefs.shadows == 2 || c.distance > 650 {return}
 	resolution := 1280 if desk.prefs.shadows == 1 else 768
-	if !raster.begin(&s.frame, resolution, resolution) {return}
 	altitude, _ := relief_sample(desk.heights, c.center)
 	center := sun_plane({f32(c.center.x), f32(altitude), f32(c.center.y)})
-	s.scale = f32(resolution) / clamp(f32(c.distance) * 2, 80, 760)
-	// Snap to light-space texels so small pans leave static shadows in place.
-	for value, i in center {s.origin[i] = math.floor(value * s.scale) - f32(resolution / 2)}
+	scale := f32(resolution) / clamp(f32(c.distance) * 2, 80, 760)
+	// A static object's shadow is invariant under camera orbit. Keep the
+	// snapped projection until its texels, lighting or placement inputs change.
+	origin: [2]f32
+	for value, i in center {origin[i] = math.floor(value * scale) - f32(resolution / 2)}
+	if !s.reusable || origin != s.origin || scale != s.scale || s.settings != desk.prefs {
+		if !raster.begin(&s.frame, resolution, resolution) {return}
+		s.casters = {}
+		s.origin, s.scale, s.settings = origin, scale, desk.prefs
+		s.reusable = true
+	} else {s.frame.remaining = 16_000_000}
 	s.active = true
 }
 
-cast_shadow :: proc(s: ^Sun_Map, shape: ^Shape, origin: raster.Point, verts: []Projected) {
+cast_shadow :: proc(
+	s: ^Sun_Map,
+	shape: ^Shape,
+	origin: raster.Point,
+	verts: []Projected,
+	id: u32,
+) {
 	if !s.active || s.frame.remaining < 0 {return}
 	center := sun_plane(origin) * s.scale - s.origin
 	border := shape.radius * 2 * s.scale
 	for p in center {if p < -border || p > f32(s.frame.width) + border {return}}
+	if id & Mission_Bit != 0 {
+		// A placed object can move or disappear between frames.
+		s.reusable = false
+	} else {
+		slot := id % len(s.casters)
+		if s.casters[slot] == id {return}
+		s.casters[slot] = id
+	}
 	n := len(shape.geometry.vertices)
 	if len(s.scratch) < n {
 		delete(s.scratch)
@@ -49,6 +75,7 @@ cast_shadow :: proc(s: ^Sun_Map, shape: ^Shape, origin: raster.Point, verts: []P
 	for face, i in shape.geometry.faces {
 		if s.frame.remaining < 0 {return}
 		a, b, c := s.scratch[face[0]], s.scratch[face[1]], s.scratch[face[2]]
+		if !covers_pixel(a, b, c, s.frame.width, s.frame.height) {continue}
 		// Alpha-tested foliage casts a silhouette instead of its billboard.
 		if i < len(shape.materials.faces) {
 			texture := shape.materials.faces[i]

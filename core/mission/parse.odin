@@ -43,6 +43,7 @@ Scope :: enum {
 }
 
 Item :: struct {
+	angles:      [3]f64,
 	nested:      bool,
 	display:     Display,
 	id:          Token,
@@ -53,6 +54,7 @@ Item :: struct {
 }
 
 Entity :: struct {
+	angles:                    [3]f64,
 	id:                        int,
 	kind, object_type:         string,
 	position:                  [3]f64, // East, elevation, north.
@@ -139,6 +141,7 @@ finish_item :: proc(p: ^Parser, item: Item) {
 			kind        = kind[1:len(kind) - 1],
 			object_type = item.object_type,
 			position    = position,
+			angles      = item.angles,
 		}
 		apply_display(&e, item.display)
 		append(p.entities, e)
@@ -279,6 +282,9 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil, s
 			if scope == .Intel && intel_property(p, name) {continue}
 			target := &item if scope == .Item else nil
 			if scope == .Position_Info && name == "position" {target = parent}
+			if scope == .Position_Info && name == "angles" && p.entities != nil {
+				parent.angles = read_angles(p)
+			}
 			display: ^Display
 			if scope == .Item && p.entities != nil {display = &item.display}
 			if scope == .Attributes {display = &parent.display}
@@ -331,4 +337,25 @@ parse :: proc(
 validate :: proc(source: string) -> Error {
 	_, err := parse(source, -1)
 	return err
+}
+
+// Orientation is optional. Peek a numeric triple without changing how
+// unknown arrays are validated or how source spans are recorded.
+@(private)
+read_angles :: proc(p: ^Parser) -> [3]f64 {
+	cursor := p^
+	if !accept(&cursor, "[") ||
+	   !accept(&cursor, "]") ||
+	   !accept(&cursor, "=") ||
+	   !accept(&cursor, "{") {return {}}
+	out: [3]f64
+	for i in 0 ..< 3 {
+		if i > 0 && !accept(&cursor, ",") {return {}}
+		v, ok := number(cursor.token.text)
+		if !ok || abs(v) > 1e5 {return {}}
+		out[i] = v
+		advance(&cursor)
+	}
+	if cursor.token.text != "}" {return {}}
+	return out
 }

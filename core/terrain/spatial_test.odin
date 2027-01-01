@@ -6,11 +6,11 @@ import "core:testing"
 @(test)
 block_query :: proc(t: ^testing.T) {
 	objects: [5]Instance
-	objects[0].transform[3] = {-2, 0, 0}
-	objects[1].transform[3] = {500, 5, 256}
-	objects[2].transform[3] = {520, 0, 265}
-	objects[3].transform[3] = {30720, 0, 30720}
-	objects[4].transform[3] = {531, 0, 261}
+	objects[0].position = {-2, 0, 0}
+	objects[1].position = {500, 5, 256}
+	objects[2].position = {520, 0, 265}
+	objects[3].position = {30720, 0, 30720}
+	objects[4].position = {531, 0, 261}
 	index := build_index(objects[:])
 	defer destroy_index(&index)
 	group := nearby(index, 512, 300, 12)

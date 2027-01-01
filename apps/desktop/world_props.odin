@@ -2,11 +2,13 @@
 package main
 
 import "../../core/library"
-import "core:strings"
+import "../../core/mission"
+import "core:math"
+import "core:slice"
 
 Placed_Model :: struct {
-	entity, slot: int,
-	position:     [3]f32,
+	entity, slot:     int,
+	position, angles: [3]f32,
 }
 
 Mission_Bit :: u32(1 << 31)
@@ -14,41 +16,96 @@ Mission_Bit :: u32(1 << 31)
 // Track the scene inputs themselves. Undo, redo, drag and document changes
 // can all change geometry without changing the selected camera.
 update_placements :: proc(s: ^Scenery, m: ^Mission_Map) {
+	if s.worker != nil || !s.started {return}
 	n := 0
 	for p, i in m.points {
-		if p.kind != "Object" ||
-		   len(p.object_type) < 5 ||
-		   !strings.equal_fold(p.object_type[:5], "Land_") {continue}
-		for prop, slot in catalogue {
-			if !strings.equal_fold(prop.class, p.object_type) {continue}
-			pos := p.position
-			item := Placed_Model{i, slot, {f32(pos.x), f32(pos.y), f32(pos.z)}}
-			if n >= len(s.placements) {
-				append(&s.placements, item)
-				s.ready = false
-			} else if s.placements[n] != item {
-				s.placements[n] = item
-				s.ready = false
+		if p.kind != "Object" {continue}
+		slot, found := library.model_slot(&s.data.archive, p.object_type)
+		if !found {continue}
+		pos := p.position
+		a := p.angles
+		if len(m.edits) > 0 {
+			for edit in m.edits {
+				if edit.id != p.id {continue}
+				v, ok := mission.number(edit.value)
+				if !ok || abs(v) > 1e5 {continue}
+				switch edit.path {
+				case "PositionInfo/angles[0]":
+					a[0] = v
+				case "PositionInfo/angles[1]":
+					a[1] = v
+				case "PositionInfo/angles[2]":
+					a[2] = v
+				}
 			}
-			n += 1
-			break
 		}
+		item := Placed_Model {
+			i,
+			slot,
+			{f32(pos.x), f32(pos.y), f32(pos.z)},
+			{f32(a.x), f32(a.y), f32(a.z)},
+		}
+		if n >= len(s.placements) {
+			append(&s.placements, item)
+			s.ready = false
+		} else if s.placements[n] != item {
+			s.placements[n] = item
+			s.ready = false
+		}
+		n += 1
 	}
 	if n < len(s.placements) {resize(&s.placements, n); s.ready = false}
 }
 
+// Eden PositionInfo angles are radians. Rotate around the vertical axis,
+// then pitch and bank around the resulting local axes.
+placement_pose :: proc(item: Placed_Model) -> Placement {
+	a := item.angles
+	s, c := math.sin(a.y), math.cos(a.y)
+	sp, cp := math.sin(a.x), math.cos(a.x)
+	sb, cb := math.sin(a.z), math.cos(a.z)
+	right := [3]f32{c, 0, -s}
+	up := [3]f32{s * sp, cp, c * sp}
+	forward := [3]f32{s * cp, -sp, c * cp}
+	return {right * cb + up * sb, up * cb - right * sb, forward, item.position}
+}
+
 draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 	budget := 250000
-	for item in s.placements {
-		p := item.position
-		if !visible_sphere(c, p, 35) {continue}
-		path := library.prop_path(catalogue[item.slot].class)
-		if path == "" {continue}
-		shape := load_shape(s, len(s.data.world.models) * 2 + item.slot, path)
+	visible := make([]Visible_Object, len(s.placements), context.temp_allocator)
+	n := 0
+	for item, i in s.placements {
+		if !visible_sphere(c, item.position, 35) {continue}
+		visible[n] = {i32(i), camera_point(c, item.position).z}
+		n += 1
+	}
+	slice.sort_by(visible[:n], nearer)
+	for entry in visible[:n] {
+		if budget <= 0 || s.canvas.remaining < 0 {break}
+		item := s.placements[entry.index]
+		if item.slot < 0 || item.slot >= len(s.data.archive.paths) {continue}
+		path := s.data.archive.paths[item.slot]
+		cache_slot := len(s.data.world.models) * 2 + len(catalogue) + item.slot
+		if cache_slot >= len(s.cache) {continue}
+		shape := load_shape(s, cache_slot, path)
 		if shape == nil || len(shape.geometry.faces) > budget {continue}
 		budget -= len(shape.geometry.faces)
-		pose := Placement{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, p}
-		render_shape(s, c, shape, pose, Mission_Bit | u32(item.entity))
+		pose := placement_pose(item)
+		id := Mission_Bit | u32(item.entity)
+		if shape.body {pose[3] -= pose[1] * shape.foot}
+		render_shape(s, c, shape, pose, id)
+		if shape.body {
+			// Use the installed generic face until mission identity resolution is available.
+			head := load_shape(
+				s,
+				len(s.data.world.models) * 2,
+				"a3/characters_f/heads/m_white_01.p3d",
+			)
+			if head != nil && len(head.geometry.faces) <= budget {
+				budget -= len(head.geometry.faces)
+				render_shape(s, c, head, pose, id)
+			}
+		}
 	}
 }
 

@@ -41,6 +41,7 @@ map_nested_items :: proc(t: ^testing.T) {
 			kind = "Object",
 			object_type = "Example_Scout",
 			position = {100, -1.25, 499},
+			angles = {0, 1, 0},
 		},
 	)
 	testing.expect_value(

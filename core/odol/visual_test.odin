@@ -102,3 +102,18 @@ material_mapping :: proc(t: ^testing.T) {
 		fallback.faces == nil,
 	)
 }
+
+@(test)
+proxy_face_removal :: proc(t: ^testing.T) {
+	m: mesh.Mesh
+	defer mesh.destroy(&m)
+	append(&m.faces, [3]int{0, 1, 2}, [3]int{2, 3, 4}, [3]int{1, 4, 2})
+	mat := Materials {
+		faces = make([]int, 3),
+	}
+	defer destroy_materials(&mat)
+	mat.faces[0], mat.faces[1], mat.faces[2] = Proxy_Face, 0, -1
+	remove_proxies(&m, &mat)
+	testing.expect(t, len(m.faces) == 2 && m.faces[0] == [3]int{2, 3, 4})
+	testing.expect(t, len(mat.faces) == 2 && mat.faces[0] == 0 && mat.faces[1] == -1)
+}

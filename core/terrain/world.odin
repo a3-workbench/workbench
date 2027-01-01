@@ -4,11 +4,32 @@ package terrain
 import "../paa"
 import "../pbo"
 import "core:fmt"
+import "core:math"
 import "core:mem"
 import "core:os"
 import "core:strings"
 
+// Keep positions at full precision. A shared scale encodes the nine basis
+// components to within half a step of the largest component / 32767.
 Instance :: struct {
+	id:       u32,
+	position: [3]f32,
+	scale:    f32,
+	basis:    [3][3]i16,
+	model:    u16,
+}
+#assert(size_of(Instance) == 40)
+
+pose :: proc(obj: ^Instance) -> [4][3]f32 {
+	result: [4][3]f32
+	for axis, i in obj.basis {
+		for value, j in axis {result[i][j] = obj.scale * f32(value)}
+	}
+	result[3] = obj.position
+	return result
+}
+
+Disk_Instance :: struct {
 	id:        u32,
 	model:     i32,
 	transform: [4][3]f32, // Right, up, forward, translation. East, elevation, north.
@@ -80,14 +101,25 @@ world_instances :: proc(w: ^World, data: []u8) -> string {
 		// Each 60-byte record ends with four bytes of shape flags.
 		row := data[i * 60:][:60]
 		when ODIN_ENDIAN != .Little {#panic("OPRW transforms require little-endian targets")}
-		#assert(size_of(Instance) == 56)
-		// File records can start at any byte offset.
-		mem.copy(&obj, raw_data(row), size_of(Instance))
-		if obj.model < 0 || int(obj.model) >= len(w.models) {return "invalid object model index"}
-		for axis in obj.transform {
+		#assert(size_of(Disk_Instance) == 56)
+		record: Disk_Instance
+		mem.copy(&record, raw_data(row), size_of(Disk_Instance))
+		if record.model < 0 ||
+		   int(record.model) >= len(w.models) {return "invalid object model index"}
+		obj.id = record.id
+		obj.model = u16(record.model)
+		obj.position = record.transform[3]
+		peak: f32
+		for axis, j in record.transform {
 			for v in axis {
 				if !(abs(v) < 1e7) {return "invalid world transform"}
+				if j < 3 {peak = max(peak, abs(v))}
 			}
+		}
+		if peak < 1e-20 {continue}
+		obj.scale = peak / 32767
+		for axis, j in record.transform[:3] {
+			for v, k in axis {obj.basis[j][k] = i16(math.round(v / obj.scale))}
 		}
 	}
 	return ""

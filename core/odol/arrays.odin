@@ -112,9 +112,24 @@ polygons :: proc(m: ^mesh.Mesh, data: []u8, n: int, materials: ^Materials) -> bo
 			   !textures(materials, data[:i]) ||
 			   !sections(materials, data[i + 10:end], data[end:], len(m.faces)) {
 				destroy_materials(materials)
+			} else {
+				remove_proxies(m, materials)
 			}
 		}
 		return true
 	}
 	return false
+}
+
+// Keep texture IDs and triangles in lockstep for color, picking and shadow passes.
+remove_proxies :: proc(m: ^mesh.Mesh, mat: ^Materials) {
+	kept := 0
+	for tex, i in mat.faces {
+		if tex == Proxy_Face {continue}
+		m.faces[kept] = m.faces[i]
+		mat.faces[kept] = tex
+		kept += 1
+	}
+	resize(&m.faces, kept)
+	mat.faces = mat.faces[:kept]
 }

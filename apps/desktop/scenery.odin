@@ -23,6 +23,8 @@ Terrain_Data :: struct {
 }
 
 Scenery :: struct {
+	images:       map[string]Surface_Image,
+	base:         Terrain_Layer,
 	placements:   [dynamic]Placed_Model,
 	root:         string,
 	plan, patch:  Patch,
@@ -42,6 +44,8 @@ Scenery :: struct {
 }
 
 Shape :: struct {
+	body:        bool,
+	foot:        f32,
 	geometry:    mesh.Mesh,
 	materials:   odol.Materials,
 	textures:    []paa.Image,
@@ -61,6 +65,7 @@ read_scenery :: proc(d: ^Terrain_Data) {
 	if d.problem != "" {return}
 	d.index = terrain.build_index(d.world.objects)
 	d.archive = library.open(d.path)
+	library.load_classes(&d.archive)
 }
 
 finish_scenery :: proc(s: ^Scenery) {
@@ -68,16 +73,21 @@ finish_scenery :: proc(s: ^Scenery) {
 	thread.join(s.worker)
 	thread.destroy(s.worker)
 	s.worker = nil
-	s.cache = make([]Shape, len(s.data.world.models) * 2 + len(catalogue))
+	s.cache = make(
+		[]Shape,
+		len(s.data.world.models) * 2 + len(catalogue) + len(s.data.archive.paths),
+	)
 	if s.data.problem != "" {fmt.eprintln(s.data.problem)}
 }
 
 release_scenery :: proc(s: ^Scenery) {
 	finish_scenery(s)
-	for &shape in s.cache {free_shape(&shape)}
+	for &shape in s.cache {free_shape(s, &shape)}
 	delete(s.cache)
+	delete(s.images)
 	delete(s.scratch)
 	delete(s.placements)
+	if s.base.texture != nil {sdl.DestroyTexture(s.base.texture)}
 	delete(s.data.path)
 	release_patch(&s.plan)
 	release_patch(&s.patch)
@@ -133,7 +143,7 @@ evict_shapes :: proc(s: ^Scenery, required: int) -> bool {
 		if victim < 0 {return false}
 		entry := &s.cache[victim]
 		s.bytes -= entry.bytes
-		free_shape(entry)
+		free_shape(s, entry)
 		entry^ = {}
 	}
 	return true
@@ -152,6 +162,10 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 	valid: bool
 	if idx >= len(s.data.world.models) * 2 {
 		m, valid = odol.parse(data, &shape.materials)
+		if valid && odol.head_proxy(data) {
+			shape.body = true
+			for face in m.faces {for i in face {shape.foot = min(shape.foot, m.vertices[i].y)}}
+		}
 	} else {
 		m, valid = odol.scenery(data, idx % 2, &shape.materials)
 	}
@@ -160,7 +174,7 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 	shape.geometry = m
 	bytes += bind_textures(s, shape)
 	if !evict_shapes(s, bytes) {
-		free_shape(shape)
+		free_shape(s, shape)
 		shape.deferred = s.stamp
 		return nil
 	}
@@ -182,7 +196,7 @@ scene_cutoff :: proc() -> f64 {
 scene_begin :: proc(s: ^Scenery, a: Region, c: Orbit) -> (frame: ^raster.Frame, visible: bool) {
 	if c.distance > scene_cutoff() || !scene_available(s) {return nil, false}
 	if s.settings.texture != desk.prefs.texture {
-		for &shape in s.cache {free_shape(&shape)}
+		for &shape in s.cache {free_shape(s, &shape)}
 		s.bytes = 0
 	}
 	if s.ready &&

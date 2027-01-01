@@ -42,7 +42,7 @@ world_records :: proc(t: ^testing.T) {
 				err == "" &&
 				len(w.objects) == 1 &&
 				w.objects[0].id == 7 &&
-				w.objects[0].transform[3].x == 1,
+				w.objects[0].position.x == 1,
 			)
 		case 1:
 			testing.expect(t, world_instances(&w, data[:59]) != "")
@@ -73,10 +73,10 @@ installed_world :: proc(t: ^testing.T) {
 	testing.expect_value(t, obj.id, 1468767)
 	testing.expect(
 		t,
-		abs(obj.transform[3].x - 6058.28) < 0.01 && abs(obj.transform[3].z - 19140.045) < 0.01,
+		abs(obj.position.x - 6058.28) < 0.01 && abs(obj.position.z - 19140.045) < 0.01,
 	)
 	testing.expect(
 		t,
-		abs(obj.transform[1].y - 1) < 0.001 && abs(obj.transform[0].z - 0.30259842) < 0.001,
+		abs(pose(&obj)[1].y - 1) < 0.001 && abs(pose(&obj)[0].z - 0.30259842) < 0.001,
 	)
 }

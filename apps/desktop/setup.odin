@@ -22,6 +22,7 @@ setup_path :: proc() -> string {
 
 configured_addons :: proc() -> string {
 	data, ok := input.read(setup_path(), 128 * 1024)
+	if !ok && os.is_file(setup_path()) {desk.welcome = false}
 	if !ok {return ""}
 	defer delete(data)
 	desk.welcome = false
@@ -30,7 +31,7 @@ configured_addons :: proc() -> string {
 
 save_setup :: proc() {
 	path := setup_path()
-	if path != "" && os.write_entire_file(path, transmute([]u8)scenery.root) != nil {
+	if !save_changed(path, transmute([]u8)scenery.root) {
 		fmt.eprintln("Cannot store the game directory.")
 	}
 }
@@ -99,4 +100,21 @@ setup_panel :: proc(r: ^sdl.Renderer) {
 	button(r, {x + 20, y + h - 54, 126, 35}, .Folder, "Open file", .Open)
 	button(r, {x + 157, y + h - 54, 143, 35}, .Plus, "New project", .New_Project)
 	button(r, {x + w - 161, y + h - 54, 138, 35}, .Map, "Explore map", .Close, true)
+}
+
+// Preferences are small and only committed on explicit setup or a clean
+// shutdown. Preserve file timestamps when an editor session changes nothing.
+save_changed :: proc(path: string, bytes: []u8) -> bool {
+	if path == "" {return false}
+	if len(bytes) == 0 && os.is_file(path) {
+		file, err := os.open(path)
+		if err != nil {return false}
+		defer os.close(file)
+		size, problem := os.file_size(file)
+		if problem == nil && size == 0 {return true}
+	}
+	data, ok := input.read(path, 128 * 1024)
+	defer delete(data)
+	if ok && string(bytes) == string(data) {return true}
+	return os.write_entire_file(path, bytes) == nil
 }

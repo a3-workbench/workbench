@@ -121,3 +121,20 @@ display_attributes :: proc(t: ^testing.T) {
 		a.player == "PLAY CDG",
 	)
 }
+
+@(test)
+object_angles :: proc(t: ^testing.T) {
+	bytes :: "angles\x00\x03\x02\xff\xff\xff\xff\x01\x00\x00\xc0?\x02\x01\x00\x00\x00"
+	list: [dynamic]Entity
+	r := Reader {
+		data     = bytes,
+		budget   = 10,
+		entities = &list,
+	}
+	parent: Item
+	array_property(&r, .Position_Info, nil, &parent)
+	testing.expect(
+		t,
+		r.at == len(bytes) && r.err == .None && parent.entity.angles == [3]f64{-1, 1.5, 1},
+	)
+}

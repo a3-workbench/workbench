@@ -108,5 +108,6 @@ sculpt_event :: proc(v: ^Preview, e: ^sdl.Event) -> bool {
 	)
 	if len(sculpt.changes) >
 	   start {append(&sculpt.strokes, start); scenery.ready = false; v.status = "Terrain preview changed. Ctrl+S exports SQF."}
+	scenery.base.valid = false
 	return true
 }

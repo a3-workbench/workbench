@@ -52,6 +52,7 @@ altis_scene :: proc(t: ^testing.T) {
 		pitch    = 0.56,
 		yaw      = 0.38,
 	}
+	profile_views(&v, r, a)
 	perspective(&v, r, a)
 	if !sdl.RenderPresent(r) || !scenery.ready {
 		testing.expect(t, false, "Initial Kavala frame failed.")
@@ -64,6 +65,7 @@ altis_scene :: proc(t: ^testing.T) {
 	check_camera_motion(t, &v, r, a)
 	check_placed_model(t, &v, r, a)
 	check_world_detail(t, &v, r, a)
+	check_actor_models(t, &v, r, a)
 }
 
 check_world_pixels :: proc(t: ^testing.T, a: Region, pixels: [][4]u8) {
@@ -184,4 +186,43 @@ check_world_detail :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Regi
 	desk.prefs.objects = 2
 	_, active := scene_begin(&scenery, a, desk.camera)
 	testing.expect(t, !active && screen_object(a) == 0)
+}
+
+check_actor_models :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Region) {
+	original := desk.camera
+	defer desk.camera = original
+	desk.camera = Orbit {
+		center   = {14600, 16730},
+		distance = 16,
+		pitch    = 0.35,
+		yaw      = 0.1,
+	}
+	for class, i in ([2]string{"B_Soldier_SL_F", "B_MRAP_01_F"}) {
+		x := 14597.0 + 5 * f64(i)
+		height, _ := on_ground(x, 16730)
+		append(
+			&v.scene.points,
+			mission.Entity {
+				kind = "Object",
+				object_type = class,
+				position = {x, height, 16730},
+				angles = {0, 2.4, 0},
+			},
+		)
+	}
+	defer clear(&v.scene.points)
+	perspective(v, r, a)
+	testing.expect(t, sdl.RenderPresent(r))
+	visible: [2]int
+	for id in scenery.canvas.ids {
+		if id == Mission_Bit {visible[0] += 1}
+		if id == Mission_Bit | 1 {visible[1] += 1}
+	}
+	fmt.println("Character and vehicle pixels", visible)
+	testing.expect(t, visible[0] > 40 && visible[1] > 500)
+	testing.expect(t, len(scenery.placements) == 2)
+	if len(scenery.placements) != 2 {return}
+	offset := len(scenery.data.world.models) * 2
+	body := &scenery.cache[offset + len(catalogue) + scenery.placements[0].slot]
+	testing.expect(t, body.body && body.foot < -0.5 && scenery.cache[offset].bytes > 0)
 }

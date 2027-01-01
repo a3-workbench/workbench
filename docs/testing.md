@@ -53,3 +53,20 @@ steps and results. If a required test cannot run, leave the release check open.
 ## Optional Altis integration
 
 Run `bash scripts/test-altis.sh "/path/to/Arma 3/Addons"` after building the Linux container. The test mounts local assets read-only and renders a scene in Kavala without launching the game. It checks visible geometry, texture sampling, picking, cache reuse and reduced detail settings. Never include the source game archives or personal mission files in fixtures.
+
+### Frame profiling
+
+Set `A3WB_PROFILE=1` for the Altis test to print elapsed and CPU milliseconds per frame, resident memory and the mesh and texture cache footprint. The first frame includes scene drawing and texture decoding after terrain and archive indexing. The stationary sample contains 30 presentations. The moving sample orbits in 12 increments of 0.01 radians. The test uses the SDL software renderer at 800 by 480 with allocator tracking.
+
+On a Ryzen 9 5900X, one comparison at Kavala gave the following results. These are observations for this fixture, not release thresholds.
+
+| Measurement | Baseline at 0c598b9 | Updated renderer |
+| --- | ---: | ---: |
+| First frame | 303.35 ms | 250.43 ms |
+| Stationary frame | 11.09 ms | 0.30 ms |
+| Orbit frame | 99.09 ms | 72.69 ms |
+| Orbit CPU time per frame | 101.78 ms | 74.77 ms |
+| Resident memory after orbit | 502.4 MiB | 428.7 MiB |
+| Mesh and texture cache after orbit | 89.6 MiB | 52.9 MiB |
+
+Both runs drew 5,265 objects. The new renderer processed 312,524 triangles, up from 302,233. Changes include a cached terrain layer, shared texture pixels, compact world transforms, vertex projection reuse, subpixel culling and reuse of static shadows. Check similar object counts before comparing other runs.

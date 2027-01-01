@@ -3,7 +3,6 @@ package main
 
 import "../../core/input"
 import "core:fmt"
-import "core:os"
 import sdl "vendor:sdl3"
 
 Preferences :: struct {
@@ -155,8 +154,8 @@ restore_preferences :: proc() {
 store_preferences :: proc() {
 	data: [len(options)]u8
 	for p, i in option_refs() {data[i] = u8(p^)}
-	if os.write_entire_file(pref_file(), data[:]) !=
-	   nil {fmt.eprintln("Unable to save display preferences")}
+	if !save_changed(pref_file(), data[:]) {
+		fmt.eprintln("Unable to save display preferences")}
 }
 
 preference_page: int

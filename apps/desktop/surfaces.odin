@@ -5,11 +5,32 @@ import "../../core/library"
 import "../../core/mesh"
 import "../../core/odol"
 import "../../core/paa"
+import "core:strings"
 
-free_shape :: proc(shape: ^Shape) {
+// Meshes borrow an immutable decoded mip until their last reference drops.
+// The entry owns its key because material paths die with individual meshes.
+Surface_Image :: struct {
+	key:    string,
+	image:  paa.Image,
+	refs:   int,
+	cutout: bool,
+}
+
+free_shape :: proc(s: ^Scenery, shape: ^Shape) {
+	for image, i in shape.textures {
+		if len(image.pixels) == 0 {continue}
+		path := shape.materials.paths[i]
+		entry := s.images[path]
+		entry.refs -= 1
+		if entry.refs == 0 {
+			delete_key(&s.images, path)
+			s.bytes -= len(image.pixels)
+			delete(image.pixels)
+			delete(entry.key)
+		} else {s.images[entry.key] = entry}
+	}
 	mesh.destroy(&shape.geometry)
 	odol.destroy_materials(&shape.materials)
-	for image in shape.textures {delete(image.pixels)}
 	delete(shape.textures)
 	shape^ = {}
 }
@@ -23,19 +44,45 @@ bind_textures :: proc(s: ^Scenery, shape: ^Shape) -> int {
 	sizes := [3]int{256, 512, 128}
 	total := len(m.uv) * 8 + len(m.faces) * size_of(int)
 	shape.textures = make([]paa.Image, min(32, len(m.paths)))
+	used := 0
 	for &image, i in shape.textures {
-		if total >= 16 << 20 {break}
-		decoded, found := library.read_texture(
-			&s.data.archive,
-			m.paths[i],
-			sizes[desk.prefs.texture],
-		)
-		if !found {continue}
-		image = decoded
-		for j := 3; j < len(image.pixels); j += 4 {
-			if image.pixels[j] < 100 {shape.cutouts[i] = true; break}
+		if used >= 16 << 20 {break}
+		path := m.paths[i]
+		entry, cached := s.images[path]
+		if !cached {
+			decoded, found := library.read_texture(
+				&s.data.archive,
+				path,
+				sizes[desk.prefs.texture],
+			)
+			if !found {continue}
+			entry.key = strings.clone(path)
+			entry.image = decoded
+			entry.cutout = prepare_texture(decoded, path)
+			s.bytes += len(decoded.pixels)
 		}
-		total += len(decoded.pixels)
+		entry.refs += 1
+		s.images[entry.key] = entry
+		image = entry.image
+		used += len(image.pixels)
+		shape.cutouts[i] = entry.cutout
 	}
 	return total
+}
+
+// A _CS texture carries specular intensity in alpha. Pine bark in particular
+// has almost no specular response and must remain opaque in both passes.
+prepare_texture :: proc(img: paa.Image, path: string) -> bool {
+	if strings.has_suffix(path, "_cs.paa") {
+		for i := 3; i < len(img.pixels); i += 4 {img.pixels[i] = 255}
+		return false
+	}
+	cutout := false
+	leaves := strings.has_prefix(path, "a3\\plants_f\\") && strings.has_suffix(path, "_ca.paa")
+	for i := 3; i < len(img.pixels); i += 4 {
+		if img.pixels[i] < 100 {cutout = true}
+		// Preserve branch coverage in low-resolution foliage atlases.
+		if leaves {img.pixels[i] = u8(min(255, int(img.pixels[i]) * 5 / 4))}
+	}
+	return cutout
 }

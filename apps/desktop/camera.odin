@@ -108,17 +108,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1B2F3D)
 	if c.distance <= scene_cutoff() {update_placements(&scenery, &v.scene)}
 	frame, show := scene_begin(&scenery, a, c)
-	if !relief_draw(
-		r,
-		a,
-		desk.background,
-		desk.heights,
-		c.center,
-		c.distance,
-		c.yaw,
-		c.pitch,
-		frame,
-	) {
+	if !terrain_layer(r, a, c, frame) {
 		ui_text(r, a.x + 15, a.y + 15, "Terrain rendering failed", Gold)
 		return
 	}

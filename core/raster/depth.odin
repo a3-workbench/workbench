@@ -44,10 +44,10 @@ triangle :: proc(f: ^Frame, a, b, c: Point, id: u32, color: Pixel, material: ^Ma
 	u, v := b - a, c - a
 	cross := u.x * v.y - u.y * v.x
 	if !(abs(cross) > 1e-6) {return}
-	left := max(0, int(min(a.x, b.x, c.x)))
-	right := min(f.width - 1, int(max(a.x, b.x, c.x)))
-	top := max(0, int(min(a.y, b.y, c.y)))
-	bottom := min(f.height - 1, int(max(a.y, b.y, c.y)))
+	left := max(0, int(min(a.x, b.x, c.x) + 0.4999))
+	right := min(f.width - 1, int(max(a.x, b.x, c.x) - 0.4999))
+	top := max(0, int(min(a.y, b.y, c.y) + 0.4999))
+	bottom := min(f.height - 1, int(max(a.y, b.y, c.y) - 0.4999))
 	if left > right || top > bottom {return}
 	// Stop malicious or degenerate model overdraw without starving terrain.
 	if id != 0 {

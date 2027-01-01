@@ -165,3 +165,24 @@ decode :: proc(lod: []u8, center: mesh.Point, materials: ^Materials) -> (m: mesh
 	}
 	return
 }
+
+// Character uniforms use a separate head mesh. Check the proxy table, since
+// class prefixes alone also match equipment and other non-body models.
+head_proxy :: proc(data: []u8) -> bool {
+	lod, _, ok := visual(data)
+	if !ok || len(lod) < 4 {return false}
+	count := word(lod, 0)
+	if count > 4096 {return false}
+	i := 4
+	for _ in 0 ..< count {
+		if i >= len(lod) {return false}
+		n := strings.index_byte(string(lod[i:min(i + 4096, len(lod))]), 0)
+		if n < 0 || i + n + 65 > len(lod) {return false}
+		if strings.equal_fold(
+			string(lod[i:i + n]),
+			"\\a3\\characters_f\\proxies\\head_male",
+		) {return true}
+		i += n + 65
+	}
+	return false
+}

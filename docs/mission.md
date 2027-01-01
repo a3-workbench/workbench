@@ -73,7 +73,7 @@ grid in `map_altis.pbo`. The editor shades water using the elevation data.
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
 point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.
-At close range the editor reads static objects from the world file and looks up their models and textures in local PBOs. Missing materials may use a flat color. The viewport uses software rasterization with an SDL presentation backend. Lighting and shadows are approximate. Animated units and the game simulation are outside the preview.
+At close range the editor reads static objects from the world file and looks up their models and textures in local PBOs. Missing materials may use a flat color. The viewport uses software rasterization with an SDL presentation backend. Lighting and shadows are approximate. Installed CfgVehicles entries supply static character and vehicle models. Uniforms with a head proxy use a generic face. The preview does not animate characters, resolve their complete loadouts or run the game simulation.
 
 ## Editing a scenario
 
@@ -83,7 +83,7 @@ Select a group member and press Shift+P. Pick a group, add stops on the map, the
 
 Use Enter to search nested fields, including arrays and inventory. Structural IDs and position fields are protected. Use the inspector for coordinates. Review names, player slots, references and initialization code after duplicating an entity. Undo covers moves and placements. Export a copy before making larger attribute or environment changes.
 
-Open the visual SQF editor from Edit. Add steps, choose their execution context and review the generated source. Export creates a new script beside the mission. Nothing invokes it automatically.
+Open the visual SQF editor from Edit. Add nodes from the left column. Drag the canvas to pan. Drag a node to change its position or connect an output to another node to change the execution order. Auto layout restores spacing. Choose clients, server or all machines and review the generated source. The graph currently supports one ordered chain of up to 128 nodes. Export creates a new script beside the mission. Nothing invokes it automatically.
 
 ## Terrain brushes
 

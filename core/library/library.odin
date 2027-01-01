@@ -24,6 +24,8 @@ Record :: struct {
 }
 
 Index :: struct {
+	classes:  map[string]int,
+	paths:    [dynamic]string,
 	archives: [dynamic]Archive,
 	prefixes: map[string]int,
 	models:   map[string]Record,
@@ -31,6 +33,10 @@ Index :: struct {
 }
 
 destroy :: proc(index: ^Index) {
+	for key in index.classes {delete(key)}
+	delete(index.classes)
+	for path in index.paths {delete(path)}
+	delete(index.paths)
 	for a in index.archives {delete(a.path)}
 	delete(index.archives)
 	for key in index.prefixes {delete(key)}
