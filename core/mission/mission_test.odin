@@ -3,6 +3,18 @@ package mission
 
 import "core:testing"
 
+@(test)
+multiline_expression :: proc(t: ^testing.T) {
+	expr :: `expression="first" \n "second" \n ""; `
+	text, err := move_waypoint(SAMPLE + expr, 42, {12, 1, 30})
+	testing.expect_value(t, err, .None)
+	if err != .None {return}
+	defer delete(text)
+	testing.expect_value(t, text, HEAD + "12, /* preserve */ 1.00,30" + TAIL + expr)
+	testing.expect_value(t, validate(SAMPLE + `expression="first" \n ;`), .Syntax)
+	testing.expect_value(t, validate(SAMPLE + `expression="first" \n 3;`), .Syntax)
+}
+
 HEAD ::
 	"\xEF\xBB\xBFversion=54;\r\n" +
 	`class Mission {

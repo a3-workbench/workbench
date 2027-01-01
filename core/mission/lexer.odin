@@ -55,6 +55,12 @@ advance :: proc(p: ^Parser) {
 		case '#':
 			p.err = .Unsupported
 			return
+		case '\\':
+			if p.at == len(s) || s[p.at] != 'n' {
+				p.err = .Syntax
+				return
+			}
+			p.at += 1
 		case '{', '}', '[', ']', '=', ';', ',':
 		case:
 			if letter(c) {

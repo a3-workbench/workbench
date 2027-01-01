@@ -98,6 +98,14 @@ value :: proc(p: ^Parser, depth: int) {
 	text := p.token.text
 	if text != "" && text[0] == '"' {
 		advance(p)
+		// Eden splits multiline expressions into strings joined by a literal \n.
+		for accept(p, `\n`) {
+			if p.token.text == "" || p.token.text[0] != '"' {
+				p.err = .Syntax
+				return
+			}
+			advance(p)
+		}
 	} else if _, ok := number(text); ok {
 		advance(p)
 	} else if p.err == .None {
