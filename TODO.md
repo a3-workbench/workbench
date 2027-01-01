@@ -57,9 +57,12 @@ The first public release requires a complete mission workflow on installed world
 
 ## 8. Release qualification [#10](https://github.com/a3-workbench/workbench/issues/10)
 
+- [ ] Resolve permissions for external rendering of installed game assets, format readers and publication of editor screenshots with Bohemia or qualified counsel. Review [notices](LEGAL.md), corresponding source and third-party licenses before release.
+
 - [x] Build and checksum Linux and Windows portable archives, AppImage, Flatpak and NSIS. Compare extracted Flatpak and NSIS executables with the builds. Run software smoke tests under X11 and Wayland.
 - [x] [Install the Windows build in a disposable Proton prefix](scripts/verify-nsis.sh), compare payloads, check shortcuts, run the editor, reinstall and remove it while retaining a local file.
-- [ ] Install in clean profiles. Mount with FUSE 3. Verify desktop entries, tray, portal permissions, Steam launch, native Windows upgrade, uninstall and portable settings. Test signing and recovery.
+- [x] [Mount the AppImage via FUSE](scripts/verify-linux-packages.sh) and run mission and texture smoke tests. Verify the Flatpak can read the selected mission, cannot write it and cannot read its private sibling.
+- [ ] Install in clean profiles. Verify desktop entries, tray, portal permissions, Steam launch, native Windows upgrade, uninstall and portable settings. Test signing and recovery.
 - [ ] Refresh four WebP screenshots after release qualification. Publish the single-file GitHub Pages site last.
 
 ## After release [#11](https://github.com/a3-workbench/workbench/issues/11)

@@ -114,3 +114,7 @@ bash scripts/verify-nsis.sh "/path/to/Proton - Experimental/files"
 ```
 
 The test compares the installed files with the portable ZIP, checks the Desktop and Start Menu shortcuts, creates and edits a mission, exercises the texture and dialog tools, reinstalls the same version and uninstalls. A local file must survive removal. The native Windows CI job also checks the uninstall registry entry. Verify upgrades from the previous released version separately.
+
+### Linux packages
+
+After `make package`, run `bash scripts/verify-linux-packages.sh` on a Linux host with FUSE 3, Flatpak and the system Freedesktop 26.08 runtime. The test mounts the AppImage, installs the Flatpak in a temporary user directory and compares both copies of `LEGAL.md` with the repository. It exercises the editor with a synthetic mission and texture. The Flatpak must be able to read the selected mission without writing to it or reading a sibling directory. This test uses explicit filesystem permissions. Check the desktop portal and file picker separately.
