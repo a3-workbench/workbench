@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=A3 Workbench
+Comment=Edit Arma 3 missions and assets
+Exec=a3-workbench %f
+Icon=io.github.a3_workbench.Workbench
+Terminal=false
+Type=Application
+Categories=Development;IDE;
+StartupNotify=true

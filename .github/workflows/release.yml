@@ -83,7 +83,7 @@ jobs:
           for platform in linux windows; do
             unzip -tq "a3-workbench-$platform-x86_64.zip"
           done
-          sha256sum a3-workbench-{linux,windows}-x86_64.zip > SHA256SUMS
+          sha256sum a3-workbench-{linux,windows}-x86_64.zip a3-workbench-linux-x86_64.{AppImage,flatpak} a3-workbench-windows-x86_64-setup.exe > SHA256SUMS
           sha256sum -c SHA256SUMS
       - name: Sign SLSA build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -123,7 +123,7 @@ jobs:
         working-directory: assets
         run: |
           set -euo pipefail
-          files=(SHA256SUMS a3-workbench-{linux,windows}-x86_64.zip)
+          files=(SHA256SUMS a3-workbench-{linux,windows}-x86_64.zip a3-workbench-linux-x86_64.{AppImage,flatpak} a3-workbench-windows-x86_64-setup.exe)
           sha256sum -c SHA256SUMS
           for file in "${files[@]}"; do
             gh attestation verify "$file" --repo "$GH_REPO" --source-digest "$GITHUB_SHA"

@@ -42,3 +42,11 @@ isolated Windows machine and run these commands from that directory.
 
 Keep the SDL library beside the desktop executable. Use the packaged
 `--smoke-test` argument to render one frame and close automatically.
+
+## Installers
+
+Run `make package` on x86-64 Linux with rootless Podman. The build produces two portable ZIP archives, a per-user NSIS installer, a Type 2 AppImage and a Flatpak bundle. Check the files with `cd dist && sha256sum -c SHA256SUMS`.
+
+For the AppImage, grant execute permission and run the file. If the host cannot mount it through FUSE, use `--appimage-extract-and-run`. The Flatpak needs the Freedesktop 26.08 runtime. Install it with `flatpak install --user ./a3-workbench-linux-x86_64.flatpak` and start `flatpak run io.github.a3_workbench.Workbench`. Use the folder picker to grant access to project and game directories. Permissions from a single-file picker may cover only that file.
+
+On Windows, install under your own user account or extract the portable ZIP. Keep the executable, SDL library and HEMTT together. Local builds are unsigned.

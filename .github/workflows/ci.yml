@@ -51,10 +51,12 @@ jobs:
         run: make dast
       - name: Package and check archive
         run: python3 ci/package.py ${{ matrix.target }}
+      - name: Build platform installers in Podman
+        run: bash scripts/installers.sh ${{ matrix.target }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.target }}
-          path: dist/a3-workbench-*.zip
+          path: dist/a3-workbench-*
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
