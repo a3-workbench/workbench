@@ -20,6 +20,12 @@ main :: proc() {
 	if len(os.args) == 8 && os.args[1] == "move-waypoint" {
 		os.exit(move_waypoint(os.args[2:]))
 	}
+	if len(os.args) == 3 && os.args[1] == "entities" {
+		os.exit(list_entities(os.args[2]))
+	}
+	if len(os.args) == 8 && os.args[1] == "move-entity" {
+		os.exit(move_entity(os.args[2:]))
+	}
 	if len(os.args) == 3 && os.args[1] == "list" {
 		index, err := pbo.open(os.args[2])
 		if err != "" {
@@ -41,6 +47,8 @@ main :: proc() {
 	}
 	fmt.println("Usage: a3wb inspect <directory>")
 	fmt.println("       a3wb inspect <mission.sqm>")
+	fmt.println("       a3wb entities <mission.sqm>")
+	fmt.println("       a3wb move-entity <mission.sqm> <id> <east> <elevation> <north> <new.sqm>")
 	fmt.println("       a3wb texture <source> <new.png|new.paa> [options]")
 	fmt.println("       a3wb model <source.obj|source.fbx> <new.p3d> [options]")
 	fmt.println("       a3wb check <project>")

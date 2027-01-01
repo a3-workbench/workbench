@@ -22,6 +22,7 @@ Reader :: struct {
 	budget:   int,
 	summary:  Summary,
 	entities: ^[dynamic]Entity,
+	edit:     ^Edit,
 }
 
 octet :: proc(r: ^Reader) -> u8 {

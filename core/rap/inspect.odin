@@ -49,7 +49,7 @@ scalar :: proc(r: ^Reader, scope: Scope, item: ^Item) {
 		item.entity.kind = text(r)
 		if item.entity.kind == "Waypoint" {r.summary.waypoints += 1}
 		r.summary.entities += 1
-	} else if scope == .Item && r.entities != nil {
+	} else if scope == .Item && (r.entities != nil || r.edit != nil) {
 		map_scalar(r, item, name, kind)
 	} else {
 		skip_value(r, kind, 0)
@@ -124,7 +124,13 @@ body :: proc(r: ^Reader, scope: Scope, depth: int, parent: ^Item = nil) {
 		if r.err != .None {return}
 	}
 	if end != r.at {r.err = .Malformed}
-	if r.err == .None && scope == .Item && item.positioned {append(r.entities, item.entity)}
+	if r.err == .None && scope == .Item && item.positioned {
+		if r.edit != nil {
+			r.err = patch_position(r.edit, item)
+		} else {
+			append(r.entities, item.entity)
+		}
+	}
 }
 
 // Read-only structural inspection of Eden version 54 with an empty enum table.
@@ -132,7 +138,7 @@ inspect :: proc(source: string) -> (Summary, Error) {
 	return parse(source, nil)
 }
 
-parse :: proc(source: string, entities: ^[dynamic]Entity) -> (Summary, Error) {
+parse :: proc(source: string, entities: ^[dynamic]Entity, edit: ^Edit = nil) -> (Summary, Error) {
 	if len(source) > 64 * 1024 * 1024 {return {}, .Limit}
 	if len(source) < 20 {return {}, .Truncated}
 	if source[:12] != "\x00raP\x00\x00\x00\x00\x08\x00\x00\x00" {return {}, .Unsupported}
@@ -141,6 +147,7 @@ parse :: proc(source: string, entities: ^[dynamic]Entity) -> (Summary, Error) {
 		at       = 12,
 		budget   = 1_000_000,
 		entities = entities,
+		edit     = edit,
 	}
 	end := word(&r)
 	if end > len(source) - 4 {return {}, .Truncated}

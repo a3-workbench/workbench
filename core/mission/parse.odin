@@ -24,6 +24,7 @@ Parser :: struct {
 	target:   int,
 	result:   [3]Token,
 	entities: ^[dynamic]Entity,
+	spans:    ^[dynamic]Position_Span,
 }
 
 Scope :: enum {
@@ -40,6 +41,7 @@ Item :: struct {
 	kind:        Token,
 	object_type: string,
 	position:    [3]Token,
+	span:        int,
 }
 
 Entity :: struct {
@@ -110,6 +112,7 @@ finish_item :: proc(p: ^Parser, item: Item) {
 		position[i] = v
 	}
 	if p.entities != nil {
+		if p.spans != nil {p.spans^[item.span].entity = len(p.entities^)}
 		kind := item.kind.text
 		append(p.entities, Entity{id, kind[1:len(kind) - 1], item.object_type, position})
 		return
@@ -171,6 +174,15 @@ property :: proc(p: ^Parser, item: ^Item, key: string, depth: int) {
 			advance(p)
 		}
 		expect(p, "}")
+		if p.spans != nil && p.err == .None {
+			span: Position_Span
+			for token, i in item.position {
+				span.start[i] = token.start
+				span.size[i] = u8(len(token.text))
+			}
+			item.span = len(p.spans^)
+			append(p.spans, span)
+		}
 	} else {
 		if array != (p.token.text == "{") {
 			p.err = .Syntax
@@ -221,7 +233,15 @@ parse_block :: proc(p: ^Parser, scope: Scope, depth: int, parent: ^Item = nil) {
 	if p.err == .None && scope == .Item {finish_item(p, item)}
 }
 
-parse :: proc(source: string, id: int, entities: ^[dynamic]Entity = nil) -> ([3]Token, Error) {
+parse :: proc(
+	source: string,
+	id: int,
+	entities: ^[dynamic]Entity = nil,
+	spans: ^[dynamic]Position_Span = nil,
+) -> (
+	[3]Token,
+	Error,
+) {
 	if strings.index_byte(source, 0) >= 0 || !utf8.valid_string(source) {
 		return {}, .Unsupported
 	}
@@ -229,6 +249,7 @@ parse :: proc(source: string, id: int, entities: ^[dynamic]Entity = nil) -> ([3]
 		source   = source,
 		target   = id,
 		entities = entities,
+		spans    = spans,
 	}
 	defer delete(p.ids)
 	if strings.has_prefix(source, "\xEF\xBB\xBF") {p.at = 3}

@@ -10,6 +10,7 @@ Entity :: struct {
 Item :: struct {
 	entity:                            Entity,
 	seen_type, seen_class, positioned: bool,
+	position_offset:                   int,
 }
 
 // Only positioned entities are returned, including children of groups and layers.
@@ -52,7 +53,9 @@ map_scalar :: proc(r: ^Reader, item: ^Item, name: string, kind: u8) {
 
 array_property :: proc(r: ^Reader, scope: Scope, item, parent: ^Item) {
 	name := text(r)
-	if r.entities == nil || name != "position" || (scope != .Item && scope != .Position_Info) {
+	if (r.entities == nil && r.edit == nil) ||
+	   name != "position" ||
+	   (scope != .Item && scope != .Position_Info) {
 		skip_value(r, 3, 0)
 		return
 	}
@@ -63,6 +66,7 @@ array_property :: proc(r: ^Reader, scope: Scope, item, parent: ^Item) {
 		r.err = .Malformed
 		return
 	}
+	target.position_offset = r.at
 	for &value in target.entity.position {
 		kind := octet(r)
 		if r.err != .None {return}
