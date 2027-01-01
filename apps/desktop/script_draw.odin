@@ -6,49 +6,53 @@ import "core:fmt"
 import sdl "vendor:sdl3"
 
 Script_Layout :: struct {
-	box, close, audience, steps, preview, editor, filename, copy, save: Region,
-	buttons:                                                            [sqf.Kind]Region,
-	arrange:                                                            [3]Region,
-	rows:                                                               int,
+	box, close, audience, reset, focus, steps, preview, editor, filename, copy, save: Region,
+	buttons:                                                                          [sqf.Kind]Region,
+	arrange:                                                                          [3]Region,
+	rows:                                                                             int,
 }
 
 script_layout :: proc(w, h: int) -> Script_Layout {
 	g: Script_Layout
-	width := clamp(w - 32, 480, 950)
-	g.rows = clamp((h - 377) / 32, 1, 13)
-	height := 337 + g.rows * 32
+	width, height := clamp(w - 48, 580, 1232), clamp(h - 54, 394, 780)
 	x, y := (w - width) / 2, (h - height) / 2
 	g.box = {x, y, width, height}
-	g.close = {x + width - 45, y + 8, 32, 32}
-	g.audience = {x + width - 190, y + 8, 136, 32}
+	g.rows = 8
+	g.close = {x + width - 44, y + 10, 32, 32}
+	g.audience = {x + width - 195, y + 10, 138, 32}
+	side := clamp(width / 7, 112, 166)
+	right := clamp(width * 28 / 100, 218, 340)
+	cat := clamp((height - 215) / 10, 18, 38)
 	for &b, i in g.buttons {
-		bw := (width - 32) / 5
-		b = {x + 16 + int(i) % 5 * bw, y + 51 + 34 * (int(i) / 5), bw - 3, 30}
+		gap := 34 if i >= .Hour else (17 if i >= .Wait else 0)
+		b = {x + 10, y + 98 + int(i) * cat + gap, side - 16, cat - 2}
 	}
-	left := (width - 48) * 44 / 100
-	g.steps = {x + 16, y + 166, left, 32 * g.rows}
-	g.preview = {x + 32 + left, y + 166, width - 48 - left, g.steps.h + 82}
+	g.steps = {x + side + 4, y + 52, width - side - right - 8, height - 133}
+	rx := x + width - right
+	g.editor = {rx + 12, y + 126, right - 26, 34}
 	g.arrange = {
-		{x + left - 114, y + 129, 36, 29},
-		{x + left - 75, y + 129, 56, 29},
-		{x + left - 16, y + 129, 32, 29},
+		{rx + 12, y + 172, 76, 30},
+		{rx + 91, y + 172, 76, 30},
+		{rx + right - 46, y + 172, 32, 30},
 	}
-	g.editor = {x + 16, y + height - 127, left, 36}
-	g.filename = {x + 16, y + height - 68, width - 254, 32}
-	g.copy = {x + width - 230, y + height - 68, 96, 32}
-	g.save = {x + width - 128, y + height - 68, 112, 32}
+	g.preview = {rx + 12, y + 252, right - 26, height - 345}
+	g.reset = {x + side + 16, y + 10, 96, 32}
+	g.focus = {g.reset.x + 99, y + 10, 83, 32}
+	g.filename = {x + 16, y + height - 69, width - 254, 32}
+	g.copy = {x + width - 230, y + height - 69, 96, 32}
+	g.save = {x + width - 128, y + height - 69, 112, 32}
 	return g
 }
 
 script_click :: proc(v: ^Preview, s: ^Script_View, g: Script_Layout) {
 	for b, kind in g.buttons {
-		if inside(b) {script_add(s, kind); s.scroll = max(0, len(s.blocks) - g.rows); return}
+		if inside(b) {script_add(s, kind); reveal_node(s, g); return}
 	}
 	for b, i in g.arrange {
 		if inside(b) {
 			delta := [3]int{-1, 1, 0}
 			script_reorder(s, delta[i])
-			s.scroll = clamp(s.scroll, max(0, s.row - g.rows + 1), s.row)
+			reveal_node(s, g)
 			return
 		}
 	}
@@ -60,8 +64,13 @@ script_click :: proc(v: ^Preview, s: ^Script_View, g: Script_Layout) {
 	case inside(g.save):
 		script_save(v, s)
 	case inside(g.steps):
-		i := s.scroll + (desk.y - g.steps.y) / 32
-		if i < len(s.blocks) {script_select(s, i)}
+		begin_graph(s, g, desk.x, desk.y, false)
+	case inside(g.reset):
+		s.graph = {}
+		reveal_node(s, g)
+	case inside(g.focus):
+		s.graph.pan = {}
+		reveal_node(s, g)
 	case inside(g.audience):
 		s.audience = sqf.Audience((int(s.audience) + 1) % 3)
 		script_refresh(s)
@@ -111,24 +120,14 @@ script_preview :: proc(r: ^sdl.Renderer, s: ^Script_View, b: Region) {
 	}
 }
 
-script_steps :: proc(r: ^sdl.Renderer, s: ^Script_View, g: Script_Layout) {
-	b := g.steps
-	ui_text(r, b.x, b.y - 31, "Sequence", Soft, true, b.w - 134)
-	for box, i in g.arrange {
-		label := [3]string{"Up", "Down", ""}
-		script_button(r, box, label[i])
-		if i == 2 {icon(r, box.x + 8, box.y + 6, .Trash, Ink)}
-	}
-	dialog_rect(r, b.x, b.y, b.w, b.h, Edge)
-	for i in s.scroll ..< min(len(s.blocks), s.scroll + g.rows) {
-		y := b.y + (i - s.scroll) * 32
-		item := s.blocks[i]
-		if i == s.row || inside({b.x, y, b.w, 32}) {
-			dialog_rect(r, b.x, y, b.w, 32, Chosen if i == s.row else Raised)
-		}
-		ui_text(r, b.x + 10, y + 7, fmt.tprintf("%02d", i + 1), Soft)
-		ui_text(r, b.x + 45, y + 7, script_labels[item.kind], Accent if sqf.valid(item) else Gold)
-		ui_text(r, b.x + 138, y + 7, item.value, Ink, false, b.w - 148)
+script_tools :: proc(r: ^sdl.Renderer, s: ^Script_View, g: Script_Layout) {
+	ui_text(r, g.box.x + 17, g.box.y + 67, "Add node", Soft, true)
+	for b, kind in g.buttons {
+		if inside(b) {dialog_rect(r, b.x, b.y, b.w, b.h, Chosen)}
+		if kind == .Wait || kind == .Hour {dialog_rect(r, b.x, b.y - 9, b.w, 1, Border)}
+		icon(r, b.x + 7, b.y + (b.h - 16) / 2, node_icons[kind], Accent)
+		ui_text(r, b.x + 31, b.y + (b.h - 18) / 2, script_labels[kind], Ink, false, b.w - 34)
+		if inside(b) && b.w > 127 {icon(r, b.x + b.w - 21, b.y + (b.h - 16) / 2, .Plus, Accent)}
 	}
 	if len(s.blocks) == 0 {return}
 	kind := s.blocks[s.row].kind
@@ -141,7 +140,16 @@ script_steps :: proc(r: ^sdl.Renderer, s: ^Script_View, g: Script_Layout) {
 	case .Overcast, .Rain, .Fog:
 		label = "Intensity (0 to 1)"
 	}
-	ui_text(r, b.x, g.editor.y - 25, label, Soft, false, b.w)
+	e := g.editor
+	icon(r, e.x, e.y - 59, node_icons[kind], Accent)
+	ui_text(r, e.x + 26, e.y - 60, script_labels[kind], Ink, true)
+	ui_text(r, e.x + e.w - 70, e.y - 60, fmt.tprintf("%d / %d", s.row + 1, len(s.blocks)), Soft)
+	ui_text(r, e.x, e.y - 25, label, Soft, false, e.w)
+	for box, i in g.arrange {
+		action := [3]string{"Earlier", "Later", ""}
+		script_button(r, box, action[i])
+		if i == 2 {icon(r, box.x + 8, box.y + 6, .Trash, Ink)}
+	}
 }
 
 script_field :: proc(r: ^sdl.Renderer, b: Region, input: ^Attribute_Input, focus: bool) {
@@ -172,17 +180,22 @@ draw_script :: proc(r: ^sdl.Renderer, w, h: int) {
 	dialog_rect(r, b.x, b.y, b.w, b.h, Pane)
 	dialog_rect(r, b.x, b.y, b.w, b.h, Border, true)
 	icon(r, b.x + 16, b.y + 16, .Command, Accent)
-	ui_text(r, b.x + 44, b.y + 15, "SQF sequence", Ink, true)
+	ui_text(r, b.x + 44, b.y + 15, "SQF graph", Ink, true)
 	icon(r, g.close.x + 8, g.close.y + 8, .Cross, Ink)
 	script_button(r, g.audience, script_audiences[s.audience], true)
-	for button, kind in g.buttons {script_button(r, button, script_labels[kind])}
-	script_steps(r, s, g)
+	dialog_rect(r, b.x + 1, b.y + 51, b.w - 2, 1, Border)
+	dialog_rect(r, b.x + 1, b.y + b.h - 81, b.w - 2, 1, Border)
+	script_button(r, g.reset, "Auto layout")
+	script_button(r, g.focus, "Focus")
+	if b.w > 736 {ui_text(r, g.audience.x - 68, g.audience.y + 7, "Run on", Soft)}
+	draw_graph(r, s, g)
+	script_tools(r, s, g)
 	script_preview(r, s, g.preview)
-	script_field(r, g.editor, &s.editor.editor, !s.filename)
+	if len(s.blocks) > 0 {script_field(r, g.editor, &s.editor.editor, !s.filename)}
 	script_field(r, g.filename, &s.name.editor, s.filename)
 	script_button(r, g.copy, "Copy SQF")
 	script_button(r, g.save, "Export", true)
-	label := "Export creates a new file in the mission folder. Run with execVM."
+	label := "Drag nodes to arrange. Drag an output to a node to change order. Export creates a new script in the mission folder."
 	if s.message != "" {label = s.message}
 	ui_text(r, b.x + 16, b.y + b.h - 28, label, Soft, false, b.w - 32)
 }

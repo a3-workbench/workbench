@@ -6,12 +6,13 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Script_View :: struct {
-	visible, filename:        bool,
-	row, scroll, code_scroll: int,
-	blocks:                   [dynamic]sqf.Block,
-	audience:                 sqf.Audience,
-	editor, name:             Attribute_Panel,
-	message, source:          string,
+	graph:             Script_Graph,
+	visible, filename: bool,
+	row, code_scroll:  int,
+	blocks:            [dynamic]sqf.Block,
+	audience:          sqf.Audience,
+	editor, name:      Attribute_Panel,
+	message, source:   string,
 }
 
 script_view: Script_View
@@ -49,6 +50,7 @@ script_open :: proc() -> bool {return script_view.visible}
 
 hide_script :: proc() {
 	if script_open() && desk.window != nil {_ = sdl.StopTextInput(desk.window)}
+	script_view.graph.drag = .None
 	script_view.visible = false
 }
 
@@ -100,6 +102,7 @@ script_select :: proc(s: ^Script_View, index: int) {
 script_add :: proc(s: ^Script_View, kind: sqf.Kind) {
 	if len(s.blocks) >= 128 {s.message = "Sequence limit reached."; return}
 	append(&s.blocks, sqf.Block{kind, strings.clone(script_values[kind])})
+	s.graph.offsets[len(s.blocks) - 1] = {}
 	script_select(s, len(s.blocks) - 1)
 	script_refresh(s)
 }
@@ -109,6 +112,7 @@ script_reorder :: proc(s: ^Script_View, delta: int) {
 	if delta == 0 {
 		delete(s.blocks[s.row].value)
 		ordered_remove(&s.blocks, s.row)
+		for j in s.row ..< len(s.blocks) {s.graph.offsets[j] = s.graph.offsets[j + 1]}
 		script_select(s, s.row)
 	} else {
 		idx := clamp(s.row + delta, 0, len(s.blocks) - 1)
@@ -174,7 +178,7 @@ script_key :: proc(v: ^Preview, s: ^Script_View, k: sdl.KeyboardEvent, g: Script
 		script_edit(s)
 		return
 	}
-	s.scroll = clamp(s.scroll, max(0, s.row - g.rows + 1), s.row)
+	reveal_node(s, g)
 }
 
 script_event :: proc(v: ^Preview, e: ^sdl.Event, x, y: int) -> bool {
@@ -183,20 +187,30 @@ script_event :: proc(v: ^Preview, e: ^sdl.Event, x, y: int) -> bool {
 	g := script_layout(desk.w, desk.h)
 	#partial switch e.type {
 	case .KEY_DOWN:
+		s.graph.drag = .None
 		script_key(v, s, e.key, g)
 	case .TEXT_INPUT:
 		attribute_edit(&s.name if s.filename else &s.editor, string(e.text.text))
 		script_edit(s)
 	case .MOUSE_MOTION:
 		desk.x, desk.y = int(e.motion.x), int(e.motion.y)
+		drag_graph(s, g, desk.x, desk.y)
+	case .MOUSE_BUTTON_UP:
+		if s.graph.drag == .Wire ||
+		   s.graph.drag == .First {connect_node(s, g, int(e.button.x), int(e.button.y))}
+		s.graph.drag = .None
+	case .WINDOW_FOCUS_LOST:
+		s.graph.drag = .None
 	case .MOUSE_BUTTON_DOWN:
 		desk.x, desk.y = int(e.button.x), int(e.button.y)
 		if e.button.button == sdl.BUTTON_LEFT {script_click(v, s, g)}
+		if e.button.button == sdl.BUTTON_MIDDLE &&
+		   inside(g.steps) {begin_graph(s, g, desk.x, desk.y, true)}
 	case .MOUSE_WHEEL:
 		desk.x, desk.y = x, y
 		step := int(e.wheel.y * 3)
 		if inside(g.preview) {s.code_scroll = max(0, s.code_scroll - step)} else {
-			s.scroll = clamp(s.scroll - step, 0, max(0, len(s.blocks) - g.rows))
+			if inside(g.steps) {s.graph.pan.y = clamp(s.graph.pan.y + step * 16, -20000, 20000)}
 		}
 	}
 	return true
