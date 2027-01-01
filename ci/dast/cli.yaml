@@ -26,4 +26,4 @@ http:
         name: help
         part: body
         regex:
-          - '^0:Usage: a3wb inspect <directory>\s*$'
+          - '^0:Usage: a3wb inspect <directory>(\r?\n|$)'

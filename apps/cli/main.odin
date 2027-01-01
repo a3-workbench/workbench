@@ -4,8 +4,24 @@ package main
 import "core:fmt"
 import "core:os"
 import "../../core/workspace"
+import "../../core/pbo"
 
 main :: proc() {
+	if len(os.args) == 8 && os.args[1] == "move-waypoint" {
+		os.exit(move_waypoint(os.args[2:]))
+	}
+	if len(os.args) == 3 && os.args[1] == "list" {
+		index, err := pbo.open(os.args[2])
+		if err != "" {
+			fmt.eprintln("a3wb:", err)
+			os.exit(1)
+		}
+		defer pbo.destroy(&index)
+		for entry in index.entries {
+			fmt.println(entry.name)
+		}
+		return
+	}
 	if len(os.args) == 3 && os.args[1] == "inspect" {
 		kind := workspace.detect(os.args[2])
 		fmt.println(kind)
@@ -13,5 +29,7 @@ main :: proc() {
 		return
 	}
 	fmt.println("Usage: a3wb inspect <directory>")
+	fmt.println("       a3wb list <archive.pbo>")
+	fmt.println("       a3wb move-waypoint <mission.sqm> <id> <east> <height> <north> <new.sqm>")
 	if len(os.args) != 2 || os.args[1] != "--help" {os.exit(2)}
 }

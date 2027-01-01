@@ -4,11 +4,10 @@ package main
 import "core:fmt"
 import "core:os"
 import sdl "vendor:sdl3"
-import "../../core/workspace"
 
 main :: proc() {
 	if !run() {
-		fmt.eprintln("SDL:", sdl.GetError())
+		if len(string(sdl.GetError())) > 0 {fmt.eprintln("SDL:", sdl.GetError())}
 		os.exit(1)
 	}
 }
@@ -24,27 +23,33 @@ run :: proc() -> bool {
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
 
-	smoke := len(os.args) == 2 && os.args[1] == "--smoke-test"
-	message: cstring = "Open a mission or addon by passing its folder on the command line."
-	if len(os.args) == 2 && !smoke {
-		switch workspace.detect(os.args[1]) {
-		case .Mission: message = "Eden mission"
-		case .Addon:   message = "Arma 3 addon"
-		case .HEMTT:   message = "HEMTT project"
-		case .Unknown: message = "No mission or addon found."
-		}
+	view := Preview{zoom = 1, status = "Drop a PAA texture, mission folder or addon here."}
+	defer {
+		if view.texture != nil {sdl.DestroyTexture(view.texture)}
 	}
-
-	// Temporary startup surface for testing SDL before the editor toolkit lands.
+	smoke := len(os.args) >= 2 && os.args[1] == "--smoke-test"
+	if len(os.args) > 1 && !smoke {
+		open_path(&view, renderer, os.args[1])
+	}
+	if smoke && len(os.args) == 3 && !open_path(&view, renderer, os.args[2]) {
+		fmt.eprintln(view.status)
+		return false
+	}
 	for {
-		if !sdl.SetRenderDrawColor(renderer, 29, 32, 36, 255) || !sdl.RenderClear(renderer) ||
-		   !sdl.SetRenderDrawColor(renderer, 225, 228, 233, 255) ||
-		   !sdl.RenderDebugText(renderer, 24, 24, message) || !sdl.RenderPresent(renderer) {
-			return false
-		}
+		if !draw_preview(view, renderer) {return false}
 		if smoke {return true}
+		free_all(context.temp_allocator)
 		event: sdl.Event
 		if !sdl.WaitEvent(&event) {return false}
-		if event.type == .QUIT || event.type == .WINDOW_CLOSE_REQUESTED {return true}
+		#partial switch event.type {
+		case .QUIT, .WINDOW_CLOSE_REQUESTED: return true
+		case .DROP_FILE: open_path(&view, renderer, string(event.drop.data))
+		case .MOUSE_WHEEL:
+			y := event.wheel.y
+			if event.wheel.direction == .FLIPPED {y = -y}
+			view.zoom = clamp(view.zoom * (1 + 0.15 * clamp(y, -3, 3)), 0.1, 32)
+		case .MOUSE_BUTTON_DOWN:
+			if event.button.clicks == 2 {view.zoom = 1}
+		}
 	}
 }

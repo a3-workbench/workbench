@@ -3,6 +3,15 @@
 set -euo pipefail
 mkdir out
 cp /opt/odin/LICENSE out/LICENSE-Odin.txt
+shopt -s globstar nullglob
+for package in core/**/; do
+  sources=("$package"*.odin)
+  if ((${#sources[@]})) && grep -Eq '@\([^)]*\btest\b' "${sources[@]}"; then
+    odin test "${package%/}" -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true
+  fi
+done
+shopt -u globstar nullglob
+
 odin build apps/cli -out:a3wb
 mkdir -p "sample mission.VR" sample/.hemtt addon
 touch "sample mission.VR/mission.sqm" sample/.hemtt/project.toml addon/config.cpp
@@ -13,6 +22,26 @@ status=0
 ./a3wb inspect missing >/dev/null || status=$?
 [[ $status == 1 ]]
 
+# Synthetic PBO with properties, one empty file and a three-byte script.
+{
+  printf '\0sreV'
+  head -c 16 /dev/zero
+  printf 'prefix\0sample\0\0config.cpp'
+  head -c 21 /dev/zero
+  printf 'scripts\\init.sqf'
+  head -c 17 /dev/zero
+  printf '\003'
+  head -c 24 /dev/zero
+  printf '//x'
+} >sample.pbo
+listing=$(./a3wb list sample.pbo)
+[[ $listing == $'config.cpp\nscripts\\init.sqf' ]]
+head -c -1 sample.pbo >truncated.pbo
+status=0
+./a3wb list truncated.pbo >partial.txt 2>diagnostic.txt || status=$?
+[[ $status == 1 && ! -s partial.txt ]]
+grep -q 'truncated PBO payload' diagnostic.txt
+
 if [[ $1 == linux ]]; then
   mv a3wb out/
   cp /usr/lib/x86_64-linux-gnu/libSDL3.so.0 out/
@@ -21,6 +50,7 @@ if [[ $1 == linux ]]; then
   odin build apps/desktop -out:out/a3-workbench -extra-linker-flags:'-Wl,-rpath,\$ORIGIN'
   ldd out/a3-workbench | grep 'SDL3.*out/libSDL3'
   SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software out/a3-workbench --smoke-test
+  bash scripts/smoke.sh
 else
   sdl=/opt/sdl/x86_64-w64-mingw32
   cp "$sdl/bin/SDL3.dll" out/
