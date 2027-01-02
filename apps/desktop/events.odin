@@ -152,10 +152,10 @@ open_document :: proc(v: ^Preview, r: ^sdl.Renderer, path: string) {
 	if rpt_path(path) {open_rpt(path); return}
 	if os.is_file(fmt.tprintf("%s/map_altis.pbo", path)) {
 		load_world(r, path)
-		desk.satellite = altis(v)
+		desk.satellite = island_map(v).size > 0
 		desk.welcome = false
 		v.status =
-			"Loaded Altis" if desk.background != nil else "Could not open the Altis archives."
+			"Loaded game archives" if desk.background != nil else "Could not open the Altis archives."
 		return
 	}
 	if map_dirty(v.scene) || v.texture_dirty || script_dirty() {

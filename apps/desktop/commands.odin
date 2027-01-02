@@ -174,7 +174,8 @@ view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 	case .Map_View:
 		desk.mode = .Map_View
 	case .Relief, .Split:
-		if len(desk.heights) == 0 || !altis(v) {
+		if !altis(v) {v.status = "3D terrain is available for Altis only."; return}
+		if len(desk.heights) == 0 {
 			v.status = "Drop your Arma 3 Addons directory to load Altis terrain."
 			return
 		}
@@ -191,8 +192,8 @@ view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 	case .Grid:
 		desk.grid = !desk.grid
 	case .Satellite:
-		if desk.background == nil || !altis(v) {
-			v.status = "Altis requires a local Arma 3 Addons folder."
+		if island_map(v).atlas == nil {
+			v.status = "No satellite imagery loaded for this world."
 		} else {desk.satellite = !desk.satellite}
 	case .Snap:
 		desk.snap = !desk.snap

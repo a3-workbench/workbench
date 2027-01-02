@@ -70,12 +70,18 @@ a3wb place props.sqm EmptyDetectorAreaR50 1300 21 770 zone.sqm
 Placement needs a version 54 document with a consistent item count,
 numbered items and an ID provider. Edit and save on copies until verified in Eden.
 
-## Altis terrain
+## Installed worlds
 
 Drop your installed Arma 3 `Addons` folder into the mission window or set
 `A3WB_ADDONS` to its absolute path before starting Workbench. Open the
-mission from a directory whose name ends in `.Altis`. Other worlds use
-the coordinate grid.
+mission from a folder ending in `.Altis` or `.Stratis`. Other worlds use the coordinate grid.
+
+Stratis supports the 2D satellite map, minimap and terrain heights. Placing
+an object or waypoint samples the local surface. Over water, placement uses
+sea level while the inspector shows the seabed elevation. The 3D view and
+sculpting tools currently require Altis.
+
+### Altis terrain
 
 The terrain view reads the local satellite texture archives and the elevation
 grid in `map_altis.pbo`. The editor shades water using the elevation data.

@@ -45,7 +45,15 @@ read_le :: proc(data: []u8) -> int {
 // Read just the requested mip level from Altis' DXT1 satellite tiles.
 // The SFFO offsets and byte count must stay inside the same PBO record.
 @(private)
-read_mip :: proc(file: ^os.File, entry: pbo.Entry, lod: int) -> (paa.Image, string) {
+read_mip :: proc(
+	file: ^os.File,
+	entry: pbo.Entry,
+	lod: int,
+	tile_size := TILE_SIZE,
+) -> (
+	paa.Image,
+	string,
+) {
 	header: [116]u8
 	if entry.compressed ||
 	   int(entry.stored_size) < len(header) {return {}, "invalid satellite record"}
@@ -55,10 +63,10 @@ read_mip :: proc(file: ^os.File, entry: pbo.Entry, lod: int) -> (paa.Image, stri
 	   string(header[34:42]) != "GGATSFFO" ||
 	   read_le(header[42:46]) != 64 ||
 	   read_le(header[46:50]) != 112 {
-		return {}, "unsupported Altis satellite header"
+		return {}, "unsupported satellite header"
 	}
 	level := lod
-	side := TILE_SIZE >> uint(lod)
+	side := tile_size >> uint(lod)
 	if read_le(header[112:114]) == 4 && read_le(header[114:]) == 4 {
 		// Some uniform tiles contain only a single 4x4 block.
 		level = 0
@@ -90,8 +98,8 @@ read_mip :: proc(file: ^os.File, entry: pbo.Entry, lod: int) -> (paa.Image, stri
 }
 
 @(private)
-blit :: proc(out, tile: paa.Image, x, y, lod: int) {
-	size := CELL >> uint(lod)
+blit :: proc(out, tile: paa.Image, x, y, lod: int, cell := CELL) {
+	size := cell >> uint(lod)
 	pad := GUTTER >> uint(lod)
 	for row in 0 ..< size {
 		dst := ((y * size + row) * out.width + x * size) * 4
@@ -113,6 +121,8 @@ read_archive :: proc(
 	out: paa.Image,
 	lod: int,
 	only_x, only_y: int,
+	cell := CELL,
+	grid := GRID,
 ) -> (
 	int,
 	string,
@@ -128,15 +138,16 @@ read_archive :: proc(
 	for entry in index.entries {
 		x, y, ok := tile_name(entry.name)
 		if !ok {continue}
+		if x >= grid || y >= grid {return 0, "satellite tile outside world"}
 		if seen[y][x] {return 0, "duplicate satellite tile"}
 		seen[y][x] = true
 		if only_x >= 0 {
 			if x != only_x || y != only_y {continue}
 			x, y = 0, 0
 		}
-		image, reason := read_mip(file, entry, lod)
+		image, reason := read_mip(file, entry, lod, cell + 2 * GUTTER)
 		if reason != "" {return 0, reason}
-		blit(out, image, x, y, lod)
+		blit(out, image, x, y, lod, cell)
 		delete(image.pixels)
 		count += 1
 	}

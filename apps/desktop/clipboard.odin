@@ -54,9 +54,9 @@ paste_entity :: proc(v: ^Preview, offset: bool) {
 	}
 	if desk.snap {p.position.x = snap_position(p.position.x); p.position.z = snap_position(p.position.z)}
 	if abs(p.position.x) > 1e8 || abs(p.position.z) > 1e8 {return}
-	if altis(v) {
-		before, first := on_ground(clip.item.position.x, clip.item.position.z)
-		after, second := on_ground(p.position.x, p.position.z)
+	if has_elevation(v) {
+		before, first := map_elevation(v, clip.item.position.x, clip.item.position.z)
+		after, second := map_elevation(v, p.position.x, p.position.z)
 		if first && second {p.position.y += after - before}
 	}
 	if clip.original {m.duplicates[p.id] = clip.source}

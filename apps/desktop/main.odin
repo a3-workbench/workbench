@@ -81,6 +81,7 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 	if len(os.args) == 1 ||
 	   os.args[1][0:min(len(os.args[1]), 2)] != "--" {addons = configured_addons()}
 	load_world(renderer, addons)
+	defer clear_stratis()
 	defer delete(desk.heights)
 	defer names.destroy(&display_names)
 	defer destroy_previews()

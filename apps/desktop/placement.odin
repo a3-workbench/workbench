@@ -133,10 +133,10 @@ place_pointer :: proc(v: ^Preview, a: Region) -> bool {
 	if desk.snap {pos.x = snap_position(pos.x); pos.z = snap_position(pos.z)}
 	if abs(pos.x) > 1e8 ||
 	   abs(pos.z) > 1e8 {v.status = "Outside the supported map range."; return true}
-	if altis(v) && len(desk.heights) > 0 {
+	if has_elevation(v) {
 		ok: bool
-		pos.y, ok = on_ground(pos.x, pos.z)
-		if !ok {v.status = "Click inside Altis."; return true}
+		pos.y, ok = map_elevation(v, pos.x, pos.z)
+		if !ok {v.status = "Click inside the terrain."; return true}
 	}
 	if !place_at(v, pos) {v.status = "Placement failed."}
 	return true

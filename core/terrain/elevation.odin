@@ -10,6 +10,12 @@ import "core:os"
 HEIGHT_SIDE :: 4096
 HEIGHT_COUNT :: HEIGHT_SIDE * HEIGHT_SIDE
 HEIGHT_STEP :: 7.5
+@(private)
+Height_Grid :: struct {
+	materials, side, cell_bits: int,
+}
+@(private)
+altis_grid :: Height_Grid{1024, 4096, 0x41f00000}
 
 // OPRW 25 stores three 16-way spatial trees before the compressed grids.
 // A set bit denotes a child node, a clear bit a four-byte leaf.
@@ -41,22 +47,22 @@ skip_tree :: proc(data: ^[]u8) -> bool {
 }
 
 @(private)
-height_stream :: proc(data: []u8) -> []u8 {
+height_stream :: proc(data: []u8, spec := altis_grid) -> []u8 {
 	if len(data) < 32 ||
 	   string(data[:4]) != "OPRW" ||
 	   read_le(data[4:8]) != 25 ||
-	   read_le(data[12:16]) != 1024 ||
-	   read_le(data[16:20]) != 1024 ||
-	   read_le(data[20:24]) != HEIGHT_SIDE ||
-	   read_le(data[24:28]) != HEIGHT_SIDE ||
-	   read_le(data[28:32]) != 0x41f00000 {return nil} 	// 30 metre material cells
+	   read_le(data[12:16]) != spec.materials ||
+	   read_le(data[16:20]) != spec.materials ||
+	   read_le(data[20:24]) != spec.side ||
+	   read_le(data[24:28]) != spec.side ||
+	   read_le(data[28:32]) != spec.cell_bits {return nil}
 	rest := data[32:]
 	if !skip_tree(&rest) || !skip_tree(&rest) || len(rest) < 4 {return nil}
 	peaks := read_le(rest[:4])
 	if peaks > (len(rest) - 4) / 12 {return nil}
 	rest = rest[4 + 12 * peaks:]
 	if !skip_tree(&rest) {return nil}
-	scratch := make([]u8, HEIGHT_COUNT)
+	scratch := make([]u8, spec.side * spec.side)
 	defer delete(scratch)
 	for _ in 0 ..< 2 { 	// grass and texture index
 		size := paa.unpack_stream(rest, scratch)
@@ -67,26 +73,26 @@ height_stream :: proc(data: []u8) -> []u8 {
 }
 
 @(private)
-read_heights :: proc(file: ^os.File, entry: pbo.Entry) -> ([]f32, string) {
-	if entry.compressed || entry.stored_size < 32 {return nil, "unsupported Altis WRP record"}
-	// Cap memory regardless of archive size. The Altis elevation stream is
+read_heights :: proc(file: ^os.File, entry: pbo.Entry, spec := altis_grid) -> ([]f32, string) {
+	if entry.compressed || entry.stored_size < 32 {return nil, "unsupported WRP record"}
+	// Cap memory regardless of archive size. The elevation stream is
 	// contained in this prefix. No object or road data is needed.
 	data := make([]u8, min(int(entry.stored_size), 64 << 20))
 	defer delete(data)
 	n, err := os.read_full_at(file, data, entry.offset)
-	if n != len(data) || err != nil {return nil, "cannot read Altis WRP"}
-	stream := height_stream(data)
-	if len(stream) == 0 {return nil, "invalid Altis OPRW terrain"}
-	heights := make([]f32, HEIGHT_COUNT)
+	if n != len(data) || err != nil {return nil, "cannot read WRP"}
+	stream := height_stream(data, spec)
+	if len(stream) == 0 {return nil, "invalid OPRW terrain"}
+	heights := make([]f32, spec.side * spec.side)
 	when ODIN_ENDIAN != .Little {#panic("OPRW heights require a little-endian target")}
 	if paa.unpack_stream(stream, mem.slice_to_bytes(heights)) == 0 {
 		delete(heights)
-		return nil, "invalid Altis elevations"
+		return nil, "invalid elevations"
 	}
 	for height in heights {
 		if !(height >= -12000 && height <= 9000) {
 			delete(heights)
-			return nil, "invalid Altis elevation value"
+			return nil, "invalid elevation value"
 		}
 	}
 	return heights, ""
@@ -110,18 +116,19 @@ load_heights :: proc(addons: string) -> ([]f32, string) {
 
 // Colour the seabed using the actual zero-metre coastline and water depth.
 // Intended for a square north-up overview, never for an individual tile.
-shade_water :: proc(image: paa.Image, heights: []f32) {
+shade_water :: proc(image: paa.Image, heights: []f32, grid := HEIGHT_SIDE) {
 	side := image.width
-	if len(heights) != HEIGHT_COUNT ||
+	if (grid != HEIGHT_SIDE && grid != STRATIS_SIDE) ||
+	   len(heights) != grid * grid ||
 	   side != image.height ||
 	   side <= 0 ||
 	   side > WORLD_SIZE ||
 	   len(image.pixels) != 4 * side * side {return}
 	for y in 0 ..< side {
-		row := min(HEIGHT_SIDE - 1, ((2 * (side - y) - 1) * HEIGHT_SIDE + side) / (2 * side))
+		row := min(grid - 1, ((2 * (side - y) - 1) * grid + side) / (2 * side))
 		for x in 0 ..< side {
-			column := min(HEIGHT_SIDE - 1, ((2 * x + 1) * HEIGHT_SIDE + side) / (2 * side))
-			h := heights[row * HEIGHT_SIDE + column]
+			column := min(grid - 1, ((2 * x + 1) * grid + side) / (2 * side))
+			h := heights[row * grid + column]
 			if !(h < 0) {continue}
 			depth := int(min(-h * 2, 80))
 			at := 4 * (y * side + x)

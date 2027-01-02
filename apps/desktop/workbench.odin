@@ -277,7 +277,7 @@ toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 			icons[i],
 			"",
 			cmd,
-			cmd == .Satellite && desk.satellite && desk.background != nil,
+			cmd == .Satellite && desk.satellite && island_map(v).atlas != nil,
 		)
 		left += 36
 	}

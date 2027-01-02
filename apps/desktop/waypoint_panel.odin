@@ -153,9 +153,9 @@ route_map_click :: proc(v: ^Preview, a: Region) {
 	pos := point_on_map(&v.scene, a)
 	if desk.snap {pos.x = snap_position(pos.x); pos.z = snap_position(pos.z)}
 	if abs(pos.x) > 1e8 || abs(pos.z) > 1e8 {return}
-	if altis(v) && len(desk.heights) > 0 {
+	if has_elevation(v) {
 		ok: bool
-		pos.y, ok = on_ground(pos.x, pos.z)
+		pos.y, ok = map_elevation(v, pos.x, pos.z)
 		if !ok {v.status = "Place the waypoint inside the terrain."; return}
 	}
 	change := mission.Route_Change {
