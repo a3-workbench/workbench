@@ -76,7 +76,7 @@ outline :: proc(r: ^sdl.Renderer, m: ^Mission_Map, w: int) {
 		}
 		p := m.points[i]
 		hover := register({0, y, w - 5, 28}, .Row, i)
-		selected := i == m.selected
+		selected := i == m.selected || m.companions[i]
 		if selected || hover {dialog_rect(r, 0, y, w - 5, 28, Chosen if selected else Raised)}
 		if selected {dialog_rect(r, 0, y, 3, 28, Accent)}
 		if !game_icon(
@@ -115,7 +115,9 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 	m := &v.scene
 	dialog_rect(r, x, 76, w, a.h, Pane)
 	icon(r, x + 14, 89, .Settings, Soft)
-	ui_text(r, x + 40, 87, "Inspector", Ink, true)
+	heading := "Inspector"
+	if len(m.companions) > 0 {heading = fmt.tprintf("%d selected", len(m.companions) + 1)}
+	ui_text(r, x + 40, 87, heading, Ink, true, w - 90)
 	dock_header(r, .Inspector, x, w)
 	dialog_rect(r, x, 114, w, 1, Edge)
 	if m.selected >= 0 {

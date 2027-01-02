@@ -10,6 +10,7 @@ import "core:strings"
 Placed_Model :: struct {
 	entity, slot:     int,
 	position, angles: [3]f32,
+	stance:           mission.Stance,
 }
 
 Mission_Bit :: u32(1 << 31)
@@ -25,9 +26,12 @@ update_placements :: proc(s: ^Scenery, m: ^Mission_Map) {
 		if !found {continue}
 		pos := p.position
 		a := p.angles
+		stance := p.stance
 		if len(m.edits) > 0 {
 			for edit in m.edits {
 				if edit.id != p.id {continue}
+				if edit.path ==
+				   "Attributes/unitPos" {stance, _ = mission.parse_stance(edit.value); continue}
 				v, ok := mission.number(edit.value)
 				if !ok || abs(v) > 1e5 {continue}
 				switch edit.path {
@@ -40,19 +44,20 @@ update_placements :: proc(s: ^Scenery, m: ^Mission_Map) {
 				}
 			}
 		}
+		a.y += p.yaw_delta
 		item := Placed_Model {
 			i,
 			slot,
 			{f32(pos.x), f32(pos.y), f32(pos.z)},
 			{f32(a.x), f32(a.y), f32(a.z)},
+			stance,
 		}
 		ship := &s.data.carrier
 		if ship.enabled && slot == ship.anchor {
 			pose := placement_pose(item)
 			for offset, j in ship.offsets {
 				item.slot = ship.slots[j]
-				item.position =
-					pose[3] + pose[0] * offset.x + pose[1] * offset.y + pose[2] * offset.z
+				item.position = carrier_position(pose, offset)
 				record_placement(s, item, &n)
 			}
 		} else {record_placement(s, item, &n)}
@@ -80,14 +85,25 @@ placed_shape :: proc(s: ^Scenery, item: Placed_Model, depth: f32, budget: int) -
 	if item.slot < 0 || item.slot >= len(paths) {return nil, false}
 	base := len(s.data.world.models) * World_LODs + len(catalogue) + item.slot
 	if base + len(paths) >= len(s.cache) {return nil, false}
-	compact := depth > 80 && s.camera.section != Mission_Bit | u32(item.entity)
+	stride := len(paths)
+	stance := mission.Stance.Auto
+	if item.stance == .Crouch || item.stance == .Prone {
+		if posed, ok := pose_base(
+			s,
+			2 * item.slot + int(item.stance == .Prone),
+			base - item.slot + 2 * stride,
+		); ok {base, stride, stance = posed, 1, item.stance}
+	}
+	compact := placement_coarse(s, item, depth)
 	for pass in 0 ..< 2 {
 		low := compact if pass == 0 else !compact
-		slot := base + (len(paths) if low else 0)
-		candidate := load_shape(s, slot, paths[item.slot], low)
-		if candidate != nil && len(candidate.geometry.faces) <= budget {return candidate, low}
+		slot := base + (stride if low else 0)
+		candidate := load_shape(s, slot, paths[item.slot], low, stance)
+		if candidate != nil && len(candidate.geometry.faces) <= budget {
+			return candidate, low
+		}
 		if pass == 0 && candidate == nil && !s.cache[slot].attempted {
-			other := base + (0 if low else len(paths))
+			other := base + (0 if low else stride)
 			if s.cache[other].bytes == 0 {break}
 		}
 	}
@@ -99,7 +115,9 @@ draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 	visible := make([]Visible_Object, len(s.placements), context.temp_allocator)
 	n := 0
 	for item, i in s.placements {
-		if !visible_sphere(c, item.position, 35) {continue}
+		// Freedom's island extends 49 m above its local anchor.
+		radius := f32(56) if carrier_section(&s.data.carrier, item.slot) else f32(35)
+		if !visible_sphere(c, item.position, radius) {continue}
 		visible[n] = {i32(i), camera_point(c, item.position).z}
 		n += 1
 	}
@@ -113,7 +131,7 @@ draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		pose := placement_pose(item)
 		id := Mission_Bit | u32(item.entity)
 		if shape.body {
-			pose[3] -= pose[1] * shape.foot
+			pose = body_pose(pose, shape, item.stance)
 		} else if shape.foot < -0.01 {
 			h, ok := on_ground(f64(item.position.x), f64(item.position.z))
 			if ok {pose[3].y = ground_contact(item.position.y, f32(h), shape.foot)}
@@ -129,7 +147,7 @@ draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 			)
 			if head != nil && len(head.geometry.faces) <= budget {
 				budget -= len(head.geometry.faces)
-				render_shape(s, c, head, pose, id)
+				render_shape(s, c, head, head_pose(pose, shape, item.stance), id)
 			}
 		}
 	}

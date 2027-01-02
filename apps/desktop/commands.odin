@@ -78,6 +78,12 @@ commands := [?]Entry {
 	{5, .Captures, "Open screenshots", "Shift F12"},
 	{5, .Open_Report, "Follow game report", ""},
 	{5, .Console_View, "Console", "Ctrl J"},
+	{4, .Join_Group, "Group with active unit", "Ctrl G"},
+	{4, .Split_Group, "Ungroup units", "Ctrl Shift G"},
+	{4, .Select_Group, "Select group", "Shift A"},
+	{4, .Toggle_Sync, "Toggle synchronization", "Ctrl I"},
+	{4, .Rotate_Left, "Rotate left 15°", "Shift R"},
+	{4, .Rotate_Right, "Rotate right 15°", "R"},
 	{6, .Palette, "Commands", "Ctrl K"},
 }
 
@@ -155,8 +161,10 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 		desk.search = ""; desk.scroll = 0
 	case .Menu:
 		if old != arg {desk.menu = arg}
+	case .Rotate_Left, .Rotate_Right, .Join_Group, .Split_Group, .Select_Group, .Toggle_Sync:
+		formation_command(v, cmd)
 	case .Row:
-		m.selected = arg
+		select_point(m, arg, sdl.GetModState(), false)
 	case .Help:
 		desk.welcome = true
 	case .Copy_Entity, .Paste_Entity, .Duplicate, .Copy_Position, .Coordinate, .Adjust:

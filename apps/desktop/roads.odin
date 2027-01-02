@@ -8,14 +8,16 @@ import "core:fmt"
 import "core:math"
 
 Road_Layer :: struct {
-	data:  terrain.Roads,
-	paint: [64]paa.Image,
+	airfield: Airfield,
+	data:     terrain.Roads,
+	paint:    [64]paa.Image,
 }
 
 load_road_layer :: proc(d: ^Terrain_Data) {
 	path := d.source.path
 	if path == "" && d.path != "" {path = fmt.tprintf("%s/map_altis.pbo", d.path)}
 	layer := &d.roads
+	index_airfield(d)
 	layer.data = terrain.load_roads(path)
 	for style, i in layer.data.types {
 		if style.texture == "" || style.width <= 0 {continue}
@@ -24,6 +26,7 @@ load_road_layer :: proc(d: ^Terrain_Data) {
 }
 
 free_roads :: proc(layer: ^Road_Layer) {
+	free_airfield(&layer.airfield)
 	for img in layer.paint {delete(img.pixels)}
 	terrain.destroy_roads(&layer.data)
 	layer^ = {}
@@ -40,6 +43,7 @@ paint_roads :: proc(
 	mask: []u8 = nil,
 ) {
 	if layer == nil || img.width <= 0 || img.width != img.height || step <= 0 {return}
+	pave_airfield(&layer.airfield, img, origin, step, mask)
 	budget := 16 << 20
 	for link in layer.data.links {
 		tex := layer.paint[link.kind]

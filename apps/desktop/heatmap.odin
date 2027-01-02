@@ -6,8 +6,9 @@ import "core:math"
 import sdl "vendor:sdl3"
 
 Heat_Options :: struct {
-	enabled:      bool,
-	filter, size: int,
+	enabled, bins: bool,
+	texture:       ^sdl.Texture,
+	filter, size:  int,
 }
 Heat_Result :: struct {
 	peak_center:                      [2]f64,
@@ -31,6 +32,8 @@ heat_command :: proc(m: ^Mission_Map, slot: int) {
 		h.size = (h.size + 1) % len(heat_sizes)
 	case 3:
 		h.enabled = false
+	case 6, 7:
+		h.bins = slot == 7
 	case 5:
 		a := map_area(layout())
 		width := heat_width(map_scale(m, a.w, a.h), h.size)
@@ -102,6 +105,15 @@ draw_heat_cells :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64
 	width := heat_width(scale, desk.heat.size)
 	cells := make(map[Heat_Key]int, context.temp_allocator)
 	summary := heat_counts(m, desk.heat.filter, width, &cells)
+	if !desk.heat.bins && summary.total > 0 && smooth_heat(r, cells, a, m.center, scale, width) {
+		if inside(a) {
+			east := m.center.x + f64(desk.x - a.x - a.w / 2) / scale
+			north := m.center.y - f64(desk.y - a.y - a.h / 2) / scale
+			summary.under_mouse =
+				cells[Heat_Key{int(math.floor(east / f64(width))), int(math.floor(north / f64(width)))}]
+		}
+		return summary
+	}
 	sdl.SetRenderDrawBlendMode(r, sdl.BLENDMODE_BLEND)
 	for k, n in cells {
 		b := heat_region(k, a, m.center, scale, width)
@@ -125,7 +137,7 @@ heat_legend :: proc(r: ^sdl.Renderer, a: Region, h: Heat_Result) {
 		button(r, {x, y, 32, 32}, .Cross, "", .Heatmap, true, true, 3)
 		return
 	}
-	height := 128 if compact else 96
+	height := 160 if compact else 128
 	dialog_rect(r, x, y, w, height, Pane)
 	if register({x, y, w, height}, .Heatmap, 4) {hovered = 0}
 	button(r, {x + w - 32, y, 32, 32}, .Cross, "", .Heatmap, false, true, 3)
@@ -138,7 +150,15 @@ heat_legend :: proc(r: ^sdl.Renderer, a: Region, h: Heat_Result) {
 	ui_text(r, x + 31, y + 7, label, Ink, false, min(96, w - 66))
 	button(r, {bx, by, bw, 32}, .Ruler, "", .Heatmap, false, true, 2)
 	ui_text(r, bx + 31, by + 7, size, Ink, false, bw - 36)
-	y = by + 34
+	y = by + 32
+	for title, i in ([2]string{"Smooth", "Cells"}) {
+		left := x + i * w / 2
+		selected := (i == 1) == desk.heat.bins
+		hover := register({left, y, w / 2, 30}, .Heatmap, 6 + i)
+		dialog_rect(r, left, y, w / 2, 30, Chosen if selected else Raised if hover else Pane)
+		ui_text(r, left + (w / 2 - ui_width(title)) / 2, y + 6, title, Accent if selected else Ink)
+	}
+	y += 34
 	tiers := [5]string{"1", "2–3", "4–7", "8–15", "16+"}
 	if w < 201 {tiers = {"1", "2", "4", "8", "16+"}}
 	for tier, i in tiers {

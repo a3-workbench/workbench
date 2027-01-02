@@ -3,6 +3,7 @@ package main
 
 import "../../core/library"
 import "../../core/mesh"
+import "../../core/mission"
 import "../../core/odol"
 import "../../core/paa"
 import "../../core/raster"
@@ -49,6 +50,7 @@ Scenery :: struct {
 	data:             Terrain_Data,
 	worker:           ^thread.Thread,
 	started:          bool,
+	pose_slots:       map[int]int,
 	cache:            []Shape,
 	bytes, stamp:     int,
 	canvas:           raster.Frame,
@@ -64,7 +66,7 @@ Scenery :: struct {
 Shape :: struct {
 	gpu_mesh:         ^GPU_Mesh,
 	gpu_key:          u64,
-	body:             bool,
+	body, crouched:   bool,
 	foot:             f32,
 	geometry:         mesh.Mesh,
 	materials:        odol.Materials,
@@ -110,7 +112,10 @@ finish_scenery :: proc(s: ^Scenery) {
 	s.worker = nil
 	s.cache = make(
 		[]Shape,
-		len(s.data.world.models) * World_LODs + len(catalogue) + 2 * len(s.data.archive.paths),
+		len(s.data.world.models) * World_LODs +
+		len(catalogue) +
+		2 * len(s.data.archive.paths) +
+		Pose_Capacity,
 	)
 	if s.data.problem != "" {fmt.eprintln(s.data.problem)}
 }
@@ -123,6 +128,7 @@ release_scenery :: proc(s: ^Scenery) {
 	stop_rows(s)
 	finish_scenery(s)
 	for &shape in s.cache {free_shape(s, &shape)}
+	delete(s.pose_slots)
 	delete(s.cache)
 	delete(s.data.sites)
 	free_roads(&s.data.roads)
@@ -201,7 +207,13 @@ evict_shapes :: proc(s: ^Scenery, required: int, publishing := false) -> bool {
 	return true
 }
 
-load_shape :: proc(s: ^Scenery, idx: int, path: string, compact := false) -> ^Shape {
+load_shape :: proc(
+	s: ^Scenery,
+	idx: int,
+	path: string,
+	compact := false,
+	stance: mission.Stance = .Auto,
+) -> ^Shape {
 	shape := &s.cache[idx]
 	if shape.deferred != 0 && shape.deferred == s.stamp {return nil}
 	shape.last = s.stamp
@@ -211,7 +223,7 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string, compact := false) -> ^Sh
 			shape.deferred, shape.denied = s.stamp, s.stamp
 			return nil
 		}
-		request_model(s, idx, path, compact)
+		request_model(s, idx, path, compact, stance)
 		return nil
 	}
 	if !decode_shape(
@@ -222,6 +234,7 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string, compact := false) -> ^Sh
 		len(s.data.world.models) * World_LODs,
 		desk.prefs.texture,
 		compact,
+		stance,
 	) {return nil}
 	if !evict_shapes(s, shape.bytes) {
 		free_shape(s, shape)
@@ -239,6 +252,7 @@ decode_shape :: proc(
 	path: string,
 	world_slots, texture: int,
 	compact: bool,
+	stance: mission.Stance,
 ) -> bool {
 	shape.attempted = true
 	data, ok := library.read_model(&s.data.archive, path)
@@ -250,11 +264,12 @@ decode_shape :: proc(
 		m, valid = odol.parse(data, &shape.materials, compact)
 		if valid && odol.head_proxy(data) {
 			shape.body = true
-			relax_uniform(&m)
 		}
 		if valid && (shape.body || ground_vehicle(path)) {
 			for face in m.faces {for i in face {shape.foot = min(shape.foot, m.vertices[i].y)}}
 		}
+		if shape.body && stance == .Crouch {crouch_uniform(shape, &m)}
+		if shape.body {relax_uniform(&m, stance)}
 	} else {
 		// World transforms use centred vertices even for the finest visual LOD.
 		tier := idx % World_LODs
@@ -263,6 +278,8 @@ decode_shape :: proc(
 	if !valid {odol.destroy_materials(&shape.materials); return false}
 	bytes := cap(m.vertices) * size_of(mesh.Point) + cap(m.faces) * size_of([3]int)
 	shape.geometry = m
+	if strings.has_prefix(path, "a3/boat_f_jets/carrier_01/") &&
+	   len(shape.materials.faces) == len(m.faces) {carrier_deck(shape)}
 	bytes += bind_textures(s, shape, texture)
 	shape.color = shape_color(path)
 

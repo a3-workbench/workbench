@@ -9,8 +9,22 @@ Move :: struct {
 }
 
 // Entity strings borrow the document or the prop catalogue for its lifetime.
+Transform :: struct {
+	index:         int,
+	before, after: mission.Entity,
+}
+
+remember_batch :: proc(h: ^History, edits: []Transform) {
+	if len(edits) == 0 {return}
+	batch := make([]Transform, len(edits))
+	copy(batch, edits)
+	record(h, {action = .Batch, batch = batch, move = {index = batch[0].index}})
+}
+
 Change :: struct {
+	batch:  []Transform,
 	action: enum {
+		Batch,
 		Move,
 		Add,
 		Remove,
@@ -24,6 +38,7 @@ History :: struct {
 }
 
 destroy :: proc(h: ^History) {
+	for change in h.changes {delete(change.batch)}
 	delete(h.changes)
 	h^ = {}
 }
@@ -32,8 +47,10 @@ dirty :: proc(h: History) -> bool {return h.cursor != h.saved}
 
 record :: proc(h: ^History, change: Change) {
 	if h.saved > h.cursor {h.saved = -1}
+	for discarded in h.changes[h.cursor:] {delete(discarded.batch)}
 	resize(&h.changes, h.cursor)
 	if h.cursor == 256 {
+		delete(h.changes[0].batch)
 		copy(h.changes[:255], h.changes[1:])
 		resize(&h.changes, 255)
 		h.cursor -= 1
@@ -65,7 +82,8 @@ step :: proc(h: ^History, points: ^[dynamic]mission.Entity, redo: bool) -> int {
 	edit := h.changes[index]
 	i := edit.move.index
 	h.cursor += 1 if redo else -1
-	if edit.action == .Move {
+	if edit.action ==
+	   .Batch {for t in edit.batch {points[t.index] = t.after if redo else t.before}} else if edit.action == .Move {
 		points[i].position = edit.move.after if redo else edit.move.before
 	} else if (edit.action == .Add) == redo {
 		append(points, edit.entity)

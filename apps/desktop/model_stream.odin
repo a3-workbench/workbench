@@ -2,6 +2,7 @@
 package main
 
 import "../../core/library"
+import "../../core/mission"
 import "base:runtime"
 import "core:strings"
 import "core:thread"
@@ -11,6 +12,7 @@ import "core:thread"
 // on the first frame after completion.
 Model_Request :: struct {
 	slot:    int,
+	stance:  mission.Stance,
 	compact: bool,
 	path:    string,
 	shape:   Shape,
@@ -32,13 +34,20 @@ stop_streams :: proc(s: ^Scenery) {
 	gpu_stop_cover(s)
 }
 
-request_model :: proc(s: ^Scenery, slot: int, path: string, compact := false) {
+request_model :: proc(
+	s: ^Scenery,
+	slot: int,
+	path: string,
+	compact := false,
+	stance: mission.Stance = .Auto,
+) {
 	q := &s.models
 	s.gpu.pending = true
 	s.cache[slot].deferred = s.stamp
 	if q.worker != nil || q.count == len(q.jobs) {return}
 	q.jobs[q.count] = {
 		slot    = slot,
+		stance  = stance,
 		compact = compact,
 		path    = strings.clone(path),
 	}
@@ -76,6 +85,7 @@ read_models :: proc(q: ^Model_Stream) {
 			q.world_slots,
 			q.texture,
 			job.compact,
+			job.stance,
 		) {
 			bytes += job.shape.bytes
 			if bytes + scratch.bytes >= 4 << 20 {break}

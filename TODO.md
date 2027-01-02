@@ -11,6 +11,8 @@ The first public release requires a complete mission workflow on installed world
 
 - [x] Load local Altis terrain, model geometry and game icons. Measure cold, stationary and orbit frames with picking checks.
 - [x] Build a local PBO with HEMTT and start a generated single-player scenario via Steam on Proton. Verify player locality, addon detection and simulation progress in the game report.
+- [x] [Round-trip a formation](apps/desktop/formation_test.odin) with rotation, grouping and synchronization. Check cancellation and undo.
+- [ ] Verify [stances and connections](docs/mission.md#formations-and-connections) in Eden. Add binary regrouping and animated weapon poses.
 - [ ] Compare three surveyed landmarks, material orientation and heights with Eden. Exercise a binary and text waypoint round trip in Eden, including links, nested layers and unknown fields.
 - [x] Exercise [detached panel selection and close](apps/desktop/docks_test.odin) on X11 and Wayland. Verify the camera responds to minimap jumps with either panel detached.
 - [ ] Verify detached views, Steam library access and report access under Flatpak. Verify real clients and a dedicated server in an isolated test network.

@@ -68,3 +68,49 @@ record_placement :: proc(s: ^Scenery, item: Placed_Model, n: ^int) {
 	   ) {append(&s.placements, item); s.ready = false} else if s.placements[n^] != item {s.placements[n^] = item; s.ready = false}
 	n^ += 1
 }
+
+// Keep all sections on the same LOD. At the usual framing distance a
+// 380 m deck still spans the window, unlike a single infantry model.
+carrier_section :: proc(ship: ^Carrier, slot: int) -> bool {
+	return ship.enabled && slot >= ship.slots[0] && slot <= ship.slots[len(ship.slots) - 1]
+}
+
+carrier_position :: proc(pose: Placement, offset: [3]f32) -> [3]f32 {
+	return pose[3] + pose[0] * offset.x + pose[1] * offset.y + pose[2] * offset.z
+}
+
+placement_coarse :: proc(s: ^Scenery, item: Placed_Model, depth: f32) -> bool {
+	if s.camera.section == Mission_Bit | u32(item.entity) {return false}
+	if carrier_section(&s.data.carrier, item.slot) {return s.camera.distance > 1200}
+	return depth > 80
+}
+
+// Wide deck triangles span up to 45 m. A single mask sample across that
+// distance produces conspicuous diagonal patches. Keep the base tarmac
+// continuous across sections until the renderer blends masks per pixel.
+carrier_deck :: proc(shape: ^Shape) {
+	m := &shape.materials
+	for &layer in m.layers {
+		if strings.has_suffix(layer.mask, "carrier_01_tarmac_01_mask.paa") {
+			delete(layer.mask)
+			layer.mask = ""
+		}
+	}
+	for slot, i in m.paths {
+		if !carrier_decal(slot) {continue}
+		// The game offsets decals in the depth pass. The source geometry
+		// clears the deck by under 1 mm, below depth precision from above.
+		raised := make([]bool, len(shape.geometry.vertices))
+		defer delete(raised)
+		for material, j in m.faces {
+			if material != i {continue}
+			for k in shape.geometry.faces[j] {
+				if !raised[k] {shape.geometry.vertices[k].y += 0.035; raised[k] = true}
+			}
+		}
+	}
+}
+
+carrier_decal :: proc(path: string) -> bool {
+	return strings.has_suffix(path, "carrier_01_tarmacdecals_01_co.paa")
+}

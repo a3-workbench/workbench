@@ -13,6 +13,8 @@ import "core:thread"
 // buffer. Only the render thread publishes completed windows. Moving the
 // camera during a job coalesces requests to the latest position.
 GPU_Cover_Stream :: struct {
+	apron:                   [96][96]bool,
+	patch_ready, has_apron:  bool,
 	roads:                   ^Road_Layer,
 	paved:                   []u8,
 	worker:                  ^thread.Thread,
@@ -89,6 +91,7 @@ gpu_load_cover :: proc(j: ^GPU_Cover_Stream) {
 		delete(j.paved)
 		j.paved = make([]u8, n * n)
 	} else {for &v in j.paved {v = 0}}
+	if j.has_apron {paint_apron(j)}
 	paint_roads(j.roads, j.image, j.center - [2]f64{48, 48}, 96 / f64(n), j.paved)
 	j.baked = true
 }
@@ -149,7 +152,14 @@ gpu_cover :: proc(s: ^Scenery, c: ^Relief_Camera) -> bool {
 		j.storage = context.allocator
 		j.load_definitions = !s.cover.initialized
 	}
-	if !j.ready || center != j.center || j.quality != desk.prefs.texture {
+	delta := center - s.patch.origin
+	span := f64(s.patch.image.width) * s.patch.metres
+	ready := min(delta.x, delta.y) >= 48 && max(delta.x, delta.y) + 48 <= span
+	if !j.ready ||
+	   center != j.center ||
+	   j.quality != desk.prefs.texture ||
+	   (ready && !j.patch_ready && len(j.roads.airfield.aprons) > 0) {
+		j.patch_ready = ready
 		j.center, j.quality = center, desk.prefs.texture
 		j.baked = false
 		w := &s.cover.window
@@ -160,6 +170,7 @@ gpu_cover :: proc(s: ^Scenery, c: ^Relief_Camera) -> bool {
 			}
 			if key == w.key {j.borrowed = w}
 		}
+		j.has_apron = read_apron(j, &s.patch)
 		j.worker = thread.create_and_start_with_poly_data(j, gpu_load_cover)
 		s.gpu.pending = true
 	}

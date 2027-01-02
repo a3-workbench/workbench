@@ -143,6 +143,7 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 		   desk.typing != .Palette {desk.scroll = max(0, desk.scroll - int(e.wheel.y * 3)); return}
 	}
 	if desk.settings || environment_open {return}
+	if v.scene.dragging && e.type == .MOUSE_MOTION {defer follow_drag(&v.scene)}
 	if v.scene.from_camera {camera_drag(&v.scene, e, camera_area(a)); return}
 	if desk.typing == .Props || desk.typing == .Palette || desk.menu != 0 || desk.welcome {return}
 	if !v.scene.dragging && !v.scene.pan && camera_event(v, e, camera_area(a)) {return}

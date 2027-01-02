@@ -9,6 +9,9 @@ Waypoint_Values :: [4]string
 // Group ownership follows the enclosing Entities class, never spatial proximity.
 // Node strings borrow the mission snapshot. The caller owns the dynamic array.
 Route_Node :: struct {
+	start, end:                                   int,
+	item_name, flags:                             Token,
+	side:                                         string,
 	id, parent:                                   int,
 	kind:                                         string,
 	values:                                       Waypoint_Values,
@@ -95,15 +98,22 @@ route_text_body :: proc(p: ^Parser, scope: Scope, parent: int, nodes: ^[dynamic]
 		append(nodes, Route_Node{parent = parent, id = -1})
 	}
 	for p.err == .None && p.token.text != "" && p.token.text != "}" {
+		start := p.token.start
 		is_class := accept(p, "class")
+		name := p.token
 		key := p.token.text
 		advance(p)
 		if is_class {
 			expect(p, "{")
 			child := child_scope(p, scope, key)
+			index := len(nodes^)
 			if child ==
 			   .Other {parse_block(p, .Other, 1)} else {route_text_body(p, child, owner, nodes)}
 			expect(p, "}")
+			if child == .Item && p.err == .None {
+				n := &nodes^[index]
+				n.start, n.end, n.item_name = start, p.at, name
+			}
 		} else {
 			if accept(p, "[") {expect(p, "]")}
 			expect(p, "=")
@@ -116,10 +126,12 @@ route_text_body :: proc(p: ^Parser, scope: Scope, parent: int, nodes: ^[dynamic]
 			}
 			if scope == .Item {
 				node := &nodes^[owner]
+				if key == "flags" {node.flags = t}
 				if key == "id" {node.id, _ = decimal(t.text)}
 				if len(t.text) > 1 && t.text[0] == '"' {
 					t.text = t.text[1:len(t.text) - 1]
 					t.start += 1
+					if key == "side" {node.side = t.text}
 					if key == "dataType" {node.kind = t.text}
 					if !route_field(node, key, t) {p.err = .Duplicate; return}
 				}

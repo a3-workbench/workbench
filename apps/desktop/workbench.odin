@@ -22,6 +22,12 @@ Region :: struct {
 }
 Command :: enum {
 	None,
+	Rotate_Left,
+	Rotate_Right,
+	Join_Group,
+	Split_Group,
+	Select_Group,
+	Toggle_Sync,
 	Capture,
 	Captures,
 	Console_View,

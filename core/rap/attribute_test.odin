@@ -35,3 +35,42 @@ attribute_pointer_growth :: proc(t: ^testing.T) {
 	}
 	testing.expect(t, strings.contains(c, "note\x00untouched\x00"))
 }
+
+@(test)
+binary_stance :: proc(t: ^testing.T) {
+	props := [1]Entity {
+		{id = 20, kind = "Object", object_type = "B_Soldier_F", position = {2, 3, 4}},
+	}
+	source, err := append_props(PROP_NESTED, props[:])
+	defer delete(source)
+	testing.expect(t, err == .None)
+	first, ok := set_attribute(source, 20, "Attributes/unitPos", "middle")
+	defer delete(first)
+	second, valid := set_attribute(first, 20, "Attributes/unitPos", "down")
+	defer delete(second)
+	points, status := map_entities(second)
+	defer delete(points)
+	testing.expect(t, ok && valid && status == .None && len(points) == 2)
+	if len(points) ==
+	   2 {testing.expect(t, points[1].stance == .Prone && points[1].position == props[0].position)}
+	testing.expect(t, strings.contains(second, "note\x00untouched\x00"))
+}
+
+@(test)
+insert_rotation :: proc(t: ^testing.T) {
+	props := [1]Entity{{id = 20, kind = "Object", object_type = "Small", position = {0, 1, 2}}}
+	source, err := append_props(PROP_NESTED, props[:])
+	defer delete(source)
+	testing.expect(t, err == .None)
+	a, ok := set_attribute(source, 20, "PositionInfo/angles[1]", "1.5")
+	defer delete(a)
+	testing.expect(t, ok)
+	b, changed := set_attribute(a, 20, "PositionInfo/angles[1]", "0.5")
+	defer delete(b)
+	points, status := map_entities(b)
+	defer delete(points)
+	testing.expect(
+		t,
+		changed && status == .None && len(points) == 2 && points[1].angles == [3]f64{0, 0.5, 0},
+	)
+}

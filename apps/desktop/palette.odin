@@ -16,6 +16,12 @@ command_icons := [?]struct {
 	cmd: Command,
 	id:  Icon,
 } {
+	{.Rotate_Left, .Rotate},
+	{.Rotate_Right, .Rotate},
+	{.Join_Group, .Layers},
+	{.Split_Group, .Layers},
+	{.Select_Group, .Pointer},
+	{.Toggle_Sync, .Magnet},
 	{.Open, .Folder},
 	{.Assets, .Folder},
 	{.Launch, .Map},

@@ -93,11 +93,15 @@ add_attribute :: proc(
 // Leave the original document untouched until the user edits a value.
 attribute_defaults :: proc(list: ^Attribute_List, kind, prefix: string, at: int) -> bool {
 	defaults: []Attribute
+	if prefix == "PositionInfo" && kind == "Object" && !("PositionInfo/angles[0]" in list.seen) {
+		defaults = []Attribute{{"PositionInfo/angles[1]", "0", true}}
+	}
 	if prefix == "Attributes" && kind == "Object" {
 		defaults = []Attribute {
 			{"Attributes/name", "", false},
 			{"Attributes/init", "", false},
 			{"Attributes/description", "", false},
+			{"Attributes/unitPos", "auto", false},
 			{"Attributes/skill", "0.5", true},
 			{"Attributes/health", "1", true},
 			{"Attributes/isPlayable", "0", true},
@@ -123,6 +127,10 @@ attribute_defaults :: proc(list: ^Attribute_List, kind, prefix: string, at: int)
 validate_attribute :: proc(list: ^Attribute_List, value: string) -> bool {
 	if !list.found || !attribute_value(value) {return false}
 	field := list.data[list.index]
+	if field.path == "Attributes/unitPos" {
+		_, valid := parse_stance(value)
+		return valid && !field.numeric
+	}
 	if !field.numeric {return true}
 	v, ok := number(value)
 	if !ok {return false}

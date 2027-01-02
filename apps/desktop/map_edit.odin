@@ -46,10 +46,11 @@ map_finish :: proc(m: ^Mission_Map, cancel: bool = false) {
 	m.pan = false
 	if !m.dragging {return}
 	m.dragging = false
+	end_formation_drag(m)
 	m.from_camera = false
 	p := &m.points[m.selected]
 	if cancel {p.position = m.start; return}
-	history.remember(&m.history, {m.selected, m.start, p.position})
+	commit_translation(m, m.start)
 	refresh_bounds(m)
 }
 
@@ -59,7 +60,8 @@ map_action :: proc(view: ^Preview, index: int) {
 	switch index {
 	case 0, 1:
 		selected := history.step(&m.history, &m.points, index == 1)
-		if selected >= -1 {m.selected = selected; refresh_bounds(m)}
+		if selected >= -1 && route_editor.revision == 0 {waypoint_reset()}
+		if selected >= -1 {clear(&m.companions); m.selected = selected; refresh_bounds(m)}
 	case 2:
 		m.zoom = 1; m.center = m.origin
 	case 3:
@@ -73,7 +75,7 @@ map_key :: proc(view: ^Preview, key: sdl.KeyboardEvent) {
 	if m.dragging {return}
 	if key.mod & (sdl.KMOD_CTRL | sdl.KMOD_ALT | sdl.KMOD_GUI) != {} {return}
 	if key.scancode == .TAB && len(m.points) > 0 {
-		m.selected = (m.selected + 1) % len(m.points)
+		clear(&m.companions); m.selected = (m.selected + 1) % len(m.points)
 		p := m.points[m.selected].position
 		m.center = {p[0], p[2]}
 		return
@@ -95,7 +97,7 @@ map_key :: proc(view: ^Preview, key: sdl.KeyboardEvent) {
 		return
 	}
 	if abs(p.position.x) > 1e8 || abs(p.position.z) > 1e8 {p.position = before; return}
-	history.remember(&m.history, {m.selected, before, p.position})
+	commit_translation(m, before)
 	refresh_bounds(m)
 }
 

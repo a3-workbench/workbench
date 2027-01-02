@@ -7,6 +7,7 @@ import "core:strings"
 
 Attribute_Panel :: struct {
 	source:                  string,
+	hide_stance:             bool,
 	id:                      int,
 	fields:                  []mission.Attribute,
 	results:                 [dynamic]int,
@@ -50,10 +51,11 @@ open_attributes :: proc(v: ^Preview) {
 	stop_input()
 	desk.action = .None
 	attribute_panel = {
-		source    = source,
-		id        = id,
-		fields    = fields,
-		searching = true,
+		source      = source,
+		hide_stance = !has_stance(m.points[m.selected]),
+		id          = id,
+		fields      = fields,
+		searching   = true,
 	}
 	filter_attributes(&attribute_panel)
 	if desk.window != nil {begin_typing(desk.window)}
@@ -85,7 +87,10 @@ filter_attributes :: proc(a: ^Attribute_Panel) {
 	clear(&a.results)
 	query := string(a.search.data[:])
 	for field, i in a.fields {
-		if matches(field.path, query) || matches(field.value, query) {append(&a.results, i)}
+		if field.path == "Attributes/unitPos" && a.hide_stance && field.value == "auto" {continue}
+		if (field.path == "Attributes/unitPos" && matches("Stance", query)) ||
+		   matches(field.path, query) ||
+		   matches(field.value, query) {append(&a.results, i)}
 	}
 	a.scroll = 0
 	attribute_select(a, 0)
@@ -103,7 +108,13 @@ apply_attribute :: proc(v: ^Preview, a: ^Attribute_Panel) -> bool {
 			"Check the value and its allowed range." if field.numeric else "Could not save this field."
 		return false
 	}
-	record_attribute(&v.scene, a.id, field.path, value)
+	if field.path == heading_path && v.scene.selected >= 0 {
+		m := &v.scene
+		heading, _ := mission.number(value)
+		if abs(heading) >
+		   1e5 {delete(output); a.message = "Use a heading in radians."; return false}
+		rotate_formation(m, []int{m.selected}, heading - entity_heading(m, m.points[m.selected]))
+	} else {record_attribute(&v.scene, a.id, field.path, value)}
 	delete(a.source)
 	a.source = output
 	delete(field.value)
