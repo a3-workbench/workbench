@@ -41,10 +41,10 @@ stratis_map :: proc(t: ^testing.T) {
 	height, ok := map_elevation(&v, 4096, 4096)
 	testing.expect(t, ok && height > 0)
 	for edge in ([]f64{0, 8192}) {
-		seabed,readable:=terrain_height(&v,edge,edge)
- testing.expect(t,readable && seabed<0)
- water, valid := map_elevation(&v, edge, edge)
-		testing.expect(t, valid && water == 0)
+		seabed, readable := terrain_height(&v, edge, edge)
+		testing.expect(t, readable && seabed < 0)
+		level, valid := map_elevation(&v, edge, edge)
+		testing.expect(t, valid && level == 0)
 	}
 	_, outside := map_elevation(&v, 8193, 0)
 	testing.expect(t, !outside)
