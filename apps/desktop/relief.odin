@@ -61,7 +61,7 @@ relief_camera :: proc(
 		   abs(yaw) <= 1e10 &&
 		   abs(pitch) <= 10) {return {}, false}
 	target := [2]f64{clamp(center.x, 0, grid.extent), clamp(center.y, 0, grid.extent)}
-	radius := clamp(distance, 15, 65000)
+	radius := clamp(distance, 4, 65000)
 	angle := clamp(pitch, 0.06, math.PI / 2)
 	reach := radius * math.cos(angle)
 	c: Relief_Camera
@@ -71,7 +71,8 @@ relief_camera :: proc(
 	c.eye = target - reach * c.forward
 	ground_h, _ := relief_sample(heights, target, grid)
 	eye_h, _ := relief_sample(heights, c.eye, grid)
-	c.altitude = max(eye_h + 5, ground_h + radius * math.sin(angle))
+	clearance := clamp(radius * 0.2, 1.65, 5)
+	c.altitude = max(eye_h + clearance, ground_h + radius * math.sin(angle))
 	rise := c.altitude - ground_h
 	c.radius = math.sqrt(reach * reach + rise * rise)
 	c.sine, c.cosine = rise / c.radius, reach / c.radius
@@ -256,7 +257,7 @@ relief_sweep :: proc(
 	for q != finish {
 		ratio := abs(q) / c.radius
 		step := max(
-			max(0.25, c.grid.step * 0.5),
+			max(0.25, min(c.grid.step * 0.5, max(abs(q), c.radius) * 0.08)),
 			max(abs(q), c.radius * 0.35) * (7 + min(25, ratio * 4)) / clamp(c.focal, 450, 1080),
 		)
 		// Put a vertex on the target so zooming around it preserves its height.

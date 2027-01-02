@@ -91,6 +91,8 @@ The editor reads square OPRW 24 and 25 worlds and raw 8WVR elevations up to 8192
 
 ### Camera and scenery
 
+Zoom in to inspect buildings. At short distances, orbit down to bring the camera to eye level. Right-drag to move through walls. The preview has no collision detection.
+
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
 point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.

@@ -55,7 +55,7 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 		dx, dy := f64(e.motion.xrel), f64(e.motion.yrel)
 		if c.orbit {
 			c.yaw -= dx * 0.005
-			c.pitch = clamp(c.pitch + dy * 0.004, 0.18, 1.5)
+			c.pitch = clamp(c.pitch + dy * 0.004, 0.06, 1.5)
 		}
 		if c.pan {
 			scale := c.distance / f64(max(a.h, 1))
@@ -72,7 +72,7 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 		}
 	case .MOUSE_WHEEL:
 		delta := e.wheel.y if e.wheel.direction != .FLIPPED else -e.wheel.y
-		c.distance = clamp(c.distance * (1 - 0.15 * f64(clamp(delta, -3, 3))), 25, 29000)
+		c.distance = clamp(c.distance * (1 - 0.15 * f64(clamp(delta, -3, 3))), 4, 29000)
 	case .MOUSE_BUTTON_DOWN:
 		if e.button.button == sdl.BUTTON_LEFT {
 			if desk.previewing {c.orbit = true; return true}
