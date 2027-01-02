@@ -4,7 +4,7 @@ package odol
 import "core:strings"
 
 // Owns the default UV channel and virtual diffuse texture names. A section
-// using just an RVMAT has no direct texture and receives face index -1.
+// with no direct texture starts at index -1 until a layer is resolved.
 Materials :: struct {
 	uv:    [][2]f32,
 	paths: []string,

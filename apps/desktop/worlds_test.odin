@@ -78,6 +78,7 @@ check_field :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	desk.camera.distance = 10
 	desk.camera.pitch = 0.30
 	grass_enabled = false
+	scenery.ready = false
 	perspective(v, r, a)
 	testing.expect(t, sdl.RenderPresent(r))
 	bare := scenery.faces

@@ -116,7 +116,7 @@ sun_occlusion :: proc(s: ^Sun_Map, world: raster.Point) -> f32 {
 atmosphere :: proc(s: ^Scenery, c: ^Relief_Camera, first, end: int) {
 	density := [3]f32{0.00042, 0.0011, 0}
 	haze := density[desk.prefs.haze]
-	if haze == 0 && !s.sun.active && !underwater_view {return}
+
 	f := &s.canvas
 	sine, cosine := f32(c.sine), f32(c.cosine)
 	right := [2]f32{f32(c.right.x), f32(c.right.y)}
@@ -126,10 +126,12 @@ atmosphere :: proc(s: ^Scenery, c: ^Relief_Camera, first, end: int) {
 	for y in first ..< end {
 		down := (f32(y) + 0.5 - f32(c.half_h)) / focal
 		base := forward * (cosine - down * sine)
+		sky := sky_colour(-sine - down * cosine)
 		for x in 0 ..< f.width {
 			idx := y * f.width + x
 			if f.depth[idx] <= 0 {
-				if underwater_view && c.altitude < 0 {f.pixels[idx] = {28, 81, 96, 255}}
+				if underwater_view &&
+				   c.altitude < 0 {f.pixels[idx] = {28, 81, 96, 255}} else {f.pixels[idx] = sky}
 				continue
 			}
 			depth := 1 / f.depth[idx]
@@ -145,10 +147,7 @@ atmosphere :: proc(s: ^Scenery, c: ^Relief_Camera, first, end: int) {
 					depth * math.sqrt(1 + down * down + horizontal * horizontal),
 				)
 				fog = min(0.68, max(0, depth - path - 50) * haze)
-				if altitude < 0 && f.ids[idx] == 0 {
-					pos := eye + (base + right * horizontal) * depth
-					p^ = seabed_color(pos, -altitude, depth)
-				}
+
 			}
 			if p.a == 0 {
 				// The distant satellite layer is already on the SDL target.
@@ -162,8 +161,11 @@ atmosphere :: proc(s: ^Scenery, c: ^Relief_Camera, first, end: int) {
 				pos := eye + (base + right * horizontal) * depth
 				shade = sun_occlusion(&s.sun, {pos.x, altitude, pos.y})
 			}
-			for tint, ch in ([3]f32{181, 196, 207}) {
-				value := f32(p[ch]) * (1 - shade * (0.33 - 0.045 * f32(ch)))
+			occlusion := f32(0)
+			if s.sun.active &&
+			   desk.prefs.detail != 2 {occlusion = contact_shade(f, x, y, depth, focal)}
+			for tint, ch in ([3]f32{202, 215, 224}) {
+				value := f32(p[ch]) * (1 - occlusion) * (1 - shade * (0.33 - 0.045 * f32(ch)))
 				p[ch] = u8(value * (1 - fog) + fog * tint)
 			}
 			if path > 0 {water_light(p, path)}

@@ -36,7 +36,6 @@ prepare_grass :: proc(s: ^Scenery, center: [2]f64) -> bool {
 			s.cache = cache
 		}
 	}
-	if c.definitions.slot_count == 0 {return false}
 	return terrain.prepare_surfaces(&c.window, path, entry, active_grid().extent, center)
 }
 

@@ -7,7 +7,7 @@ is at the top of the map.
 | Action | Control |
 | --- | --- |
 | Create a blank SQM | Ctrl+N |
-| Place an object or trigger | P, choose an entry, then click the map or terrain |
+| Place a unit, object or trigger | P, choose an entry, then click the map or terrain |
 | Remove a placement from this session | Delete |
 | Appearance and graphics | Ctrl+Comma |
 | Find an entity by class, type or ID | Ctrl+F |
@@ -63,7 +63,7 @@ a3wb new mission Patrol ./missions --world ChernarusRedux
 
 For a blank document use Ctrl+N in an empty mission directory such as `Training.Altis`. Save the
 initial file as `mission.sqm`. Press P and search for a class or display name.
-Blank documents contain no playable unit. Placeable items include static props
+Blank documents contain no playable unit. Placeable items include NATO, CSAT and AAF riflemen, static props
 and a circular 50 m trigger with empty attributes. The editor can display
 rectangle and ellipse outlines when both dimensions are known. Use Attributes to edit available trigger fields. Workbench does not execute mission scripts or infer all addon dependencies.
 
@@ -72,6 +72,8 @@ a3wb new-mission fresh.sqm
 a3wb place fresh.sqm Land_Cargo20_blue_F 1250 20 750 props.sqm
 a3wb place props.sqm EmptyDetectorAreaR50 1300 21 770 zone.sqm
 ```
+
+In 3D, press P, choose a rifleman and click a visible floor, landing or roof. Move the camera inside to target a room below the roof. Hold Shift to target terrain through the building. If snapping would move a unit off the visible surface, turn snapping off with G. Each new rifleman gets a separate group on the appropriate side. Adding a rifleman does not assign a player slot.
 
 Placement needs a version 54 document with a consistent item count,
 numbered items and an ID provider. Edit and save on copies until verified in Eden.
@@ -102,6 +104,8 @@ Zoom in to inspect buildings. At short distances, orbit down to bring the camera
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
 point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.
+In **Preferences / Graphics**, choose **Adaptive** or **Strong** anti-aliasing to soften jagged edges. These modes filter the 3D image before the editor draws labels and controls. The Fast scene preset skips contact shading. Close views use local terrain material masks and diffuse textures when available. Texture scale and layer blending are approximate.
+
 At close range the editor reads static objects from the world file and looks up their models and textures in local PBOs. Missing materials may use a flat color. The viewport uses software rasterization with an SDL presentation backend. Lighting and shadows are approximate. Installed CfgVehicles entries supply static character and vehicle models. Uniforms with a head proxy use a generic face. The preview does not animate characters, resolve their complete loadouts or run the game simulation.
 
 ## Editing a scenario
