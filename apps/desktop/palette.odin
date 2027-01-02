@@ -56,6 +56,7 @@ command_icons := [?]struct {
 	{.Fit, .Maximize},
 	{.Focus, .Focus},
 	{.Grid, .Grid},
+	{.Heatmap, .Layers},
 	{.Satellite, .Globe},
 	{.Underwater, .Eye},
 	{.Submerged, .Pin},

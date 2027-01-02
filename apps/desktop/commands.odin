@@ -48,6 +48,7 @@ commands := [?]Entry {
 	{3, .Fit, "Fit all", "Home"},
 	{3, .Focus, "Focus selection", "F"},
 	{3, .Grid, "Toggle grid", ""},
+	{5, .Heatmap, "Entity density heatmap", ""},
 	{3, .Satellite, "Satellite imagery", ""},
 	{3, .Left, "Entity list", ""},
 	{3, .Right, "Inspector", ""},
@@ -196,6 +197,8 @@ view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 		desk.scale = max(0, desk.scale - 1)
 	case .Scale_Reset:
 		desk.scale = 0
+	case .Heatmap:
+		heat_command(m, slot)
 	case .Grid:
 		desk.grid = !desk.grid
 	case .Satellite:

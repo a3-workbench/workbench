@@ -159,6 +159,7 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 	ground(r, island_map(view), a, m.center, scale, desk.satellite)
 	if desk.satellite && island_map(view).atlas != nil {detail_map(r, a, m.center, scale)}
 	spacing := grid(r, m, a, scale)
+	heat := draw_heat_cells(r, m, a, scale)
 	for p, i in m.points {
 		x, y := project(p, m.center, scale, a.w, a.h)
 		draw_extent(r, p, x + a.x, y + a.y, scale, i == m.selected)
@@ -181,6 +182,7 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 			ui_text(r, lx + 8, y - 9, label, Ink, false, lw)
 		}
 	}
+	if desk.heat.enabled {heat_legend(r, a, heat)}
 	y := a.y + a.h - 42
 	dialog_rect(r, a.x + 12, y, 78, 30, Pane)
 	button(r, {a.x + 16, y, 32, 30}, .Minus, "", .Zoom_Out)

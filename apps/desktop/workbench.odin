@@ -117,6 +117,7 @@ Command :: enum {
 	Underwater,
 	Grass,
 	Submerged,
+	Heatmap,
 }
 Button :: struct {
 	box: Region,
@@ -124,6 +125,7 @@ Button :: struct {
 	arg: int,
 }
 Desk :: struct {
+	heat:                                                          Heat_Options,
 	before_preview:                                                Command,
 	previewing:                                                    bool,
 	settings:                                                      bool,
