@@ -26,28 +26,30 @@ Terrain_Data :: struct {
 }
 
 Scenery :: struct {
-	site:         int,
-	find_site:    bool,
-	cover:        Ground_Cover,
-	rows:         [3]Row_Worker,
-	images:       map[string]Surface_Image,
-	base:         Terrain_Layer,
-	placements:   [dynamic]Placed_Model,
-	root:         string,
-	plan, patch:  Patch,
-	data:         Terrain_Data,
-	worker:       ^thread.Thread,
-	started:      bool,
-	cache:        []Shape,
-	bytes, stamp: int,
-	canvas:       raster.Frame,
-	texture:      ^sdl.Texture,
-	scratch:      []Projected,
-	ready:        bool,
-	camera:       Orbit,
-	drawn, faces: int,
-	settings:     Preferences,
-	sun:          Sun_Map,
+	site:             int,
+	find_site:        bool,
+	cover:            Ground_Cover,
+	ground_materials: Ground_Materials,
+	resolved:         []raster.Pixel,
+	rows:             [3]Row_Worker,
+	images:           map[string]Surface_Image,
+	base:             Terrain_Layer,
+	placements:       [dynamic]Placed_Model,
+	root:             string,
+	plan, patch:      Patch,
+	data:             Terrain_Data,
+	worker:           ^thread.Thread,
+	started:          bool,
+	cache:            []Shape,
+	bytes, stamp:     int,
+	canvas:           raster.Frame,
+	texture:          ^sdl.Texture,
+	scratch:          []Projected,
+	ready:            bool,
+	camera:           Orbit,
+	drawn, faces:     int,
+	settings:         Preferences,
+	sun:              Sun_Map,
 }
 
 Shape :: struct {
@@ -104,6 +106,8 @@ release_scenery :: proc(s: ^Scenery) {
 	delete(s.cache)
 	delete(s.data.sites)
 	destroy_cover(&s.cover)
+	destroy_ground_materials(&s.ground_materials)
+	delete(s.resolved)
 	delete(s.images)
 	delete(s.scratch)
 	delete(s.placements)
@@ -245,13 +249,13 @@ scene_present :: proc(s: ^Scenery, r: ^sdl.Renderer, a: Region) -> bool {
 		cam, valid := relief_camera(a, active_heights(), c.center, c.distance, c.yaw, c.pitch)
 		if !valid {return false}
 		detail_surface(s, &cam)
+		if underwater_view {world_rows(s, &cam, paint_seabed)}
+		cover := cam.radius <= 150 && prepare_grass(s, cam.eye)
+		if cover && prepare_ground_materials(s, &cam) {world_rows(s, &cam, paint_materials)}
 		begin_sun(&s.sun, c)
 		draw_placements(s, &cam)
 		draw_world(s, &cam)
-		if grass_enabled &&
-		   !underwater_view &&
-		   cam.radius < 60 &&
-		   prepare_grass(s, cam.eye) {draw_grass(s, &cam)}
+		if grass_enabled && !underwater_view && cam.radius < 60 && cover {draw_grass(s, &cam)}
 		world_rows(s, &cam, atmosphere)
 		if s.texture == nil {
 			s.texture = sdl.CreateTexture(r, .RGBA32, .STREAMING, i32(a.w), i32(a.h))
@@ -262,7 +266,7 @@ scene_present :: proc(s: ^Scenery, r: ^sdl.Renderer, a: Region) -> bool {
 		if !sdl.UpdateTexture(
 			s.texture,
 			nil,
-			raw_data(s.canvas.pixels),
+			raw_data(resolve_frame(s, &cam)),
 			i32(a.w) * 4,
 		) {return false}
 		s.ready = true

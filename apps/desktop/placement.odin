@@ -31,6 +31,9 @@ catalogue := [?]Prop {
 	{"Camp light", "Land_Camping_Light_F", .Sun},
 	{"Camping chair", "Land_CampingChair_V1_F", .Layout},
 	{"Camping table", "Land_CampingTable_F", .Layout},
+	{"Rifleman, NATO", "B_Soldier_F", .Character},
+	{"Rifleman, CSAT", "O_Soldier_F", .Character},
+	{"Rifleman, AAF", "I_Soldier_F", .Character},
 }
 
 prop_menu :: proc(r: ^sdl.Renderer) {
@@ -53,7 +56,7 @@ prop_menu :: proc(r: ^sdl.Renderer) {
 	dialog_rect(r, x, y, 540, h, Pane)
 	dialog_rect(r, x, y, 540, h, Border, true)
 	ui_text(r, x + 16, y + 12, "Place object", Ink, true)
-	ui_text(r, x + 422, y + 12, "Arma 3 props", Soft)
+	ui_text(r, x + 422, y + 12, "Units and props", Soft)
 	dialog_rect(r, x + 12, y + 40, 516, 32, Edge)
 	icon(r, x + 22, y + 48, .Search, Soft)
 	ui_text(r, x + 48, y + 47, fmt.tprintf("%s|", desk.query), Ink, false, 460)
@@ -127,6 +130,13 @@ place_pointer :: proc(v: ^Preview, a: Region) -> bool {
 	if desk.placing <= 0 || !inside(a) {return false}
 	pos: [3]f64
 	if inside(camera_area(a)) {
+		if catalogue[desk.placing - 1].icon_id != .Target {
+			if contact, building, valid := floor_pick(&v.scene, camera_area(a)); building {
+				if !valid {v.status = "Choose a flat surface or hold Shift for terrain."; return true}
+				if !place_at(v, contact) {v.status = "Placement failed."}
+				return true
+			}
+		}
 		ok: bool
 		pos, ok = terrain_hit(camera_area(a), active_heights(), desk.camera, desk.x, desk.y)
 		if !ok {v.status = "Click a point on the terrain."; return true}

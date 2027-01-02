@@ -119,3 +119,23 @@ reject_prop_conflicts :: proc(t: ^testing.T) {
 	_, missing := next_id(SAMPLE)
 	testing.expect(t, missing != .None)
 }
+
+@(test)
+unit_group_placement :: proc(t: ^testing.T) {
+	props := []Entity {
+		{id = 2, kind = "Object", object_type = "B_Soldier_F", position = {5, 23.5, 12}},
+		{id = 3, kind = "Object", object_type = "O_Soldier_F", position = {12, 14, 42}},
+		{id = 4, kind = "Object", object_type = "I_Soldier_F", position = {52, 3, 11}},
+	}
+	result, err := append_props(PROP_EMPTY, props)
+	testing.expect_value(t, err, .None)
+	if err != .None {return}
+	defer delete(result)
+	for side in ([]string{"West", "East", "Independent"}) {testing.expect(t, strings.contains(result, side))}
+	id, ok := next_id(result)
+	testing.expect(t, ok == .None && id == 8)
+	points, reason := map_entities(result)
+	defer delete(points)
+	testing.expect(t, reason == .None && len(points) == 3)
+	for p, i in points {testing.expect(t, p.id == props[i].id && p.position == props[i].position)}
+}

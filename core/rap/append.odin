@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package rap
 
+import "../mission"
 import "core:fmt"
 import "core:strings"
 
@@ -41,10 +42,18 @@ add_bytes :: proc(dst: ^[dynamic]u8, s: string) {
 @(private)
 write_prop :: proc(dst: ^[dynamic]u8, base: int, prop: Entity) {
 	if prop.kind == "Trigger" {write_trigger(dst, base, prop); return}
-	// Six entries, in Eden order. Every child pointer and class end is absolute.
+	// Group leaders also carry flags. All child pointers and ends are absolute.
+	header := len(dst^)
 	add_bytes(dst, "\x00\x06\x01\x00dataType\x00Object\x00\x00PositionInfo\x00")
 	position_at := reserve_word(dst)
-	add_bytes(dst, "\x01\x00side\x00Empty\x00\x00Attributes\x00")
+	side := mission.unit_side(prop.object_type)
+	add_bytes(dst, "\x01\x00side\x00")
+	add_bytes(dst, side if side != "" else "Empty")
+	if side != "" {
+		dst^[header + 1] = 7
+		add_bytes(dst, "\x00\x01\x02flags\x00\x05\x00\x00")
+	}
+	add_bytes(dst, "\x00\x00Attributes\x00")
 	attributes_at := reserve_word(dst)
 	add_bytes(dst, "\x01\x02id\x00")
 	id_at := reserve_word(dst)
@@ -127,10 +136,14 @@ append_records :: proc(source: string, l: ^Layout, props: []Entity, next: int) -
 		count   = width - (l.count_end - l.count_at),
 		headers = len(headers),
 	}
+	group := next - mission.group_count(props)
 	base := l.body_end + g.count + g.headers
 	for prop, i in props {
 		put_word(headers[:], offsets[i], base + len(bodies))
-		write_prop(&bodies, base, prop)
+		if side := mission.unit_side(prop.object_type); side != "" {
+			write_unit_group(&bodies, base, prop, side, group)
+			group += 1
+		} else {write_prop(&bodies, base, prop)}
 	}
 	g.bodies = len(bodies)
 	size := len(source) + g.count + g.headers + g.bodies
@@ -163,6 +176,8 @@ append_props :: proc(source: string, props: []Entity) -> (string, Error) {
 		l.ids[prop.id] = true
 		next = max(next, prop.id + 1)
 	}
+	next += mission.group_count(props)
+	if next > MAX_ID {return "", .Limit}
 	output, write_err := append_records(source, &l, props, next)
 	if write_err != .None {return "", write_err}
 	check: Layout

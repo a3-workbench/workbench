@@ -113,6 +113,7 @@ polygons :: proc(m: ^mesh.Mesh, data: []u8, n: int, materials: ^Materials) -> bo
 			   !sections(materials, data[i + 10:end], data[end:], len(m.faces)) {
 				destroy_materials(materials)
 			} else {
+				bind_layer(materials, data[:i], data[end:])
 				remove_proxies(m, materials)
 			}
 		}

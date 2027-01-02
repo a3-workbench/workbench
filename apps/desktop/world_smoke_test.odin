@@ -59,6 +59,7 @@ altis_scene :: proc(t: ^testing.T) {
 		return
 	}
 	check_world_pixels(t, a, pixels)
+	check_building_placement(t, a)
 	stamp := scenery.stamp
 	perspective(&v, r, a)
 	testing.expect(t, scenery.stamp == stamp, "An unchanged view should reuse the cached scene.")

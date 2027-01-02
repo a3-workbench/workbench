@@ -34,7 +34,13 @@ validate_props :: proc(props: []Entity, first: int) -> (int, Error) {
 }
 
 @(private)
-write_prop :: proc(builder: ^strings.Builder, prop: Entity, index: int, eol: string) -> bool {
+write_prop :: proc(
+	builder: ^strings.Builder,
+	prop: Entity,
+	index: int,
+	eol: string,
+	group: ^int,
+) -> bool {
 	values: [3]string
 	buffers: [3][64]u8
 	for v, i in prop.position {
@@ -44,6 +50,11 @@ write_prop :: proc(builder: ^strings.Builder, prop: Entity, index: int, eol: str
 		values[i] = s
 	}
 	fmt.sbprintf(builder, "        class Item%d%s        {{%s", index, eol, eol)
+	if side := unit_side(prop.object_type); side != "" {
+		write_group(builder, prop, values, side, group^, eol)
+		group^ += 1
+		return true
+	}
 	if prop.kind == "Trigger" {
 		fmt.sbprintf(builder, "            dataType=\"Trigger\";%s", eol)
 		fmt.sbprintf(
@@ -109,6 +120,7 @@ compose_props :: proc(
 	for at > 0 && (source[at - 1] == ' ' || source[at - 1] == '\t') {at -= 1}
 	cursor := 0
 	inserted := false
+	group := next - group_count(props)
 	for i in 0 ..= 2 {
 		if !inserted && (i == 2 || at < fields[i].start) {
 			strings.write_string(&builder, source[cursor:at])
@@ -119,6 +131,7 @@ compose_props :: proc(
 					prop,
 					info.count + j,
 					newline,
+					&group,
 				) {return "", .Invalid_Position}
 				if len(strings.to_string(builder)) >
 				   POSITION_DOCUMENT_LIMIT {return "", .Unsupported}
@@ -147,6 +160,8 @@ append_props :: proc(source: string, props: []Entity) -> (string, Error) {
 	if len(props) > (POSITION_DOCUMENT_LIMIT - len(source)) / 128 {return "", .Unsupported}
 	next, status := validate_props(props, info.next)
 	if status != .None {return "", status}
+	next += group_count(props)
+	if next > 0x7fffffff {return "", .Unsupported}
 	result, write_err := compose_props(source, props, info, next)
 	if write_err != .None {return "", write_err}
 	check, parse_err := plan_insert(result)

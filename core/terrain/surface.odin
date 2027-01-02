@@ -18,8 +18,9 @@ Surface_Window :: struct {
 }
 
 Surface_Tile :: struct {
-	mask:  paa.Image,
-	names: [5]string,
+	mask:     paa.Image,
+	names:    [5]string,
+	textures: [5]string,
 }
 
 Surface_Record :: struct {
@@ -40,6 +41,7 @@ destroy_surfaces :: proc(w: ^Surface_Window) {
 @(private)
 free_surface_tile :: proc(t: ^Surface_Tile) {
 	for name in t.names {delete(name)}
+	for path in t.textures {delete(path)}
 	delete(t.mask.pixels)
 	t^ = {}
 }
@@ -168,7 +170,10 @@ surface_names :: proc(tile: ^Surface_Tile, data: []u8, mask: int) {
 		for &name, i in tile.names {
 			bit := 1 << uint(i)
 			if slots & bit == 0 {continue}
-			if name == "" {name = strings.to_lower(leaf[:len(leaf) - 4])}
+			if name == "" && len(path) <= 512 {
+				name = strings.to_lower(leaf[:len(leaf) - 4])
+				tile.textures[i] = strings.clone(path)
+			}
 			slots &~= bit
 			break
 		}
@@ -220,19 +225,26 @@ prepare_surfaces :: proc(
 	return w.valid
 }
 
-// Borrowed diffuse texture stem, valid until the next window change.
-surface_at :: proc(w: ^Surface_Window, pos: [2]f64) -> string {
-	if !w.valid {return ""}
+// North-up tile UVs include the terrain mask's gutter.
+surface_uv :: proc(w: ^Surface_Window, pos: [2]f64) -> (int, [2]f64) {
+	if !w.valid {return -1, {}}
 	local := [2]f64{pos.x, w.size - pos.y}
 	indices: [2]int
 	for v, i in local {
-		if !(v >= 0 && v < w.size) {return ""}
+		if !(v >= 0 && v < w.size) {return -1, {}}
 		id := int(v / w.cell)
 		indices[i] = id - w.key[i]
-		if indices[i] < 0 || indices[i] > 1 {return ""}
+		if indices[i] < 0 || indices[i] > 1 {return -1, {}}
 		local[i] = (v - f64(id) * w.cell) * w.scale + w.inset
 	}
-	tile := &w.tiles[indices.y * 2 + indices.x]
+	return indices.y * 2 + indices.x, local
+}
+
+// Borrowed diffuse texture stem, valid until the next window change.
+surface_at :: proc(w: ^Surface_Window, pos: [2]f64) -> string {
+	id, local := surface_uv(w, pos)
+	if id < 0 {return ""}
+	tile := &w.tiles[id]
 	side := tile.mask.width
 	if side == 0 {return ""}
 	x := clamp(int(local.x * f64(side)), 0, side - 1)

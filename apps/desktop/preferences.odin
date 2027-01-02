@@ -7,7 +7,7 @@ import sdl "vendor:sdl3"
 
 Preferences :: struct {
 	theme, tint, grid, marker, filter, detail, minimap, driver, objects: int,
-	texture, shadows, haze, sampling:                                    int,
+	texture, shadows, haze, sampling, aa:                                int,
 }
 
 colors := [5][10]int {
@@ -89,6 +89,7 @@ options := [?]string {
 	"Sun shadows",
 	"Distance haze",
 	"Texture filter",
+	"Anti-aliasing",
 }
 values := [len(options)][]string {
 	{"Graphite", "Umber", "Midnight", "High contrast", "Plum"},
@@ -105,6 +106,7 @@ values := [len(options)][]string {
 	{"Soft", "Fine", "Off"},
 	{"Light", "Dense", "Off"},
 	{"Linear", "Nearest"},
+	{"Adaptive", "Strong", "Off"},
 }
 option_refs :: proc() -> [len(options)]^int {
 	p := &desk.prefs
@@ -123,6 +125,7 @@ option_refs :: proc() -> [len(options)]^int {
 		&p.shadows,
 		&p.haze,
 		&p.sampling,
+		&p.aa,
 	}
 }
 cycle_option :: proc(arg: int) {
@@ -176,7 +179,7 @@ preference_row :: proc(r: ^sdl.Renderer, i, x, y, w: int) {
 	// Keep saved setting indices stable while presenting increasing detail.
 	order := [5]int{0, 1, 2, 3, 4}
 	switch i {
-	case 3, 10, 11, 12:
+	case 3, 10, 11, 12, 14:
 		order = {2, 0, 1, 3, 4}
 	case 9:
 		order = {2, 3, 0, 1, 4}
@@ -256,8 +259,8 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 	case 0:
 		choose_theme(r, x + 24, y + 114, w - 48)
 	case 1:
-		for index, row in ([7]int{8, 3, 9, 10, 13, 11, 12}) {
-			preference_row(r, index, x + 24, y + 105 + 41 * row, w - 48)
+		for index, row in ([8]int{8, 3, 9, 10, 13, 14, 11, 12}) {
+			preference_row(r, index, x + 24, y + 99 + 37 * row, w - 48)
 		}
 		ui_text(
 			r,
