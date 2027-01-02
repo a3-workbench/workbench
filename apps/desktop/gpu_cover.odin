@@ -55,12 +55,17 @@ gpu_stop_cover :: proc(s: ^Scenery) {
 // Bake the local material masks into a 96 m tile. Missing material data
 // produces transparent pixels so the underlying satellite layer shows.
 gpu_bake_cover :: proc(j: ^GPU_Cover_Stream, w: ^terrain.Surface_Window) {
-	side :: 512
-	if j.image.width == 0 {j.image = {side, side, make([]u8, side * side * 4)}}
+	// Sample the 96 m footprint at 9.4 cm on normal and 6.25 cm on high.
+	sizes := [3]int{1024, 1536, 512}
+	side := sizes[j.quality]
+	if j.image.width != side {
+		delete(j.image.pixels)
+		j.image = {side, side, make([]u8, side * side * 4)}
+	}
 	origin := j.center - [2]f64{48, 48}
 	for y in 0 ..< side {
 		for x in 0 ..< side {
-			p := origin + [2]f64{f64(x) + 0.5, f64(side - y) - 0.5} * (96.0 / side)
+			p := origin + [2]f64{f64(x) + 0.5, f64(side - y) - 0.5} * (96.0 / f64(side))
 			rgb, weight := ground_colour(&j.materials, w, p, 0)
 			i := (y * side + x) * 4
 			for value, k in rgb {j.image.pixels[i + k] = u8(clamp(value, 0, 255))}
@@ -80,7 +85,10 @@ gpu_load_cover :: proc(j: ^GPU_Cover_Stream) {
 	if !w.valid || !load_ground_materials(&j.materials, w, &j.reader, j.quality, 1) {return}
 	gpu_bake_cover(j, w)
 	n := j.image.width
-	if len(j.paved) == 0 {j.paved = make([]u8, n * n)} else {for &v in j.paved {v = 0}}
+	if len(j.paved) != n * n {
+		delete(j.paved)
+		j.paved = make([]u8, n * n)
+	} else {for &v in j.paved {v = 0}}
 	paint_roads(j.roads, j.image, j.center - [2]f64{48, 48}, 96 / f64(n), j.paved)
 	j.baked = true
 }

@@ -59,6 +59,10 @@ commands := [?]Entry {
 	{3, .Grass, "Toggle nearby grass", ""},
 	{3, .Split, "Split views", "3"},
 	{3, .Full, "Maximize viewport", "Space"},
+	{5, .Detach_Entities, "Pop out or dock Entities", ""},
+	{5, .Detach_Inspector, "Pop out or dock Inspector", ""},
+	{5, .Swap_Panels, "Swap panel sides", ""},
+	{5, .Dock_All, "Dock all panels", ""},
 	{3, .Layouts, "Saved layouts", ""},
 	{3, .Bindings, "Keyboard shortcuts", ""},
 	{3, .Theme, "Switch color theme", "Ctrl T"},
@@ -78,7 +82,7 @@ commands := [?]Entry {
 }
 
 stop_input :: proc() {
-	if desk.typing != .None {end_typing(desk.window)}
+	if desk.typing != .None {end_typing(input_window())}
 	desk.typing = .None; desk.query = ""; desk.menu = 0
 }
 
@@ -87,7 +91,7 @@ start_input :: proc(cmd: Command) {
 	desk.typing = cmd
 	desk.choice = 0
 	if cmd == .Search {desk.scroll = 0; desk.search = ""}
-	begin_typing(desk.window)
+	begin_typing(input_window())
 }
 
 execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
@@ -157,7 +161,9 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 		desk.welcome = true
 	case .Copy_Entity, .Paste_Entity, .Duplicate, .Copy_Position, .Coordinate, .Adjust:
 		entity_command(v, cmd, arg)
-	case .Resize_Left, .Resize_Right:
+	case .Detach_Entities, .Detach_Inspector, .Swap_Panels, .Dock_All:
+		dock_command(cmd)
+	case .Resize_Left, .Resize_Right, .Drag_Entities, .Drag_Inspector:
 		desk.action = cmd
 	case:
 		view_command(v, cmd, arg)
@@ -210,9 +216,11 @@ view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 	case .Full:
 		desk.full = !desk.full
 	case .Left:
-		desk.no_left = !desk.no_left; desk.full = false
+		desk.no_left = !desk.no_left && !desk.docks.detached[.Entities] && !desk.full
+		desk.docks.detached[.Entities] = false; desk.full = false
 	case .Right:
-		desk.no_right = !desk.no_right; desk.full = false
+		desk.no_right = !desk.no_right && !desk.docks.detached[.Inspector] && !desk.full
+		desk.docks.detached[.Inspector] = false; desk.full = false
 	case .Zoom_In:
 		a := map_area(layout()); zoom_map(m, a.w, a.h, 1.5)
 	case .Zoom_Out:

@@ -39,3 +39,12 @@ placement_stream_lod :: proc(t: ^testing.T) {
 	resident, low = placed_shape(&s, p, 150, 100)
 	testing.expect(t, resident == fine && !low)
 }
+
+@(test)
+landing_gear :: proc(t: ^testing.T) {
+	testing.expect(t, ground_vehicle("a3/air_f_jets/plane_fighter_01/plane_fighter_01_f.p3d"))
+	testing.expect(t, !ground_vehicle("a3/boat_f_jets/carrier_01.p3d"))
+	testing.expect(t, ground_contact(20, 20, -2.25) == 22.25)
+	testing.expect(t, ground_contact(45, 20, -2.25) == 45)
+	testing.expect(t, ground_contact(18, 20, -2.25) == 18)
+}

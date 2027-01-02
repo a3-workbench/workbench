@@ -13,9 +13,14 @@ Mini_Map :: struct {
 
 mini_layout :: proc(v: ^Preview) -> Mini_Map {
 	a := layout()
-	w := desk.w - a.x - a.w - 26
+	info := dock_area(&desk, .Inspector)
+	w := info.w - 26
 	h := min(w, 252, desk.h - (550 if desk.h >= 760 else 438))
-	b := Region{a.x + a.w + 13, desk.h - 42 - h, w, h}
+	b := Region{info.x + 13, desk.h - 42 - h, w, h}
+	if info.w == 0 ||
+	   desk.h <=
+		   665 {side := max(80, min(180, a.w / 3, a.h / 3)); b = {a.x + a.w - side - 16, a.y + a.h - side - 16, side, side}}
+	w, h = b.w, b.h
 	island := island_map(v)
 	if island.atlas != nil {
 		return {b, {island.size / 2, island.size / 2}, f64(min(w, h)) / island.size, true}
@@ -36,7 +41,8 @@ jump_overview :: proc(v: ^Preview) {
 	p := o.center + [2]f64{f64(desk.x - b.x - b.w / 2), f64(b.y + b.h / 2 - desk.y)} / o.scale
 	if o.world {for &n in p {n = clamp(n, 0, 2 * o.center.x)}}
 	if desk.mode != .Relief {v.scene.center = p}
-	if desk.mode == .Relief || desk.mode == .Split {desk.camera.center = p}
+	if desk.mode == .Relief ||
+	   desk.mode == .Split {desk.camera.center = p; desk.camera.section = 0}
 	desk.action = .Overview
 }
 

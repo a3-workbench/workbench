@@ -64,14 +64,17 @@ bind_textures :: proc(s: ^Scenery, shape: ^Shape, texture: int) -> int {
 		used += len(image.pixels)
 		shape.cutouts[i] = entry.cutout
 	}
+	capacity := cap(shape.geometry.vertices)
 	bind_sections(s, shape)
+	total += (cap(shape.geometry.vertices) - capacity) * size_of(mesh.Point)
+	total += (len(shape.materials.uv) - len(m.uv)) * 8
 	return total
 }
 
-// A _CS texture carries specular intensity in alpha. Pine bark in particular
-// has almost no specular response and must remain opaque in both passes.
+// CO is opaque colour. CS uses alpha for specular strength. Neither
+// channel should punch holes through floors or bark during depth testing.
 prepare_texture :: proc(img: paa.Image, path: string) -> bool {
-	if strings.has_suffix(path, "_cs.paa") {
+	if strings.has_suffix(path, "_cs.paa") || strings.has_suffix(path, "_co.paa") {
 		for i := 3; i < len(img.pixels); i += 4 {img.pixels[i] = 255}
 		return false
 	}

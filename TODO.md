@@ -12,6 +12,7 @@ The first public release requires a complete mission workflow on installed world
 - [x] Load local Altis terrain, model geometry and game icons. Measure cold, stationary and orbit frames with picking checks.
 - [x] Build a local PBO with HEMTT and start a generated single-player scenario via Steam on Proton. Verify player locality, addon detection and simulation progress in the game report.
 - [ ] Compare three surveyed landmarks, material orientation and heights with Eden. Exercise a binary and text waypoint round trip in Eden, including links, nested layers and unknown fields.
+- [x] Exercise [detached panel selection and close](apps/desktop/docks_test.odin) on X11 and Wayland. Verify the camera responds to minimap jumps with either panel detached.
 - [ ] Verify detached views, Steam library access and report access under Flatpak. Verify real clients and a dedicated server in an isolated test network.
 
 ## 2. Workspace [#4](https://github.com/a3-workbench/workbench/issues/4)
@@ -50,6 +51,8 @@ The first public release requires a complete mission workflow on installed world
 - [x] Select installed mods in Preferences and browse their public classes. Verify [unit model access](core/library/mods_test.odin) with CUP Units and RHSUSAF.
 - [ ] Validate exported modded groups in Eden, audit missing addon dependencies and compare equipment against game loadouts.
 - [x] Check [placed units, vehicles and cargo](apps/desktop/gpu_actors_test.odin) at two distances on Vulkan and OpenGL. Read local Altis road geometry and materials. Add a [mission density overlay](apps/desktop/heatmap.odin).
+- [x] Check [day and night lighting and indoor placement](apps/desktop/daylight_test.odin) on Vulkan and OpenGL. Load [USS Freedom and Jets assets](apps/desktop/carrier_test.odin) locally.
+- [ ] Validate shadows against game captures, add equipment and animated crew poses, and compare terrain mask conventions across mod worlds.
 - [ ] Profile abrupt camera jumps between street level and aerial views. Compare road junctions, bridge decks and distant silhouettes with Eden on several worlds.
 - [ ] Reduce first-frame GPU setup time and streaming memory use. Profile native Windows and large Workshop worlds. Compare mod terrain imagery and placement with Eden. Test foliage, vehicle and character rendering, view distance and quality controls.
 - [x] [Save and reopen graph revisions](apps/desktop/script_files_test.odin) with node positions, pan and execution target. Protect unsaved changes when opening a different graph.

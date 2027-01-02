@@ -6,10 +6,11 @@ import "core:strings"
 Layer_Face :: -3
 
 Layer_Set :: struct {
-	mask:      string,
-	slots:     [4]int,
-	transform: [4][6]f32,
-	primary:   int,
+	mask_transform: [6]f32,
+	mask:           string,
+	slots:          [4]int,
+	transform:      [4][6]f32,
+	primary:        int,
 }
 
 destroy_layers :: proc(m: ^Materials) {
@@ -86,7 +87,7 @@ add_layer :: proc(mat: ^Materials, record: Layer_Record) -> int {
 	for i in 0 ..< 4 {
 		if len(mat.paths) >= 32 {break}
 		path := record.paths[i]
-		if !strings.has_suffix(path, "_co.paa") {continue}
+		if len(path) < 7 || !strings.equal_fold(path[len(path) - 7:], "_co.paa") {continue}
 		name := texture_name(path)
 		if name == "" {continue}
 		slot := len(mat.paths)
@@ -101,6 +102,7 @@ add_layer :: proc(mat: ^Materials, record: Layer_Record) -> int {
 	}
 	if layer.primary < 0 {return -1}
 	layer.mask = texture_name(record.paths[4])
+	layer.mask_transform = record.transforms[4]
 	append(&mat.layers, layer)
 	return layer.primary
 }

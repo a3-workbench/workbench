@@ -137,8 +137,7 @@ draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	if desk.mode != .Relief {plan_view(view, r, map_area(frame))}
 	if desk.mode == .Split || desk.mode == .Relief {perspective(view, r, camera_area(frame))}
 	toolbar(r, view)
-	outline(r, &view.scene, frame.x)
-	inspector(r, view, frame)
+	draw_docks(r, view, frame)
 	bottom_bar(r, view, map_area(frame))
 	placement_cursor(r, frame)
 	hover_tip(r, view, frame)

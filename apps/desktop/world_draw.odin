@@ -11,7 +11,7 @@ World_LODs :: 3
 // Keep the full visual mesh near the camera, independent of centre-of-orbit distance.
 building_detail :: proc(path: string, depth, near: f32) -> bool {
 	if near <= 0 || depth > near * 0.5 {return false}
-	for part in ([?]string{"house", "building", "barrack", "hangar", "shed", "tower", "garage", "factory", "hospital", "shop", "office", "church"}) {
+	for part in ([?]string{"airport", "house", "building", "barrack", "hangar", "shed", "tower", "garage", "factory", "hospital", "shop", "office", "church"}) {
 		if strings.contains(path, part) {return true}
 	}
 	return false
@@ -72,7 +72,8 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		finer := 1 if distance < lod_range && lod_range > 0 else 0
 		if building_detail(path, distance, lod_range) ||
 		   (lod_range > 0 && distance < lod_range && strings.contains(path, "rocks_")) {finer = 2}
-		if s.camera.section == u32(entry.index) + 1 {finer = 2}
+		if s.camera.section == u32(entry.index) + 1 ||
+		   s.gpu.lens.id == u32(entry.index) + 1 {finer = 2}
 		shape: ^Shape
 		for tier := finer; tier >= 0; tier -= 1 {
 			if tree && tier > 0 && crown_budget <= 0 {continue}

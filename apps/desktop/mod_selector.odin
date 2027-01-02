@@ -57,6 +57,7 @@ restore_mod_selection :: proc() {
 }
 
 clear_mod_list :: proc() {
+	clear_mod_icons()
 	for row in mod_selector.folders {delete(row.path); delete(row.title)}
 	delete(mod_selector.folders)
 	mod_selector.folders = nil

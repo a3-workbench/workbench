@@ -218,11 +218,30 @@ prepare_surfaces :: proc(
 			img, problem := paa.decode(data)
 			if problem != .None {continue}
 			if img.width != img.height || img.width > 1024 {delete(img.pixels); continue}
+			normalise_surface_alpha(img)
 			tile.mask = img
 			w.valid = true
 		}
 	}
 	return w.valid
+}
+
+// Terrain Builder LCA masks on Altis reserve mid-alpha for the four RGB
+// materials and full alpha for the extra material. Legacy masks with zero
+// alpha already use the inverse opacity expected by both terrain renderers.
+// Convert before filtering so an edge between two layers blends correctly.
+@(private)
+normalise_surface_alpha :: proc(img: paa.Image) {
+	mid := 0
+	for i := 3; i < len(img.pixels); i += 4 {
+		a := img.pixels[i]
+		if a < 125 {return}
+		if a >= 127 && a <= 129 {mid += 1}
+	}
+	if mid == 0 {return}
+	for i := 3; i < len(img.pixels); i += 4 {
+		img.pixels[i] = u8(min(255, (255 - int(img.pixels[i])) * 255 / 127))
+	}
 }
 
 // North-up tile UVs include the terrain mask's gutter.

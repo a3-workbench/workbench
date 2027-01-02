@@ -9,6 +9,7 @@ import sdl "vendor:sdl3"
 // Only panel geometry and view choices travel between missions. Coordinates,
 // selection, zoom, open dialogs and document state belong to the current file.
 View_Profile :: struct {
+	docks:                                      Dock_Layout,
 	name:                                       [24]u8,
 	length, left, right, mode:                  int,
 	hide_left, hide_right, full, grid, minimap: bool,
@@ -43,6 +44,7 @@ profile_default :: proc(i: int) -> View_Profile {
 
 snapshot_profile :: proc(d: ^Desk, title: string) -> View_Profile {
 	p := View_Profile {
+		docks      = d.docks,
 		left       = d.left,
 		right      = d.right,
 		hide_left  = d.no_left,
@@ -64,6 +66,9 @@ profile_bytes :: proc(set: Profiles) -> Profile_Data {
 	for p, i in set {
 		row := data[i * 28:][:28]
 		row[0], row[1], row[2] = u8(p.left - 190), u8(p.right - 250), u8(p.mode)
+		if p.docks.swapped {row[2] |= 4}
+		if p.docks.detached[.Entities] {row[2] |= 8}
+		if p.docks.detached[.Inspector] {row[2] |= 16}
 		for enabled, j in ([5]bool{p.hide_left, p.hide_right, p.full, p.grid, p.minimap}) {
 			if enabled {row[3] |= 1 << uint(j)}
 		}
@@ -78,21 +83,29 @@ profile_parse :: proc(data: []u8) -> Profiles {
 		p = profile_default(i)
 		if len(data) != len(Profile_Data{}) {continue}
 		row := data[i * 28:][:28]
-		if row[0] > 210 || row[1] > 190 || row[2] > 2 || row[3] >= 32 {continue}
+		if row[0] > 210 ||
+		   row[1] > 190 ||
+		   row[2] >= 32 ||
+		   row[2] & 3 > 2 ||
+		   row[3] >= 32 {continue}
 		name := strings.trim_right(string(row[4:]), "\x00")
 		if strings.trim_space(name) == "" {continue}
 		ok := true
 		for c in name {if c < 32 || c > 126 {ok = false}}
 		if !ok {continue}
 		p = {
-			left       = int(row[0]) + 190,
-			right      = int(row[1]) + 250,
-			mode       = int(row[2]),
-			hide_left  = row[3] & 1 != 0,
+			left = int(row[0]) + 190,
+			right = int(row[1]) + 250,
+			mode = int(row[2] & 3),
+			docks = {
+				swapped = row[2] & 4 != 0,
+				detached = {.Entities = row[2] & 8 != 0, .Inspector = row[2] & 16 != 0},
+			},
+			hide_left = row[3] & 1 != 0,
 			hide_right = row[3] & 2 != 0,
-			full       = row[3] & 4 != 0,
-			grid       = row[3] & 8 != 0,
-			minimap    = row[3] & 16 != 0,
+			full = row[3] & 4 != 0,
+			grid = row[3] & 8 != 0,
+			minimap = row[3] & 16 != 0,
 		}
 		p.length = copy(p.name[:], name)
 	}
@@ -142,6 +155,7 @@ profile_action :: proc(v: ^Preview, cmd: Command, i: int) {
 	case .Layout_Reset:
 		_ = profile_write(i, profile_default(i))
 	case .Layout_Load:
+		desk.docks = p.docks
 		desk.no_left, desk.no_right, desk.full = p.hide_left, p.hide_right, p.full
 		desk.left, desk.right, desk.grid = p.left, p.right, p.grid
 		desk.prefs.minimap = 0 if p.minimap else 1

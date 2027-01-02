@@ -34,6 +34,16 @@ catalogue := [?]Prop {
 	{"Rifleman, NATO", "B_Soldier_F", .Character},
 	{"Rifleman, CSAT", "O_Soldier_F", .Character},
 	{"Rifleman, AAF", "I_Soldier_F", .Character},
+	{"Hunter MRAP", "B_MRAP_01_F", .Box},
+	{"HEMTT transport", "B_Truck_01_transport_F", .Box},
+	{"M2A1 Slammer tank", "B_MBT_01_cannon_F", .Box},
+	{"MH-9 Hummingbird helicopter", "B_Heli_Light_01_F", .Box},
+	{"UH-80 Ghost Hawk helicopter", "B_Heli_Transport_01_F", .Box},
+	{"AH-99 Blackfoot helicopter", "B_Heli_Attack_01_F", .Box},
+	{"A-164 Wipeout jet", "B_Plane_CAS_01_F", .Box},
+	{"F/A-181 Black Wasp II jet", "B_Plane_Fighter_01_F", .Box},
+	{"Speedboat minigun", "B_Boat_Armed_01_minigun_F", .Box},
+	{"USS Freedom aircraft carrier", "Land_Carrier_01_base_F", .Box},
 }
 
 prop_first: int

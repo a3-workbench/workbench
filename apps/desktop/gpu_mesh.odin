@@ -161,6 +161,7 @@ gpu_finish_batch :: proc(b: ^GPU_Batch) -> []GPU_Draw {
 gpu_collect :: proc(s: ^Scenery, c: ^Relief_Camera, cover: bool) -> []GPU_Draw {
 	b := &s.gpu_batch
 	b.section, b.ceiling = s.camera.section, s.camera.ceiling
+	if s.gpu.lens.id != 0 {b.section, b.ceiling = s.gpu.lens.id, s.gpu.lens.ceiling}
 	b.collecting = true
 	defer b.collecting = false
 	s.drawn, s.faces = 0, 0

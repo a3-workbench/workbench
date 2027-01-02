@@ -40,7 +40,9 @@ To change the defaults above, open **View / Keyboard shortcuts** or the **Keys**
 
 Mission shortcuts use physical keys with optional Ctrl and Shift. The editor reserves navigation keys, Alt combinations, layout slots and commands labeled **Global**. Text fields and other editors keep their own shortcuts.
 
-Open **View / Saved layouts** to store a workspace. Choose **Save as** in one of four slots, type a name and press Enter. Esc cancels. Each slot remembers panel widths and visibility, the view mode, the grid and the minimap. Loading a layout keeps your selection. If terrain is unavailable, the layout opens in map view. The reset button restores just that slot.
+Drag the **Entities** or **Inspector** header across the viewport to switch sides. Use its upper-right button to open a separate window. Close that window to return the panel, or use **Tools / Dock all panels**. Click or drag the minimap to jump the camera. It stays in the main window when you detach the Inspector.
+
+Open **View / Saved layouts** to store a workspace. Choose **Save as** in one of four slots, type a name and press Enter. Esc cancels. Each slot remembers panel sides, detached state, widths and visibility, the view mode, the grid and the minimap. Loading a layout keeps your selection. If terrain is unavailable, the layout opens in map view. The reset button restores just that slot.
 
 Drag either panel divider to resize it. Click or drag the overview to recenter the visible views. The outline shows the map viewport. A camera icon shows the 3D viewpoint and the lines show the horizontal field of view. Panels collapse at narrow widths. UI scale adjusts in 25%
 steps up to 200% within the available space. Workbench saves display preferences on exit. Ctrl+K searches command names,
@@ -81,9 +83,13 @@ Choose **Tools / Entity density heatmap** or search for “density” with Ctrl+
 
 Set the Arma 3 game folder, then open Preferences and choose Mods. Select installed Workshop items or local `@mod` folders. Use **Add folder** for another library. Include dependencies and choose **Apply mods**. Workbench remembers up to 32 folders. Paths in `A3WB_MODS` are additional mounts.
 
+The picker reads local PNG or PAA artwork from the mod folder. A letter identifies packs without a usable image.
+
 Press **P** and search by name or classname. Public classes with models appear as indexing finishes. Workbench reads local assets without running mod scripts. The preview uses the base model and may omit equipment or alternate textures. Enable the same mods in the game and check mission addon dependencies before sharing. The selection only changes the editor's asset library.
 
 ### Placing units indoors
+
+When placing infantry, move the cursor over a roof to reveal the room below. Hold **Alt** for rooftop placement. **Shift** targets terrain. The opening follows the pointer and closes when placement ends. It requires Vulkan or OpenGL.
 
 On Vulkan or OpenGL, Ctrl + right-click a building to hide its roof and upper floors. Hold Ctrl and scroll to adjust the cut height in half-metre steps. The cut affects picking and shadows for that instance. Ctrl + right-click again to close it. Models without interior geometry have no rooms to reveal.
 
@@ -118,6 +124,10 @@ Zoom in to inspect buildings. At short distances, orbit down to bring the camera
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
 point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.
+Use **Ctrl+E** to preview mission time and weather. The GPU view estimates the sunlight direction from the date and clock at a fixed Mediterranean latitude. Changes update the shadows, sky, clouds and visibility. Apply the changes to keep them in the document. Software preview uses a simpler color overlay.
+
+The character preview uses an approximate unarmed stance and a generic head. It does not simulate animations or equipped weapons. The Jets expansion supplies the Black Wasp and the 19 hull and island sections of the USS Freedom. Dynamic equipment and scripted ship features may be absent.
+
 For a wider view, open **Preferences / Graphics** and set **Object distance** to **4 km** or **6 km**. These GPU settings reserve space for distant buildings, bridges, towers and other landmarks. Beyond 1.2 km the extended settings draw selected structures at low detail. Software scenery stops at 2.5 km. Mission objects use a separate budget and request simpler meshes beyond 80 m. When available, the current mesh stays visible while the next one loads.
 
 On Vulkan and OpenGL, compatible worlds supply road lines, widths and textures for the local terrain tiles. Workbench also masks grass on paved surfaces. Distant terrain uses satellite imagery. Elevated roads still require separate bridge models.

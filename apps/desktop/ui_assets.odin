@@ -72,6 +72,10 @@ ui_destroy :: proc() {
 ui_load :: proc(r: ^sdl.Renderer) -> bool {
 	if len(ui_coverage) != UI_ICONS + UI_WIDTH * UI_HEIGHT {return false}
 	ui_destroy()
+	return ui_create_atlas(r)
+}
+
+ui_create_atlas :: proc(r: ^sdl.Renderer) -> bool {
 	ui_atlas = sdl.CreateTexture(r, .RGBA32, .STATIC, UI_WIDTH, UI_HEIGHT)
 	if ui_atlas == nil {return false}
 	pixels := make([][4]u8, UI_WIDTH * UI_HEIGHT)
@@ -82,7 +86,7 @@ ui_load :: proc(r: ^sdl.Renderer) -> bool {
 	if !sdl.UpdateTexture(ui_atlas, nil, raw_data(pixels), UI_WIDTH * 4) ||
 	   !sdl.SetTextureBlendMode(ui_atlas, sdl.BLENDMODE_BLEND) ||
 	   !sdl.SetTextureScaleMode(ui_atlas, .LINEAR) {
-		ui_destroy()
+		sdl.DestroyTexture(ui_atlas); ui_atlas = nil
 		return false
 	}
 	return true

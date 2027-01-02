@@ -48,11 +48,13 @@ run :: proc() -> bool {
 	tray: ^sdl.Tray
 	if save_options {tray = create_tray(window)}
 	defer if tray != nil {sdl.DestroyTray(tray)}
+	defer close_log()
 	defer clear_messages()
 	defer stop_rpt()
 	renderer := create_renderer(window)
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
+	defer clear_mod_icons()
 	defer delete(gpu_altis.pixels)
 	if !ui_load(renderer) {return false}
 	defer ui_destroy()
@@ -113,6 +115,7 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 		zoom = 1,
 	}
 	defer destroy_preview(&view)
+	defer close_docks()
 	smoke := len(os.args) >= 2 && os.args[1] == "--smoke-test"
 	if len(os.args) == 3 && os.args[1] == "--edit-smoke" {
 		return open_map(&view, os.args[2]) && save_smoke(&view)
@@ -138,6 +141,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 		if smoke && view.mod.active {return mod_smoke(view, renderer)}
 		if smoke && view.model.active {return model_smoke(view, renderer)}
 		if smoke {return map_smoke(view, renderer)}
+		refresh_docks(view)
 		free_all(context.temp_allocator)
 		event: sdl.Event
 		if scenery.gpu.pending && scenery.stamp != previous_stamp {
@@ -155,7 +159,8 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			next: sdl.Event
 			for _ in 0 ..< 128 {
 				if sdl.PeepEvents(&next, 1, .PEEKEVENT, .FIRST, .LAST) != 1 ||
-				   next.type != .MOUSE_MOTION {break}
+				   next.type != .MOUSE_MOTION ||
+				   event.motion.windowID != next.motion.windowID {break}
 				if !sdl.PollEvent(&next) {break}
 				event.motion.x = next.motion.x; event.motion.y = next.motion.y
 				event.motion.xrel += next.motion.xrel; event.motion.yrel += next.motion.yrel
@@ -179,6 +184,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 			continue
 		}
+		if dock_event(view, &event) {continue}
 		if review_event(view, renderer, &event) {closing = false; continue}
 		if mod_selector_event(&event) {continue}
 		if binding_event(&event) {continue}

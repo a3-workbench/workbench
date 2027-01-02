@@ -5,6 +5,7 @@ import "../../core/library"
 import "../../core/mission"
 import "core:math"
 import "core:slice"
+import "core:strings"
 
 Placed_Model :: struct {
 	entity, slot:     int,
@@ -45,14 +46,16 @@ update_placements :: proc(s: ^Scenery, m: ^Mission_Map) {
 			{f32(pos.x), f32(pos.y), f32(pos.z)},
 			{f32(a.x), f32(a.y), f32(a.z)},
 		}
-		if n >= len(s.placements) {
-			append(&s.placements, item)
-			s.ready = false
-		} else if s.placements[n] != item {
-			s.placements[n] = item
-			s.ready = false
-		}
-		n += 1
+		ship := &s.data.carrier
+		if ship.enabled && slot == ship.anchor {
+			pose := placement_pose(item)
+			for offset, j in ship.offsets {
+				item.slot = ship.slots[j]
+				item.position =
+					pose[3] + pose[0] * offset.x + pose[1] * offset.y + pose[2] * offset.z
+				record_placement(s, item, &n)
+			}
+		} else {record_placement(s, item, &n)}
 	}
 	if n < len(s.placements) {resize(&s.placements, n); s.ready = false}
 }
@@ -109,7 +112,12 @@ draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		budget -= len(shape.geometry.faces)
 		pose := placement_pose(item)
 		id := Mission_Bit | u32(item.entity)
-		if shape.body {pose[3] -= pose[1] * shape.foot}
+		if shape.body {
+			pose[3] -= pose[1] * shape.foot
+		} else if shape.foot < -0.01 {
+			h, ok := on_ground(f64(item.position.x), f64(item.position.z))
+			if ok {pose[3].y = ground_contact(item.position.y, f32(h), shape.foot)}
+		}
 		render_shape(s, c, shape, pose, id)
 		if shape.body {
 			// Use the installed generic face until mission identity resolution is available.
@@ -137,4 +145,18 @@ screen_object :: proc(a: Region) -> u32 {
 	   a.h != s.canvas.height {return 0}
 	if s.gpu.active {id, _ := gpu_pick(s, &s.gpu.camera, desk.x - a.x, desk.y - a.y); return id}
 	return s.canvas.ids[(desk.y - a.y) * a.w + desk.x - a.x]
+}
+
+// Some aircraft and trucks use a model origin above the landing gear.
+// Keep explicit airborne and buried placements at their saved altitude.
+ground_vehicle :: proc(path: string) -> bool {
+	for prefix in ([3]string{"a3/air_", "a3/soft_", "a3/armor_"}) {
+		if strings.has_prefix(path, prefix) {return true}
+	}
+	return false
+}
+
+ground_contact :: proc(y, terrain_height, foot: f32) -> f32 {
+	if abs(y - terrain_height) > 0.2 {return y}
+	return max(y, terrain_height - foot)
 }

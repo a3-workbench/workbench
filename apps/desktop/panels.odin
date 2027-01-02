@@ -46,7 +46,8 @@ outline :: proc(r: ^sdl.Renderer, m: ^Mission_Map, w: int) {
 	icon(r, 14, 89, .Layers, Soft)
 	ui_text(r, 39, 87, "Entities", Ink, true)
 	n := fmt.tprintf("%d", len(m.points))
-	ui_text(r, w - ui_width(n) - 17, 87, n, Soft)
+	if w >= ui_width(n) + 146 {ui_text(r, w - ui_width(n) - 44, 87, n, Soft)}
+	dock_header(r, .Entities, 0, w)
 	b := Region{11, 116, w - 23, 30}
 	dialog_rect(r, b.x, b.y, b.w, b.h, Edge)
 	if register(b, .Search) ||
@@ -105,20 +106,17 @@ outline :: proc(r: ^sdl.Renderer, m: ^Mission_Map, w: int) {
 		)
 	}
 	dialog_rect(r, w - 1, 76, 1, desk.h - 104, Edge)
-	if register(
-		{w - 3, 76, 6, desk.h - 104},
-		.Resize_Left,
-	) {dialog_rect(r, w - 2, 76, 2, desk.h - 104, Accent)}
+
 }
 
 inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
-	x := a.x + a.w
-	w := desk.w - x
+	x, w := a.x, a.w
 	if w == 0 {return}
 	m := &v.scene
 	dialog_rect(r, x, 76, w, a.h, Pane)
 	icon(r, x + 14, 89, .Settings, Soft)
 	ui_text(r, x + 40, 87, "Inspector", Ink, true)
+	dock_header(r, .Inspector, x, w)
 	dialog_rect(r, x, 114, w, 1, Edge)
 	if m.selected >= 0 {
 		p := m.points[m.selected]
@@ -139,7 +137,7 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 			ui_text(r, x + 15, y + 5, title, Soft)
 			dialog_rect(r, x + 90, y, w - 103, 28, Edge)
 			button(r, {x + 90, y, 32, 28}, .Minus, "", .Adjust, false, true, -(axis + 1))
-			button(r, {desk.w - 45, y, 32, 28}, .Plus, "", .Adjust, false, true, axis + 1)
+			button(r, {x + w - 45, y, 32, 28}, .Plus, "", .Adjust, false, true, axis + 1)
 			value := fmt.tprintf("%.2f", p.position[axis])
 			editing := desk.typing == .Coordinate && desk.axis == axis
 			field := Region{x + 122, y, w - 167, 28}
@@ -158,7 +156,7 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 		}
 		button(r, {x + 10, 352, 135, 31}, .Settings, "Attributes", .Attributes)
 		button(r, {x + w - 99, 352, 88, 31}, .Focus, "Focus", .Focus)
-		selection_preview(r, v, x, w, p)
+		if !drawing_detached {selection_preview(r, v, x, w, p)} else if height, ok := terrain_height(v, p.position.x, p.position.z); ok && desk.h >= 628 {terrain_readout(r, x, w, p.position, island_map(v).name, height)}
 	} else {
 		ui_text(r, x + 15, 132, chapter_title(m.chapter), Ink, true)
 		ui_text(r, x + 15, 165, "Format", Soft)
@@ -179,9 +177,11 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 			ui_text(r, x + 43, 277 + 27 * i, name, Ink)
 		}
 	}
-	if desk.prefs.minimap == 0 && desk.h > 665 {overview(r, v, map_area(a))}
+	if !drawing_detached &&
+	   desk.prefs.minimap == 0 &&
+	   desk.h > 665 {overview(r, v, map_area(layout()))}
 	dialog_rect(r, x, 76, 1, a.h, Edge)
-	if register({x - 3, 76, 6, a.h}, .Resize_Right) {dialog_rect(r, x, 76, 2, a.h, Accent)}
+
 }
 
 terrain_readout :: proc(r: ^sdl.Renderer, x, w: int, p: [3]f64, name: string, height: f64) {

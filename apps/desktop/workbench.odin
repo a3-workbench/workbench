@@ -118,6 +118,12 @@ Command :: enum {
 	Grass,
 	Submerged,
 	Heatmap,
+	Detach_Entities,
+	Detach_Inspector,
+	Swap_Panels,
+	Dock_All,
+	Drag_Entities,
+	Drag_Inspector,
 }
 Button :: struct {
 	box: Region,
@@ -125,6 +131,7 @@ Button :: struct {
 	arg: int,
 }
 Desk :: struct {
+	docks:                                                         Dock_Layout,
 	heat:                                                          Heat_Options,
 	before_preview:                                                Command,
 	previewing:                                                    bool,
@@ -162,8 +169,8 @@ register :: proc(b: Region, cmd: Command, arg := 0) -> bool {
 }
 
 layout :: proc() -> Region {
-	left := 0 if desk.no_left || desk.full || desk.w < 760 else min(desk.left, desk.w / 3)
-	right := 0 if desk.no_right || desk.full || desk.w < 960 else min(desk.right, desk.w / 3)
+	left, right := dock_widths(&desk)
+	if desk.docks.swapped {left, right = right, left}
 	return {left, 76, desk.w - left - right, max(1, desk.h - 104)}
 }
 
@@ -247,8 +254,11 @@ toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 	button(r, {right, 40, 34, 31}, .Settings, "", .Preferences_View, desk.settings)
 	if w >= 970 {
 		right -= 82
-		button(r, {right, 40, 34, 31}, .PanelLeft, "", .Left, !desk.no_left && !desk.full)
-		button(r, {right + 38, 40, 34, 31}, .PanelRight, "", .Right, !desk.no_right && !desk.full)
+		l, rhs := Command.Left, Command.Right
+		if desk.docks.swapped {l, rhs = rhs, l}
+		frame := layout()
+		button(r, {right, 40, 34, 31}, .PanelLeft, "", l, frame.x > 0)
+		button(r, {right + 38, 40, 34, 31}, .PanelRight, "", rhs, frame.x + frame.w < desk.w)
 	}
 	if w >= 890 {
 		right -= 89
