@@ -10,12 +10,13 @@ import "../../core/terrain"
 import "base:runtime"
 import "core:fmt"
 import "core:math"
-import "core:os"
+
 import "core:strings"
 import "core:thread"
 import sdl "vendor:sdl3"
 
 Terrain_Data :: struct {
+	mods:          string,
 	sites:         [dynamic]int,
 	storage:       runtime.Allocator,
 	source:        terrain.World_Source,
@@ -26,6 +27,11 @@ Terrain_Data :: struct {
 }
 
 Scenery :: struct {
+	models:           Model_Stream,
+	cover_stream:     GPU_Cover_Stream,
+	patch_stream:     GPU_Patch_Stream,
+	gpu_batch:        GPU_Batch,
+	gpu:              GPU_Scene,
 	site:             int,
 	find_site:        bool,
 	cover:            Ground_Cover,
@@ -53,17 +59,19 @@ Scenery :: struct {
 }
 
 Shape :: struct {
-	body:        bool,
-	foot:        f32,
-	geometry:    mesh.Mesh,
-	materials:   odol.Materials,
-	textures:    []paa.Image,
-	color:       raster.Pixel,
-	radius:      f32,
-	attempted:   bool,
-	cutouts:     [32]bool,
-	deferred:    int,
-	last, bytes: int,
+	gpu_mesh:         ^GPU_Mesh,
+	gpu_key:          u64,
+	body:             bool,
+	foot:             f32,
+	geometry:         mesh.Mesh,
+	materials:        odol.Materials,
+	textures:         []paa.Image,
+	color:            raster.Pixel,
+	radius:           f32,
+	attempted:        bool,
+	cutouts:          [32]bool,
+	deferred, denied: int,
+	last, bytes:      int,
 }
 scenery: Scenery
 
@@ -83,8 +91,9 @@ read_scenery :: proc(d: ^Terrain_Data) {
 	d.index = terrain.build_index(d.world.objects)
 	d.archive = library.open(d.path)
 	library.mount_world(&d.archive, d.source.path)
-	library.mount_dependencies(&d.archive, os.get_env("A3WB_MODS", context.temp_allocator))
-	library.load_classes(&d.archive)
+	base := len(d.archive.archives)
+	library.mount_dependencies(&d.archive, d.mods)
+	library.load_classes(&d.archive, base)
 }
 
 finish_scenery :: proc(s: ^Scenery) {
@@ -100,6 +109,10 @@ finish_scenery :: proc(s: ^Scenery) {
 }
 
 release_scenery :: proc(s: ^Scenery) {
+	if s == &scenery {desk.camera.section = 0}
+	stop_streams(s)
+	gpu_free_batch(&s.gpu_batch)
+	gpu_release(&s.gpu)
 	stop_rows(s)
 	finish_scenery(s)
 	for &shape in s.cache {free_shape(s, &shape)}
@@ -113,6 +126,7 @@ release_scenery :: proc(s: ^Scenery) {
 	delete(s.placements)
 	if s.base.texture != nil {sdl.DestroyTexture(s.base.texture)}
 	terrain.destroy_source(&s.data.source)
+	delete(s.data.mods)
 	delete(s.data.path)
 	release_patch(&s.plan)
 	release_patch(&s.patch)
@@ -132,6 +146,7 @@ scene_available :: proc(s: ^Scenery) -> bool {
 	if !s.started {
 		if s.data.path == "" && s.data.source.path == "" {return false}
 		s.started = true
+		s.data.mods = strings.clone(editor_mods())
 		s.data.storage = context.allocator
 		s.worker = thread.create_and_start_with_poly_data(&s.data, read_scenery)
 	}
@@ -158,9 +173,12 @@ shape_color :: proc(path: string) -> raster.Pixel {
 	return {178, 174, 158, 255}
 }
 
-evict_shapes :: proc(s: ^Scenery, required: int) -> bool {
+evict_shapes :: proc(s: ^Scenery, required: int, publishing := false) -> bool {
 	for s.bytes + required > 128 << 20 {
 		oldest := s.stamp
+		// While publishing queued loads, keep the previous frame resident.
+		// Its visibility pass has not yet refreshed the per-shape stamps.
+		if publishing {oldest -= 1}
 		victim := -1
 		for &shape, i in s.cache {
 			if shape.bytes > 0 && shape.last < oldest {oldest = shape.last; victim = i}
@@ -179,13 +197,45 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 	if shape.deferred != 0 && shape.deferred == s.stamp {return nil}
 	shape.last = s.stamp
 	if shape.attempted {return shape if shape.bytes > 0 else nil}
+	if s.gpu_batch.collecting {
+		if shape.denied > 0 && shape.denied == s.stamp - 1 {
+			shape.deferred, shape.denied = s.stamp, s.stamp
+			return nil
+		}
+		request_model(s, idx, path)
+		return nil
+	}
+	if !decode_shape(
+		s,
+		shape,
+		idx,
+		path,
+		len(s.data.world.models) * World_LODs,
+		desk.prefs.texture,
+	) {return nil}
+	if !evict_shapes(s, shape.bytes) {
+		free_shape(s, shape)
+		shape.deferred = s.stamp
+		return nil
+	}
+	s.bytes += shape.bytes
+	return shape
+}
+
+decode_shape :: proc(
+	s: ^Scenery,
+	shape: ^Shape,
+	idx: int,
+	path: string,
+	world_slots, texture: int,
+) -> bool {
 	shape.attempted = true
 	data, ok := library.read_model(&s.data.archive, path)
-	if !ok {return nil}
+	if !ok {return false}
 	defer delete(data)
 	m: mesh.Mesh
 	valid: bool
-	if idx >= len(s.data.world.models) * World_LODs {
+	if idx >= world_slots {
 		m, valid = odol.parse(data, &shape.materials)
 		if valid && odol.head_proxy(data) {
 			shape.body = true
@@ -196,23 +246,18 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 		tier := idx % World_LODs
 		m, valid = odol.scenery(data, tier, &shape.materials, tier == 2)
 	}
-	if !valid {odol.destroy_materials(&shape.materials); return nil}
+	if !valid {odol.destroy_materials(&shape.materials); return false}
 	bytes := cap(m.vertices) * size_of(mesh.Point) + cap(m.faces) * size_of([3]int)
 	shape.geometry = m
-	bytes += bind_textures(s, shape)
-	if !evict_shapes(s, bytes) {
-		free_shape(s, shape)
-		shape.deferred = s.stamp
-		return nil
-	}
+	bytes += bind_textures(s, shape, texture)
 	shape.color = shape_color(path)
-	s.bytes += bytes
+
 	shape.bytes = bytes
 	for p in m.vertices {
 		shape.radius = max(shape.radius, p.x * p.x + p.y * p.y + p.z * p.z)
 	}
 	shape.radius = math.sqrt(shape.radius)
-	return shape
+	return true
 }
 
 scene_cutoff :: proc() -> f64 {
@@ -220,13 +265,23 @@ scene_cutoff :: proc() -> f64 {
 	return limits[desk.prefs.objects]
 }
 
-scene_begin :: proc(s: ^Scenery, a: Region, c: Orbit) -> (frame: ^raster.Frame, visible: bool) {
+scene_begin :: proc(
+	s: ^Scenery,
+	a: Region,
+	c: Orbit,
+	hardware := false,
+) -> (
+	frame: ^raster.Frame,
+	visible: bool,
+) {
 	if c.distance > scene_cutoff() || !scene_available(s) {return nil, false}
 	if s.settings.texture != desk.prefs.texture {
+		stop_models(&s.models)
 		for &shape in s.cache {free_shape(s, &shape)}
 		s.bytes = 0
 	}
 	if s.ready &&
+	   !s.gpu.pending &&
 	   s.camera == c &&
 	   s.settings == desk.prefs &&
 	   s.canvas.width == a.w &&
@@ -236,7 +291,16 @@ scene_begin :: proc(s: ^Scenery, a: Region, c: Orbit) -> (frame: ^raster.Frame, 
 		sdl.DestroyTexture(s.texture)
 		s.texture = nil
 	}
-	if !raster.begin(&s.canvas, a.w, a.h) {return nil, false}
+	if hardware {
+		// Hardware picking traces a single ray. No screen-sized ID, depth or RGBA buffers.
+		if a.w < 1 ||
+		   a.h < 1 ||
+		   a.w > 8192 ||
+		   a.h > 8192 ||
+		   a.w * a.h > 12_000_000 {return nil, false}
+		if len(s.canvas.pixels) > 0 {raster.destroy(&s.canvas)}
+		s.canvas.width, s.canvas.height = a.w, a.h
+	} else if !raster.begin(&s.canvas, a.w, a.h) {return nil, false}
 	s.camera, s.settings = c, desk.prefs
 	s.drawn, s.faces = 0, 0
 	s.stamp += 1

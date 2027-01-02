@@ -84,10 +84,11 @@ class_less :: proc(a, b: Class_Entry) -> bool {
 	return a.name < b.name
 }
 
-browse :: proc(dir: string) -> Class_List {
+browse :: proc(dir: string, mods := "") -> Class_List {
 	result: Class_List
 	index := open(dir)
 	defer destroy(&index)
+	mount_dependencies(&index, mods)
 	budget := 192 << 20
 	for archive in index.archives {
 		if budget <= 0 || len(result.items) >= 65536 {break}

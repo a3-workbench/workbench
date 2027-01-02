@@ -17,6 +17,7 @@ Surface_Image :: struct {
 }
 
 free_shape :: proc(s: ^Scenery, shape: ^Shape) {
+	gpu_free_mesh(shape)
 	for image, i in shape.textures {
 		if len(image.pixels) == 0 {continue}
 		path := shape.materials.paths[i]
@@ -35,7 +36,7 @@ free_shape :: proc(s: ^Scenery, shape: ^Shape) {
 	shape^ = {}
 }
 
-bind_textures :: proc(s: ^Scenery, shape: ^Shape) -> int {
+bind_textures :: proc(s: ^Scenery, shape: ^Shape, texture: int) -> int {
 	m := shape.materials
 	if len(m.uv) != len(shape.geometry.vertices) || len(m.faces) != len(shape.geometry.faces) {
 		odol.destroy_materials(&shape.materials)
@@ -50,11 +51,7 @@ bind_textures :: proc(s: ^Scenery, shape: ^Shape) -> int {
 		path := m.paths[i]
 		entry, cached := s.images[path]
 		if !cached {
-			decoded, found := library.read_texture(
-				&s.data.archive,
-				path,
-				sizes[desk.prefs.texture],
-			)
+			decoded, found := library.read_texture(&s.data.archive, path, sizes[texture])
 			if !found {continue}
 			entry.key = strings.clone(path)
 			entry.image = decoded
@@ -67,6 +64,7 @@ bind_textures :: proc(s: ^Scenery, shape: ^Shape) -> int {
 		used += len(image.pixels)
 		shape.cutouts[i] = entry.cutout
 	}
+	bind_sections(s, shape)
 	return total
 }
 

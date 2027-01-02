@@ -42,6 +42,8 @@ run :: proc() -> bool {
 				os.args[1] != "--dialog-smoke")
 	init_bindings(save_options)
 	if save_options {restore_preferences()}
+	if save_options {restore_mod_selection()}
+	defer destroy_mod_selection()
 	if save_options {load_profiles()} else {profiles = profile_parse(nil)}
 	tray: ^sdl.Tray
 	if save_options {tray = create_tray(window)}
@@ -51,6 +53,7 @@ run :: proc() -> bool {
 	renderer := create_renderer(window)
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
+	defer delete(gpu_altis.pixels)
 	if !ui_load(renderer) {return false}
 	defer ui_destroy()
 	if !load_brand(renderer) {return false}
@@ -63,7 +66,13 @@ create_renderer :: proc(window: ^sdl.Window) -> ^sdl.Renderer {
 	if os.get_env("SDL_RENDER_DRIVER", context.temp_allocator) != "" {
 		return sdl.CreateRenderer(window, nil)
 	}
-	drivers := [4]cstring{"vulkan,opengl,software", "vulkan", "opengl", "software"}
+	sdl.SetHint(sdl.HINT_GPU_DRIVER, "vulkan")
+	drivers := [4]cstring {
+		"gpu,opengl,software",
+		"gpu,opengl,software",
+		"opengl,software",
+		"software",
+	}
 	r := sdl.CreateRenderer(window, drivers[desk.prefs.driver])
 	if r == nil {r = sdl.CreateRenderer(window, nil)}
 	return r
@@ -123,13 +132,18 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 	closing := false
 	for {
 		observe_status(view)
+		// Only keep the event loop awake if this frame requested more scene work.
+		previous_stamp := scenery.stamp
 		if !draw_preview(view, renderer) {return false}
 		if smoke && view.mod.active {return mod_smoke(view, renderer)}
 		if smoke && view.model.active {return model_smoke(view, renderer)}
 		if smoke {return map_smoke(view, renderer)}
 		free_all(context.temp_allocator)
 		event: sdl.Event
-		if scenery.worker != nil {
+		if scenery.gpu.pending && scenery.stamp != previous_stamp {
+			// Yield while the workers read archives. Input still wakes us immediately.
+			if !sdl.WaitEventTimeout(&event, 4) {continue}
+		} else if scenery.worker != nil {
 			if thread.is_done(scenery.worker) {finish_scenery(&scenery); continue}
 			if !sdl.WaitEventTimeout(&event, 40) {continue}
 		} else if !sdl.WaitEventTimeout(
@@ -148,6 +162,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 		}
 		if path, handled := picker_result(&event); handled {
+			if mod_selector.picking {mod_folder_result(path); delete(path); continue}
 			if view.review.active {delete(path); continue}
 			if choosing_play_mod() {
 				if path != "" {launch_scenario(view, path); delete(path)}
@@ -165,6 +180,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			continue
 		}
 		if review_event(view, renderer, &event) {closing = false; continue}
+		if mod_selector_event(&event) {continue}
 		if binding_event(&event) {continue}
 		fallback_text(&event)
 		if shell_event(view, renderer, &event) {continue}

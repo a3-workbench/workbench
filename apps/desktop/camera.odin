@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/raster"
 import "core:fmt"
 import "core:math"
 import sdl "vendor:sdl3"
 
 Orbit :: struct {
+	section:              u32,
+	ceiling:              f32,
 	center:               [2]f64,
 	distance, yaw, pitch: f64,
 	orbit, pan:           bool,
@@ -72,8 +75,16 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 		}
 	case .MOUSE_WHEEL:
 		delta := e.wheel.y if e.wheel.direction != .FLIPPED else -e.wheel.y
+		if c.section != 0 && sdl.GetModState() & sdl.KMOD_CTRL != {} {
+			c.ceiling = clamp(c.ceiling + delta * 0.5, -12000, 12000)
+			return true
+		}
 		c.distance = clamp(c.distance * (1 - 0.15 * f64(clamp(delta, -3, 3))), 4, 29000)
 	case .MOUSE_BUTTON_DOWN:
+		if e.button.button == sdl.BUTTON_RIGHT && sdl.GetModState() & sdl.KMOD_CTRL != {} {
+			toggle_section(v, a)
+			return true
+		}
 		if e.button.button == sdl.BUTTON_LEFT {
 			if desk.previewing {c.orbit = true; return true}
 			c.orbit = true
@@ -100,8 +111,15 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	defer sdl.SetRenderClipRect(r, nil)
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1B2F3D)
 	if c.distance <= scene_cutoff() {update_placements(&scenery, &v.scene)}
-	frame, show := scene_begin(&scenery, a, c)
-	if !terrain_layer(r, a, c, frame) {
+	accelerated := !scenery.gpu.failed && gpu_supported(r)
+	frame, show := scene_begin(&scenery, a, c, accelerated)
+	hardware := accelerated && show && gpu_present(&scenery, r, a)
+	if accelerated && show && !hardware {
+		// A failed hardware pass can leave a target texture and an empty CPU canvas.
+		gpu_fallback(&scenery)
+		if !raster.begin(frame, a.w, a.h) {return}
+	}
+	if !hardware && !terrain_layer(r, a, c, frame) {
 		ui_text(r, a.x + 15, a.y + 15, "Terrain rendering failed", Gold)
 		return
 	}
@@ -127,6 +145,8 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	if underwater_view {tag = fmt.tprintf("%s    Underwater", tag)}
 	if scenery.worker !=
 	   nil {tag = fmt.tprintf("%s    Loading objects", tag)} else if show {tag = fmt.tprintf("%s    %d objects", tag, scenery.drawn)}
+	if c.section !=
+	   0 {tag = fmt.tprintf("Cutaway   %.1f m ASL    Ctrl+wheel to adjust    Ctrl+right-click to close", c.ceiling)}
 	dialog_rect(r, a.x + 12, a.y + a.h - 42, ui_width(tag) + 22, 30, Pane)
 	ui_text(r, a.x + 23, a.y + a.h - 36, tag, Ink)
 }

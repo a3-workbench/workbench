@@ -4,6 +4,44 @@ package main
 import "core:fmt"
 import sdl "vendor:sdl3"
 
+// The editor sleeps between events. Sample only successful presentations
+// and discard idle gaps instead of scheduling extra frames to update the bar.
+Frame_Meter :: struct {
+	first, last, intervals: u64,
+	fps:                    f64,
+	started:                bool,
+}
+
+@(private = "file")
+frames: Frame_Meter
+
+frame_idle :: proc(m: ^Frame_Meter, now: u64) -> bool {
+	return !m.started || now < m.last || now - m.last >= 500_000_000
+}
+
+record_frame :: proc(m: ^Frame_Meter, now: u64) {
+	if frame_idle(m, now) {
+		m^ = {
+			first   = now,
+			last    = now,
+			started = true,
+		}
+		return
+	}
+	m.last = now
+	m.intervals += 1
+	elapsed := now - m.first
+	if elapsed < 500_000_000 {return}
+	m.fps = f64(m.intervals) * 1e9 / f64(elapsed)
+	m.first, m.intervals = now, 0
+}
+
+present_frame :: proc(r: ^sdl.Renderer) -> bool {
+	if !sdl.RenderPresent(r) {return false}
+	record_frame(&frames, sdl.GetTicksNS())
+	return true
+}
+
 Process_Meter :: struct {
 	stamp, total, memory:     u64,
 	cpu:                      f64,
@@ -69,12 +107,15 @@ draw_grip :: proc(r: ^sdl.Renderer) {
 draw_metrics :: proc(r: ^sdl.Renderer, y: int) -> int {
 	draw_grip(r)
 	sample_meter(&meter)
+	fps := "FPS  —"
+	if !frame_idle(&frames, sdl.GetTicksNS()) &&
+	   frames.fps > 0 {fps = fmt.tprintf("FPS  %.0f", frames.fps)}
 	cpu := "CPU  —"
 	if meter.measured {cpu = fmt.tprintf("CPU  %.1f%%", meter.cpu)}
 	ram := "RAM  —"
 	if meter.memory > 0 {ram = fmt.tprintf("RAM  %d MiB", (meter.memory + 524288) >> 20)}
 	x := desk.w - 28
-	for label in ([2]string{ram, cpu}) {
+	for label in ([3]string{ram, cpu, fps}) {
 		width := ui_width(label)
 		x -= width
 		ui_text(r, x, y + 5, label, Soft)

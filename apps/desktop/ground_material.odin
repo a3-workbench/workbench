@@ -28,9 +28,17 @@ destroy_ground_materials :: proc(m: ^Ground_Materials) {
 prepare_ground_materials :: proc(s: ^Scenery, c: ^Relief_Camera) -> bool {
 	w := &s.cover.window
 	if !w.valid || c.radius > 150 {return false}
-	m := &s.ground_materials
+	return load_ground_materials(&s.ground_materials, w, &s.data.archive, desk.prefs.texture, 3)
+}
+
+load_ground_materials :: proc(
+	m: ^Ground_Materials,
+	w: ^terrain.Surface_Window,
+	archive: ^library.Index,
+	quality, levels_needed: int,
+) -> bool {
 	sizes := [3]int{256, 512, 128}
-	side := sizes[desk.prefs.texture]
+	side := sizes[quality]
 	if m.side == side && m.key == w.key {return m.count > 0}
 	destroy_ground_materials(m)
 	m.key = w.key
@@ -44,14 +52,14 @@ prepare_ground_materials :: proc(s: ^Scenery, c: ^Relief_Camera) -> bool {
 				if path == prior {id = k; break}
 			}
 			if id == m.count {
-				image, ok := library.read_texture(&s.data.archive, path, side)
+				image, ok := library.read_texture(archive, path, side)
 				if !ok {continue}
 				paths[id] = path
 				m.count += 1
 				levels := &m.textures[id]
-				for &level, l in levels {
+				for &level, l in levels[:levels_needed] {
 					if l > 0 {
-						image, ok = library.read_texture(&s.data.archive, path, side >> uint(l))
+						image, ok = library.read_texture(archive, path, side >> uint(l))
 						if !ok {break}
 					}
 					level = {

@@ -27,8 +27,9 @@ prepare_patch :: proc(p: ^Patch, root: string, center: [2]f64) -> bool {
 	if secondary_active() {return island_patch(p, center)}
 	p.metres = 1
 	if root == "" || len(desk.heights) != Relief_Cells * Relief_Cells {return false}
-	for axis in center {if !(axis >= 0 && axis <= Relief_Size) {return false}}
-	key := [2]int{int(center.x / terrain.CELL + 0.5), int(center.y / terrain.CELL + 0.5)}
+	bounds, size := gpu_patch_bounds(nil, center)
+	if size == 0 {return false}
+	key := bounds.key
 	if p.loaded && key == p.key {return p.image.width > 0}
 	img, origin, ok := terrain.detail_image(&p.source, root, center.x, center.y)
 	if p.texture != nil {sdl.DestroyTexture(p.texture); p.texture = nil}
@@ -45,6 +46,7 @@ tone_patch :: proc(
 	heights: []f32,
 	grid := altis_grid,
 	metres := 1.0,
+	offset: [2]int = {},
 ) {
 	if grid.side < 2 ||
 	   len(heights) != grid.side * grid.side ||
@@ -65,7 +67,7 @@ tone_patch :: proc(
 			fx := f32(u - f64(col))
 			pixel := img.pixels[index:index + 4]
 			for k in 0 ..< 3 {pixel[k] = table[pixel[k]]}
-			terrain.water_pixel(pixel, heights, grid.side, col, row, fx, fy, footprint)
+			terrain.water_pixel(pixel, heights, grid.side, col, row, fx, fy, footprint, offset)
 		}
 	}
 }

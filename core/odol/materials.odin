@@ -6,12 +6,15 @@ import "core:strings"
 // Owns the default UV channel and virtual diffuse texture names. A section
 // with no direct texture starts at index -1 until a layer is resolved.
 Materials :: struct {
-	uv:    [][2]f32,
-	paths: []string,
-	faces: []int,
+	uv:        [][2]f32,
+	secondary: [][2]f32,
+	layers:    [dynamic]Layer_Set,
+	paths:     []string,
+	faces:     []int,
 }
 
 destroy_materials :: proc(mat: ^Materials) {
+	destroy_layers(mat)
 	for path in mat.paths {delete(path)}
 	delete(mat.paths)
 	delete(mat.faces)
@@ -84,7 +87,11 @@ sections :: proc(mat: ^Materials, faces, records: []u8, triangles: int) -> bool 
 		// ODOL proxy sections store attachment transforms as invisible triangles.
 		if half(records, cursor + 20) == 0xffff &&
 		   word(records, cursor + 22) & 0x10000000 != 0 {texture = Proxy_Face}
-		if word(records, cursor + 26) == 0xffffffff {cursor += 1}
+		// Preserve the embedded material number until the material table
+		// is decoded. It has a separate index space from direct textures.
+		material := word(records, cursor + 26)
+		if texture == -1 && material < 256 {texture = Layer_Face - material}
+		if material == 0xffffffff {cursor += 1}
 		cursor += 30
 		if cursor + 4 > len(records) {return false}
 		values := word(records, cursor)

@@ -24,15 +24,18 @@ Record :: struct {
 }
 
 Index :: struct {
-	classes:  map[string]int,
-	paths:    [dynamic]string,
-	archives: [dynamic]Archive,
-	prefixes: map[string]int,
-	models:   map[string]Record,
-	textures: map[string]Record,
+	placeable: [dynamic]Placeable,
+	classes:   map[string]int,
+	paths:     [dynamic]string,
+	archives:  [dynamic]Archive,
+	prefixes:  map[string]int,
+	models:    map[string]Record,
+	textures:  map[string]Record,
 }
 
 destroy :: proc(index: ^Index) {
+	for item in index.placeable {delete(item.class); delete(item.title)}
+	delete(index.placeable)
 	for key in index.classes {delete(key)}
 	delete(index.classes)
 	for path in index.paths {delete(path)}

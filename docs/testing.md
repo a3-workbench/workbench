@@ -129,3 +129,39 @@ The test compares the installed files with the portable ZIP, checks the Desktop 
 ### Linux packages
 
 After `make package`, run `bash scripts/verify-linux-packages.sh` on a Linux host with FUSE 3, Flatpak and the system Freedesktop 26.08 runtime. The test mounts the AppImage, installs the Flatpak in a temporary user directory and compares both copies of `LEGAL.md` with the repository. It exercises the editor with a synthetic mission and texture. The Flatpak must be able to read the selected mission without writing to it or reading a sibling directory. This test uses explicit filesystem permissions. Check the desktop portal and file picker separately.
+
+### Native graphics tests
+
+Build the test executable in the same Linux Podman image as the editor. Keep the matching SDL shared library beside it. Run the binary from a disposable directory on a machine with display access. The synthetic check reads back a triangle to verify depth, transparent pixels, orientation and texture sampling across MSAA and shadow settings.
+
+```sh
+odin test apps/desktop -keep-executable -out:graphics -o:speed -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_NAMES=main.tests_gpu_scene
+A3WB_TEST_GPU=gpu SDL_GPU_DRIVER=vulkan ./graphics
+A3WB_TEST_GPU=opengl ./graphics
+```
+
+For a real scene, use the same build command with `-define:ODIN_TEST_NAMES=main.gpu_profile`. Point `A3WB_GPU_ALTIS` at the installed Addons directory. Keep captures local.
+
+```sh
+export A3WB_GPU_ALTIS="/path/to/Arma 3/Addons"
+A3WB_PROFILE=1 SDL_RENDER_DRIVER=gpu SDL_GPU_DRIVER=vulkan ./graphics
+A3WB_PROFILE=1 SDL_RENDER_DRIVER=opengl ./graphics
+```
+
+The hidden 1280 by 720 window renders 120 orbit frames and two 60-frame pans at different distances. Report p95 and maximum frame times alongside cold loading. The frame timer covers CPU work and submission through SDL presentation. It excludes display scanout. The model loader can spread new LODs over several frames during movement. Set `A3WB_GPU_CAPTURE=1` only in an empty scratch directory to write `viewport.png`, `street.png` and the Kavala cutaway in `interior.png`. Check the exposed floor, stairwell and wall materials. The profile also tests picking through the cutaway.
+
+To exercise installed unit packs, mount the game and a unit mod read-only. Set `A3WB_TEST_ALTIS` to the game Addons folder and `A3WB_TEST_UNITS` to the mod folder. Run `odin test core/library` for each pack. The test checks infantry discovery and reads a referenced model.
+
+OpenGL reads the GLSL sources embedded at build time. After editing either shader, run `bash scripts/shaders.sh` with `glslc` installed to regenerate the matching Vulkan SPIR-V files. Include both versions in the same change.
+
+### Visible frame pacing
+
+Build the desktop tests as above with `-define:ODIN_TEST_NAMES=main.visible_profile`. Run on a native desktop and keep the editor window visible. Close the window to interrupt the run. The test opens a disposable starter mission and reads installed Altis data. It does not launch Arma 3.
+
+```sh
+export A3WB_VISIBLE_ALTIS="/path/to/Arma 3/Addons"
+SDL_RENDER_DRIVER=gpu SDL_GPU_DRIVER=vulkan ./graphics
+SDL_RENDER_DRIVER=opengl ./graphics
+```
+
+The test requests a 1920 by 1080 window and prints the actual window and scene dimensions. It presents the full editor at a target of 60 Hz for three 180-frame passes over Kavala. The camera orbits, zooms from 165 m to 14 m, then pans 144 m at street level. The first draw is timed separately after archive indexing. Each sample includes event polling, scene and UI drawing, and SDL presentation. The frame budget excludes the pacing wait. A late frame exceeds 16.67 ms. Pending counts show how often workers were still loading assets. Compare final object counts and resident memory along with p95, p99 and the slowest frame.

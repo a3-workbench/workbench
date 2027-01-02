@@ -37,9 +37,9 @@ stop_rows :: proc(s: ^Scenery) {
 
 // Both full-screen passes read immutable inputs and write independent rows.
 // Wait for every stripe before submitting SDL commands or advancing the scene.
-world_rows :: proc(s: ^Scenery, c: ^Relief_Camera, pass: Row_Pass) {
-	h := s.canvas.height
-	if h * s.canvas.width < 160000 {
+world_rows :: proc(s: ^Scenery, c: ^Relief_Camera, pass: Row_Pass, height := 0) {
+	h := height if height > 0 else s.canvas.height
+	if h * (height if height > 0 else s.canvas.width) < 160000 {
 		pass(s, c, 0, h)
 		return
 	}

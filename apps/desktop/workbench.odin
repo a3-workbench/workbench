@@ -98,6 +98,7 @@ Command :: enum {
 	Key_Search,
 	Choose_Option,
 	Settings_Tab,
+	Mod_List,
 	Option,
 	Reset_Options,
 	Scale_Up,
@@ -293,7 +294,7 @@ bottom_bar :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 	msg := v.status
 	if desk.placing > 0 &&
 	   msg ==
-		   "" {msg = fmt.tprintf("Place %s    Click to place    Esc to cancel", catalogue[desk.placing - 1].name)}
+		   "" {msg = fmt.tprintf("Place %s    Click to place    Esc to cancel", prop_at(desk.placing - 1).name)}
 	if msg == "" {
 		for b in desk.buttons[:desk.count] {
 			if inside(b.box) {

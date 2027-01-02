@@ -40,6 +40,7 @@ choose_file :: proc(
 	folder := false,
 	report := false,
 	play_mod := false,
+	mod_folder := false,
 ) {
 	if sync.atomic_load(&picker.busy) {return}
 	if picker.message == 0 {
@@ -49,6 +50,7 @@ choose_file :: proc(
 			return
 		}
 	}
+	mod_selector.picking = mod_folder
 	picker.play_mod = play_mod
 	picker.create = create
 	picker.folder = folder

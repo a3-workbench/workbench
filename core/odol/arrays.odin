@@ -57,6 +57,10 @@ vertices :: proc(
 			sets = word(input, 0)
 			if sets < 1 || sets > 8 {return false}
 			input = input[4:]
+		} else if i == 1 && materials != nil {
+			extra: Materials
+			coordinates(&extra, bounds, scratch, n)
+			materials.secondary = extra.uv
 		}
 	}
 	if len(input) < 4 || word(input, 0) != n {return false}
@@ -114,6 +118,7 @@ polygons :: proc(m: ^mesh.Mesh, data: []u8, n: int, materials: ^Materials) -> bo
 				destroy_materials(materials)
 			} else {
 				bind_layer(materials, data[:i], data[end:])
+				bind_sections(materials, data[:i])
 				remove_proxies(m, materials)
 			}
 		}

@@ -42,6 +42,8 @@ destroy_preview :: proc(view: ^Preview) {
 	delete(view.scene.baseline)
 	delete(view.scene.duplicates)
 	delete(view.scene.data)
+	for name in view.scene.added_classes {delete(name)}
+	delete(view.scene.added_classes)
 	delete(view.scene.points)
 	delete(view.path)
 	delete(view.exported)

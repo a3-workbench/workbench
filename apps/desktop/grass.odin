@@ -110,11 +110,16 @@ grass_instance :: proc(
 	if !grass_textured(shape) || len(shape.geometry.faces) > budget {return 0}
 	if !visible_sphere(c, root, shape.radius * scale) {return 0}
 	m := &shape.geometry
+	pose := grass_pose(pos, h, seed, scale)
+	if s.gpu_batch.collecting {
+		gpu_instance(&s.gpu_batch, shape, pose, raster.Clutter_ID)
+		s.faces += len(m.faces)
+		return len(m.faces)
+	}
 	if len(s.scratch) < len(m.vertices) {
 		delete(s.scratch)
 		s.scratch = make([]Projected, len(m.vertices))
 	}
-	pose := grass_pose(pos, h, seed, scale)
 	draw_geometry(&s.canvas, c, m, pose, s.scratch, raster.Clutter_ID, shape.color, shape)
 	s.faces += len(m.faces)
 	return len(m.faces)

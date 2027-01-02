@@ -19,6 +19,7 @@ player_slot :: proc(p: mission.Entity) -> bool {
 
 character :: proc(p: mission.Entity) -> bool {
 	if p.kind != "Object" {return false}
+	if p.unit_side != "" {return true}
 	for prefix in ([]string{"C_man_", "B_Soldier", "O_Soldier", "I_Soldier", "B_G_Soldier", "O_G_Soldier", "I_G_Soldier", "B_T_Soldier", "O_T_Soldier", "B_recon", "O_recon", "B_medic", "I_medic", "O_medic", "B_crew", "I_crew", "O_crew", "B_Pilot", "O_Pilot", "I_Pilot"}) {
 		if len(p.object_type) >= len(prefix) &&
 		   strings.equal_fold(p.object_type[:len(prefix)], prefix) {return true}

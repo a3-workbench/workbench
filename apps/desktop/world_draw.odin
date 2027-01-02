@@ -71,6 +71,7 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		finer := 1 if distance < lod_range && lod_range > 0 else 0
 		if building_detail(path, distance, lod_range) ||
 		   (lod_range > 0 && distance < lod_range && strings.contains(path, "rocks_")) {finer = 2}
+		if s.camera.section == u32(entry.index) + 1 {finer = 2}
 		shape: ^Shape
 		for tier := finer; tier >= 0; tier -= 1 {
 			if tree && tier > 0 && crown_budget <= 0 {continue}
@@ -104,6 +105,12 @@ sensible_basis :: proc(pose: Placement) -> bool {
 }
 
 render_shape :: proc(s: ^Scenery, c: ^Relief_Camera, shape: ^Shape, pose: Placement, id: u32) {
+	if s.gpu_batch.collecting {
+		gpu_instance(&s.gpu_batch, shape, pose, id)
+		s.drawn += 1
+		s.faces += len(shape.geometry.faces)
+		return
+	}
 	m := &shape.geometry
 	if len(s.scratch) < len(m.vertices) {
 		delete(s.scratch)

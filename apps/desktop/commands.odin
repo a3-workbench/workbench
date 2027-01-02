@@ -314,6 +314,7 @@ tool_command :: proc(v: ^Preview, cmd: Command) {
 
 prepare_command :: proc(cmd: Command) {
 	profile_stop()
+	mod_search_end()
 	if key_panel.searching && cmd != .Key_Scroll {binding_end_search()}
 	if cmd != .Key_Edit &&
 	   cmd != .Key_Reset &&
@@ -331,6 +332,7 @@ prepare_command :: proc(cmd: Command) {
 		cmd == .Layouts ||
 		cmd == .Layout_Save ||
 		cmd == .Layout_Reset ||
+		cmd == .Mod_List ||
 		cmd == .Settings_Tab ||
 		cmd == .Preferences_View ||
 		cmd == .Option ||

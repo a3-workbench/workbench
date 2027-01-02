@@ -9,9 +9,16 @@ import sdl "vendor:sdl3"
 // from the same camera as the object ID, including near-plane clipping.
 floor_sample :: proc(f: ^raster.Frame, c: ^Relief_Camera, x, y: int, id: u32) -> ([3]f64, bool) {
 	if x < 0 || y < 0 || x >= f.width || y >= f.height {return {}, false}
-	i := y * f.width + x
-	if f.ids[i] != id || !(f.depth[i] > 0 && f.depth[i] <= 1.00001) {return {}, false}
-	depth := 1 / f64(f.depth[i])
+	hit: u32
+	inverse: f32
+	if f == &scenery.canvas && scenery.gpu.active {
+		hit, inverse = gpu_pick(&scenery, c, x, y)
+	} else {
+		i := y * f.width + x
+		hit, inverse = f.ids[i], f.depth[i]
+	}
+	if hit != id || !(inverse > 0 && inverse <= 1.00001) {return {}, false}
+	depth := 1 / f64(inverse)
 	right := (f64(x) + 0.5 - c.half_w) / c.focal
 	down := (f64(y) + 0.5 - c.half_h) / c.focal
 	step := c.right * right + c.forward * (c.cosine - down * c.sine)
