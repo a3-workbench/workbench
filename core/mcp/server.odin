@@ -15,14 +15,24 @@ Server :: struct {
 	dir:          ^os.File,
 	root, addons: string,
 	writable:     bool,
-	heights:      []f32,
+	world_id:     string,
+	grid:         terrain.Heightmap,
+	scenery:      bool,
 	world:        terrain.World,
 	index:        terrain.Spatial,
 }
 
 destroy :: proc(s: ^Server) {
 	library.destroy_list(&s.classes)
-	delete(s.heights)
+	clear_world(s)
+}
+
+clear_world :: proc(s: ^Server) {
+	delete(s.world_id)
+	s.world_id = ""
+	delete(s.grid.samples)
+	s.grid = {}
+	s.scenery = false
 	terrain.destroy_world(&s.world)
 	terrain.destroy_index(&s.index)
 }

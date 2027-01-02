@@ -27,9 +27,13 @@ Use a dedicated workspace. Model clients may send tool results to a remote servi
 | `routes` | `path`, optional `group_id` | Group IDs with member and waypoint counts, or a selected group's ordered waypoints |
 | `attributes` | `path`, optional `id`, `contains` | Mission date and weather, or an entity's fields filtered by field path |
 | `classes` | Optional `contains`, `group` | Installed class names, configuration groups and archives |
-| `map` | `east`, `north`, optional `radius`, `contains` | Altis height at the southwest grid sample and nearby static objects |
+| `map` | `east`, `north`, optional `world`, `radius`, `contains` | Terrain height at the southwest grid sample and nearby static objects |
 
-Add `--addons "/path/to/Arma 3/Addons"` to enable `classes` and `map`. Each index loads on first use and stays in memory until the process exits. The server reads local game data and returns metadata only. Use `a3wb wiki` separately for the offline scripting reference.
+Add `--addons "/path/to/Arma 3/Addons"` to enable `classes` and `map`. The `map` tool defaults to Altis. Pass a world ID such as `{"world":"Stratis","east":4096,"north":4096}` to switch maps. The server searches installed Addons, DLC and the associated Steam Workshop directory. Clients cannot supply an archive path or additional search root.
+
+Only one map stays cached. Heights use the selected terrain’s grid spacing. When static scenery cannot be read, `scenery_available` is false and the objects page is empty. A missing world or out-of-bounds location returns an error.
+
+The server reads local game data and returns metadata only. Use `a3wb wiki` separately for the offline scripting reference.
 
 List queries accept `offset` and `limit`. The default is 20 results and the maximum is 50. Offsets count matching rows from zero, except for `read_text`, where the offset counts source lines to skip. Text and model filters use literal, case-sensitive substrings. Class search ignores case. Spatial queries take metres, with a default radius of 50 and a maximum of 2,000. Position arrays use east, elevation, north.
 
@@ -43,10 +47,12 @@ Add `--write` only when you want the client to create projects or files. Existin
 
 | Tool | Arguments | Behaviour |
 | --- | --- | --- |
-| `create_project` | `kind`, `name` | Creates a mission, mod or terrain project under the workspace root |
+| `create_project` | `kind`, `name`, optional `world` for missions | Creates a mission, mod or terrain project under the workspace root |
 | `write_text` | `output`, `text` | Creates a source file. Pass `path` and `find` to replace one unique literal match in a new copy |
 | `edit_mission` | `path`, `output`, `east`, `elevation`, `north`, either `id` or `class` | Moves an existing entity by ID or places a static prop in a new SQM copy |
 | `edit_waypoint` | `path`, `output`, `group_id`, optional `id`, position and route fields | Appends a waypoint or updates fields in a new SQM copy |
+
+For a blank mission on a custom world, use `{"kind":"mission","name":"Patrol","world":"Demo_1"}`. The resulting folder is `Patrol.Demo_1`. This creates files without checking for installed terrain. Omit `world` for the playable Altis template.
 
 A typical edit uses `{"path":"Demo.Altis/mission.sqm","output":"Demo.Altis/review.sqm","class":"Land_BarrelEmpty_F","east":3893,"elevation":16,"north":13562}`. Inspect the output with `mission` before using it. Insertion requires a supported Eden v54 document and does not infer addon dependencies.
 

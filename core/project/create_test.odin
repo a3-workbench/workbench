@@ -72,3 +72,18 @@ no_replace_even_empty :: proc(t: ^testing.T) {
 	defer os.file_info_slice_delete(entries, context.allocator)
 	testing.expect(t, problem == nil && len(entries) == 1 && entries[0].name == "Existing")
 }
+
+@(test)
+custom_world :: proc(t: ^testing.T) {
+	root, err := os.make_directory_temp("", "new-world-", context.temp_allocator)
+	if err != nil {testing.expect(t, false); return}
+	defer os.remove_all(root)
+	for bad in ([]string{"", "..", "A/B", "Foo.Bar", "a\\b", "A\";", "a b"}) {
+		_, reason := create(.Mission, "Intro", root, bad)
+		testing.expect(t, reason != "")
+	}
+	path, problem := create(.Mission, "Intro", root, "Kunduz_Valley")
+	testing.expect(t, problem == "" && strings.has_suffix(path, "Intro.Kunduz_Valley"))
+	data, issue := os.read_entire_file(fmt.tprintf("%s/mission.sqm", path), context.temp_allocator)
+	testing.expect(t, issue == nil && string(data) == mission.new_document())
+}

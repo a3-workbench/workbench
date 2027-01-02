@@ -56,7 +56,7 @@ main :: proc() {
 	}
 	fmt.println("Usage: a3wb inspect <directory>")
 	fmt.println("       a3wb inspect <mission.sqm>")
-	fmt.println("       a3wb new <mission|mod|terrain> <name> <parent-folder>")
+	fmt.println("       a3wb new <mission|mod|terrain> <name> <parent-folder> [--world ID]")
 	fmt.println("       a3wb new-mission <new.sqm>")
 	fmt.println("       a3wb place <mission.sqm> <class> <east> <elevation> <north> <new.sqm>")
 	fmt.println("       a3wb entities <mission.sqm>")

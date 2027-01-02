@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package project
 
+import "../mission"
 import "core:fmt"
 import "core:os"
 import "core:strings"
@@ -17,9 +18,10 @@ write :: proc(root, file, source: string) -> bool {
 @(private)
 starter_mission :: #load("starter.sqm", string)
 
-mission_files :: proc(root, name: string) -> bool {
+mission_files :: proc(root, name, world: string) -> bool {
+	source := starter_mission if strings.equal_fold(world, "Altis") else mission.new_document()
 	return(
-		write(root, "mission.sqm", starter_mission) &&
+		write(root, "mission.sqm", source) &&
 		write(root, "description.ext", fmt.tprintf("onLoadName = \"%s\";\n", name)) &&
 		write(root, "init.sqf", "// Shared mission initialization.\n") &&
 		write(root, "initServer.sqf", "// Server initialization.\n") &&
