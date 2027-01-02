@@ -22,9 +22,9 @@ A desktop editor and command-line toolkit for Arma 3 missions and addons on Linu
 
 The optional terrain preview and class browser read your local Arma 3 installation. Check the [content permissions](LEGAL.md#arma-3-and-official-tools) before loading game assets.
 
-| Map and terrain | Visual SQF editor | Graphics settings |
-| --- | --- | --- |
-| [![Split map and 3D views](docs/screenshots/survey.webp)](docs/screenshots/survey.webp) | [![Branching graph and generated SQF](docs/screenshots/sequence.webp)](docs/screenshots/sequence.webp) | [![Terrain and object settings](docs/screenshots/graphics.webp)](docs/screenshots/graphics.webp) |
+| Map and terrain | Visual SQF editor | Graphics settings | Indoor placement | Entity density | USS Freedom |
+| --- | --- | --- | --- | --- | --- |
+| [![Split map and 3D views](docs/screenshots/survey.webp)](docs/screenshots/survey.webp) | [![Branching graph and generated SQF](docs/screenshots/sequence.webp)](docs/screenshots/sequence.webp) | [![Terrain and object settings](docs/screenshots/graphics.webp)](docs/screenshots/graphics.webp) | [![See through a roof while placing a rifleman](docs/screenshots/cutaway.webp)](docs/screenshots/cutaway.webp) | [![Placement heatmap in Kavala](docs/screenshots/density.webp)](docs/screenshots/density.webp) | [![Aircraft carrier in the 3D viewport](docs/screenshots/carrier.webp)](docs/screenshots/carrier.webp) |
 
 ## Tools
 
