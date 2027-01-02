@@ -84,15 +84,7 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 					   v.scene.points,
 				   ) {grab_object(&v.scene, a, int(id &~ Mission_Bit)); c.orbit = false; return true}
 			for p, i in v.scene.points {
-				x, y, ok := relief_project(
-					a,
-					active_heights(),
-					c.center,
-					c.distance,
-					c.yaw,
-					c.pitch,
-					{p.position.x, p.position.z},
-				)
+				x, y, ok := entity_pixel(a, p.position, p.kind == "Object")
 				if ok && abs(desk.x - x) < 10 && abs(desk.y - y) < 10 {
 					grab_object(&v.scene, a, i); c.orbit = false; break
 				}
@@ -121,15 +113,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 		   ) {ui_text(r, a.x + 15, a.y + 15, "Object rendering failed", Gold)}
 	if desk.previewing {preview_light(r, &v.scene, a); return}
 	for p, i in v.scene.points {
-		x, y, ok := relief_project(
-			a,
-			active_heights(),
-			c.center,
-			c.distance,
-			c.yaw,
-			c.pitch,
-			{p.position.x, p.position.z},
-		)
+		x, y, ok := entity_pixel(a, p.position, p.kind == "Object")
 		if !ok {continue}
 		draw_symbol(r, p, x, y, i == v.scene.selected)
 		if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = i + 1}

@@ -121,3 +121,23 @@ reject_ambiguous_insertion :: proc(t: ^testing.T) {
 		testing.expect(t, err != .None && text == "")
 	}
 }
+
+@(test)
+unit_group_placement :: proc(t: ^testing.T) {
+	props := []Entity {
+		{id = 0, kind = "Object", object_type = "B_Soldier_F", position = {5, 23.5, 12}},
+		{id = 1, kind = "Object", object_type = "O_Soldier_F", position = {12, 14, 42}},
+		{id = 2, kind = "Object", object_type = "I_Soldier_F", position = {52, 3, 11}},
+		{id = 3, kind = "Object", object_type = "Land_Box_F", position = {4, 24, 12}},
+	}
+	result, err := append_props(new_document(), props)
+	testing.expect_value(t, err, .None)
+	if err != .None {return}
+	defer delete(result)
+	for side in ([]string{"West", "East", "Independent", "Empty"}) {testing.expect(t, strings.contains(result, side))}
+	testing.expect(t, strings.contains(result, "nextID=7;"))
+	points, reason := map_entities(result)
+	defer delete(points)
+	testing.expect(t, reason == .None && len(points) == 4)
+	for p, i in points {testing.expect(t, p.id == i && p.position == props[i].position)}
+}
