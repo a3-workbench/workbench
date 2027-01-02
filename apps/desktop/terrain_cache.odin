@@ -32,8 +32,8 @@ terrain_layer :: proc(r: ^sdl.Renderer, a: Region, c: Orbit, frame: ^raster.Fram
 			return relief_draw(
 				r,
 				a,
-				desk.background,
-				desk.heights,
+				active_atlas(),
+				active_heights(),
 				c.center,
 				c.distance,
 				c.yaw,
@@ -46,8 +46,8 @@ terrain_layer :: proc(r: ^sdl.Renderer, a: Region, c: Orbit, frame: ^raster.Fram
 		ok := relief_draw(
 			r,
 			{0, 0, a.w, a.h},
-			desk.background,
-			desk.heights,
+			active_atlas(),
+			active_heights(),
 			c.center,
 			c.distance,
 			c.yaw,

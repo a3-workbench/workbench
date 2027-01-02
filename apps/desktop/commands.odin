@@ -174,9 +174,8 @@ view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 	case .Map_View:
 		desk.mode = .Map_View
 	case .Relief, .Split:
-		if !altis(v) {v.status = "3D terrain is available for Altis only."; return}
-		if len(desk.heights) == 0 {
-			v.status = "Drop your Arma 3 Addons directory to load Altis terrain."
+		if !has_elevation(v) {
+			v.status = "Drop the world PBO, WRP or mod folder to load terrain."
 			return
 		}
 		if desk.camera.distance == 0 {center_camera(m)}
@@ -259,8 +258,8 @@ entity_command :: proc(v: ^Preview, cmd: Command, arg: int) {
 }
 
 begin_preview :: proc(v: ^Preview) {
-	if desk.background == nil || !altis(v) || len(desk.heights) == 0 {
-		v.status = "Preview requires installed Altis terrain."
+	if !has_elevation(v) {
+		v.status = "Load terrain for this mission before previewing."
 		return
 	}
 	desk.before_preview = desk.mode

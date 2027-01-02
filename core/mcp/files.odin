@@ -145,7 +145,9 @@ scaffold :: proc(s: ^Server, a: json.Object) -> (string, bool) {
 		return "Expected mission, mod or terrain", true
 	}
 	name := text(a, "name")
-	_, issue := project.create(kind, name, s.root)
+	if "world" in a && kind != .Mission {return "Only missions accept a world ID", true}
+	world := world_id(a)
+	_, issue := project.create(kind, name, s.root, world)
 	if issue != "" {return issue, true}
-	return project.folder(kind, name), false
+	return project.folder(kind, name, world), false
 }

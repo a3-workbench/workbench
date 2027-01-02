@@ -113,12 +113,13 @@ point_on_map :: proc(m: ^Mission_Map, a: Region) -> [3]f64 {
 }
 
 on_ground :: proc(x, z: f64) -> (f64, bool) {
-	if len(desk.heights) != Relief_Cells * Relief_Cells ||
+	grid := active_grid()
+	if len(active_heights()) != grid.side * grid.side ||
 	   x < 0 ||
-	   x > Relief_Size ||
+	   x > grid.extent ||
 	   z < 0 ||
-	   z > Relief_Size {return 0, false}
-	height, _ := relief_sample(desk.heights, {x, z})
+	   z > grid.extent {return 0, false}
+	height, _ := relief_sample(active_heights(), {x, z}, grid)
 	return height, true
 }
 
@@ -127,7 +128,7 @@ place_pointer :: proc(v: ^Preview, a: Region) -> bool {
 	pos: [3]f64
 	if inside(camera_area(a)) {
 		ok: bool
-		pos, ok = terrain_hit(camera_area(a), desk.heights, desk.camera, desk.x, desk.y)
+		pos, ok = terrain_hit(camera_area(a), active_heights(), desk.camera, desk.x, desk.y)
 		if !ok {v.status = "Click a point on the terrain."; return true}
 	} else {pos = point_on_map(&v.scene, map_area(a))}
 	if desk.snap {pos.x = snap_position(pos.x); pos.z = snap_position(pos.z)}

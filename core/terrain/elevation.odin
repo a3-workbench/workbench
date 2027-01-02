@@ -56,13 +56,18 @@ height_stream :: proc(data: []u8, spec := altis_grid) -> []u8 {
 	   read_le(data[20:24]) != spec.side ||
 	   read_le(data[24:28]) != spec.side ||
 	   read_le(data[28:32]) != spec.cell_bits {return nil}
-	rest := data[32:]
+	return elevation_stream(data[32:], spec.side)
+}
+
+@(private)
+elevation_stream :: proc(rest_bytes: []u8, side: int) -> []u8 {
+	rest := rest_bytes
 	if !skip_tree(&rest) || !skip_tree(&rest) || len(rest) < 4 {return nil}
 	peaks := read_le(rest[:4])
 	if peaks > (len(rest) - 4) / 12 {return nil}
 	rest = rest[4 + 12 * peaks:]
 	if !skip_tree(&rest) {return nil}
-	scratch := make([]u8, spec.side * spec.side)
+	scratch := make([]u8, side * side)
 	defer delete(scratch)
 	for _ in 0 ..< 2 { 	// grass and texture index
 		size := paa.unpack_stream(rest, scratch)
@@ -118,17 +123,29 @@ load_heights :: proc(addons: string) -> ([]f32, string) {
 // Intended for a square north-up overview, never for an individual tile.
 shade_water :: proc(image: paa.Image, heights: []f32, grid := HEIGHT_SIDE) {
 	side := image.width
-	if (grid != HEIGHT_SIDE && grid != STRATIS_SIDE) ||
+	if grid < 2 ||
+	   grid > MAX_HEIGHT_SIDE ||
 	   len(heights) != grid * grid ||
 	   side != image.height ||
 	   side <= 0 ||
 	   side > WORLD_SIZE ||
 	   len(image.pixels) != 4 * side * side {return}
+	// Sample the same bilinear surface used by the editor at pixel centres.
+	// Nearest-neighbour lookup shifts the coast by half a cell and can
+	// discard the entire southern edge on a one-to-one grid.
+	step := f64(grid) / f64(side)
 	for y in 0 ..< side {
-		row := min(grid - 1, ((2 * (side - y) - 1) * grid + side) / (2 * side))
+		v := min(f64(grid - 1), (f64(side - y) - 0.5) * step)
+		row := min(grid - 2, int(v))
+		fy := f32(v - f64(row))
 		for x in 0 ..< side {
-			column := min(grid - 1, ((2 * x + 1) * grid + side) / (2 * side))
-			h := heights[row * grid + column]
+			u := min(f64(grid - 1), (f64(x) + 0.5) * step)
+			column := min(grid - 2, int(u))
+			fx := f32(u - f64(column))
+			i := row * grid + column
+			south := heights[i] * (1 - fx) + heights[i + 1] * fx
+			north := heights[i + grid] * (1 - fx) + heights[i + grid + 1] * fx
+			h := south * (1 - fy) + north * fy
 			if !(h < 0) {continue}
 			depth := int(min(-h * 2, 80))
 			at := 4 * (y * side + x)

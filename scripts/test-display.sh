@@ -33,7 +33,7 @@ check_driver x11
 # Give every test window a visible surface. The desktop shell can obscure
 # clients during startup and suspend their frame callbacks on slow runners.
 export WAYLAND_DISPLAY=wltest
-weston --no-config --backend=headless --shell=kiosk-shell.so --width=1440 --height=900 \
+weston --no-config --backend=headless --renderer=pixman --shell=kiosk-shell.so --width=1440 --height=900 \
   --socket="$WAYLAND_DISPLAY" --idle-time=0 >weston.log 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
@@ -47,5 +47,6 @@ done
 [[ -S $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ]] || {
   tail -30 weston.log; exit 1
 }
+unset DISPLAY
 check_driver wayland
 cmp x11/test.hpp wayland/test.hpp

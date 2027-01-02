@@ -53,7 +53,13 @@ change. Auto requests SDL Vulkan, OpenGL and software in order. An explicit
 
 ## Creating missions
 
-Use Ctrl+Shift+N and choose Mission for a playable Altis project. The template starts a NATO rifleman at the airfield. Select the rifleman to move the starting position or edit the group route.
+Press Ctrl+Shift+N and choose **Mission**. Enter the project name, then press Tab to edit **World ID**. Use the terrain's class name, such as `Tanoa`, `Enoch` or `ChernarusRedux`. The current island is prefilled when you start from another mission.
+
+Altis uses the playable airfield template. Other worlds start empty so you can choose a safe spawn on the map. Add a player in Eden before launching. The CLI accepts the same ID.
+
+```sh
+a3wb new mission Patrol ./missions --world ChernarusRedux
+```
 
 For a blank document use Ctrl+N in an empty mission directory such as `Training.Altis`. Save the
 initial file as `mission.sqm`. Press P and search for a class or display name.
@@ -72,19 +78,18 @@ numbered items and an ID provider. Edit and save on copies until verified in Ede
 
 ## Installed worlds
 
-Drop your installed Arma 3 `Addons` folder into the mission window or set
-`A3WB_ADDONS` to its absolute path before starting Workbench. Open the
-mission from a folder ending in `.Altis` or `.Stratis`. Other worlds use the coordinate grid.
+Choose your Arma 3 folder in setup, or set `A3WB_ADDONS` to its Addons directory. Workbench reads the suffix of the mission folder, so `Patrol.Enoch/mission.sqm` opens Livonia. It checks world records and local CfgWorlds aliases in the game, DLC and the same Steam library's Workshop content for Arma 3.
 
-Stratis supports the 2D satellite map, minimap and terrain heights. Placing
-an object or waypoint samples the local surface. Over water, placement uses
-sea level while the inspector shows the seabed elevation. The 3D view and
-sculpting tools currently require Altis.
+For a separate mod library, set `A3WB_WORLDS` to a Workshop root, mod folder, Addons directory or a matching PBO or WRP. This location is searched first. You can also drop the terrain PBO, loose WRP or mod folder on an open non-Altis mission. Use the exact PBO when you have multiple versions. To load models and textures from other packs, set `A3WB_MODS` to a semicolon-separated list of their mod or Addons folders. The Flatpak needs permission to read those locations.
 
-### Altis terrain
+The editor reads square OPRW 24 and 25 worlds and raw 8WVR elevations up to 8192 samples per side. The map, minimap, 3D terrain, object placement and brush share the world dimensions. Over water, placement uses sea level and the inspector reports seabed elevation.
 
-The terrain view reads the local satellite texture archives and the elevation
-grid in `map_altis.pbo`. The editor shades water using the elevation data.
+- Complete, aligned satellite layers provide the map texture. Other worlds use shaded relief from their elevations.
+- Missing models, unsupported object records or absent dependency packs can leave scenery incomplete. Loose WRPs provide terrain without static scenery.
+- If the terrain is unavailable, the coordinate grid remains usable. Workbench checks the checksum on CPRS-compressed WRP entries and limits both stored and decoded sizes to 256 MiB. Protected archives and other world formats are unsupported.
+
+### Camera and scenery
+
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
 point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.
@@ -108,7 +113,7 @@ Run `a3wb graph sequence.a3graph` to print the same SQF in a terminal. An incomp
 
 ## Terrain brushes
 
-Choose **Edit / Sculpt terrain** in an Altis mission. Click either view to raise, lower, flatten or smooth the surface. Ctrl+Z removes the last stroke. Ctrl+S creates a separate numbered terrain script. Esc closes the tool and discards the temporary height changes. Keep the script if you want to apply them in game. The source WRP is always read-only.
+Choose **Edit / Sculpt terrain** after loading a world. Click either view to raise, lower, flatten or smooth the surface. Ctrl+Z removes the last stroke. Ctrl+S creates a separate numbered terrain script. Esc closes the tool and discards the temporary height changes. Keep the script if you want to apply them in game. The source WRP is always read-only.
 
 The script uses [setTerrainHeight](https://community.bistudio.com/wiki/setTerrainHeight) on the server with object adjustment enabled. Review changes before use. Extreme height changes can break terrain visibility and movement. The engine stores multiplayer updates for joining players and does not persist the edits in saved games.
 

@@ -29,28 +29,44 @@ valid_name :: proc(name: string) -> bool {
 	return true
 }
 
-folder :: proc(kind: Kind, name: string) -> string {
-	if kind == .Mission {return fmt.tprintf("%s.Altis", name)}
+valid_world :: proc(name: string) -> bool {
+	if len(name) == 0 || len(name) > 127 {return false}
+	for c in name {
+		if !(c >= 'a' && c <= 'z' ||
+			   c >= 'A' && c <= 'Z' ||
+			   c >= '0' && c <= '9' ||
+			   c == '_' ||
+			   c == '-') {return false}
+	}
+	return true
+}
+
+folder :: proc(kind: Kind, name: string, world: string = "Altis") -> string {
+	if kind == .Mission {return fmt.tprintf("%s.%s", name, world)}
 	return name
 }
 
 // The resulting path uses the temporary allocator. No folders outside the
 // requested existing parent are created, including on failure.
-create :: proc(kind: Kind, name, parent: string) -> (string, string) {
+create :: proc(kind: Kind, name, parent: string, world: string = "Altis") -> (string, string) {
 	if !valid_name(
 		name,
 	) {return "", "Use a letter first and up to 32 letters, digits or underscores. Avoid reserved names."}
 	if parent == "" || strings.index_byte(parent, 0) >= 0 || !os.is_dir(parent) {
 		return "", "Choose an existing parent folder."
 	}
-	target := fmt.tprintf("%s/%s", parent, folder(kind, name))
+	if kind == .Mission &&
+	   !valid_world(
+			   world,
+		   ) {return "", "Use a world ID with letters, digits, underscores or hyphens."}
+	target := fmt.tprintf("%s/%s", parent, folder(kind, name, world))
 	stage, err := os.make_directory_temp(parent, ".a3wb-", context.temp_allocator)
 	if err != nil {return "", "Cannot create a folder here."}
 	created := false
 	defer if !created {_ = os.remove_all(stage)}
 	switch kind {
 	case .Mission:
-		created = mission_files(stage, name)
+		created = mission_files(stage, name, world)
 	case .Mod, .Terrain:
 		created = addon_files(stage, name, kind == .Terrain)
 	}

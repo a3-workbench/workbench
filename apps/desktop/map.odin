@@ -9,7 +9,6 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Mission_Map :: struct {
-	stratis:                       bool,
 	chapter:                       int,
 	baseline:                      []u8,
 	chapter_dirty:                 bool,
@@ -42,7 +41,6 @@ open_data :: proc(view: ^Preview, path: string, data: []u8) -> bool {
 	points, err := scene.read(string(data))
 	if err != .None {delete(data); view.status = "Cannot parse mission."; return false}
 	next := Mission_Map {
-		stratis        = is_stratis(path),
 		data           = data,
 		points         = points,
 		original_count = len(points),

@@ -78,7 +78,7 @@ map_smoke :: proc(v: ^Preview, r: ^sdl.Renderer) -> bool {
 	if item.cmd != .Map_View || item.box.h <= 0 {return false}
 	input_event(v, &ev)
 	if desk.mode != .Map_View || desk.typing != .None {return false}
-	if len(desk.heights) > 0 && altis(v) {
+	if has_elevation(v) {
 		execute(v, .Split)
 		if !draw_preview(v, r) {return false}
 		execute(v, .Map_View)

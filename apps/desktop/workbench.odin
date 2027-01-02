@@ -251,7 +251,7 @@ toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 	if w >=
 	   1230 {right -= 82; button(r, {right, 40, 78, 31}, .Flag, "Play", .Play, false, len(m.data) > 0)}
 	left := 543
-	if len(desk.heights) > 0 && altis(v) && right - left >= 200 {
+	if has_elevation(v) && right - left >= 200 {
 		view_switch(r, left, 42)
 		left += 208
 	}

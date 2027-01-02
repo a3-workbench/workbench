@@ -22,3 +22,17 @@ brush_round_trip :: proc(t: ^testing.T) {
 	for len(log) > 0 {e := pop(&log); grid[e.cell] = e.before}
 	testing.expect(t, grid == [49]f32{})
 }
+
+@(test)
+custom_grid_script :: proc(t: ^testing.T) {
+	heights: [16]f32
+	heights[6] = 3
+	script := terrain_script([]Height_Edit{{cell = 6}}, heights[:], "Island_A", {4, 18, 4.5})
+	defer delete(script)
+	testing.expect(
+		t,
+		strings.contains(script, "Island_A") &&
+		strings.contains(script, "[9.000000, 4.500000, 3.000]"),
+	)
+	testing.expect(t, !strings.contains(script, "Altis"))
+}

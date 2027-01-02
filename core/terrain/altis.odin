@@ -42,7 +42,7 @@ read_le :: proc(data: []u8) -> int {
 	return result
 }
 
-// Read just the requested mip level from Altis' DXT1 satellite tiles.
+// Read just the requested mip level from a DXT1 satellite tile.
 // The SFFO offsets and byte count must stay inside the same PBO record.
 @(private)
 read_mip :: proc(

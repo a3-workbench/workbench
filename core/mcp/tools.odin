@@ -55,16 +55,16 @@ catalogue := [?]Tool {
 	},
 	{
 		"map",
-		"Altis terrain height and nearby static models in metres. Requires local Addons.",
+		"Terrain height and nearby static models in metres. Supply a world ID or omit it for Altis.",
 		"east north",
-		"radius contains offset limit",
+		"world radius contains offset limit",
 		false,
 	},
 	{
 		"create_project",
-		"Create mission, mod or terrain under the workspace root.",
+		"Create mission, mod or terrain under the workspace root. Only missions accept a world ID.",
 		"kind name",
-		"",
+		"world",
 		true,
 	},
 	{

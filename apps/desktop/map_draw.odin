@@ -64,7 +64,7 @@ load_altis_texture :: proc(r: ^sdl.Renderer, path: string) {
 	) {sdl.DestroyTexture(atlas); delete(heights); return}
 	sdl.SetTextureScaleMode(atlas, .LINEAR)
 	if desk.background != nil {sdl.DestroyTexture(desk.background)}
-	clear_stratis()
+	clear_island()
 	reset_sculpt()
 	delete(desk.heights)
 	desk.heights = heights
@@ -121,7 +121,7 @@ grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
 
 
 draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
-	prepare_stratis(view, r)
+	prepare_island(view, r)
 	desk.w = w; desk.h = h; desk.count = 0
 	frame := layout()
 	if desk.previewing {

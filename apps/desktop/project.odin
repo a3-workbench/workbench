@@ -8,12 +8,14 @@ import "core:sync"
 import sdl "vendor:sdl3"
 
 Project_Form :: struct {
-	active: bool,
-	kind:   project.Kind,
-	name:   [32]u8,
-	length: int,
-	error:  string,
-	folder: string,
+	active, editing_world: bool,
+	world:                 [127]u8,
+	world_len:             int,
+	kind:                  project.Kind,
+	name:                  [32]u8,
+	length:                int,
+	error:                 string,
+	folder:                string,
 }
 project_form: Project_Form
 // SDL invokes the picker on a foreign thread. The callback owns this buffer
@@ -37,6 +39,8 @@ begin_project :: proc(v: ^Preview) {
 	project_form = {
 		active = true,
 	}
+	if name := world_name(v.path);
+	   name != "" && !altis(v) {project_form.world_len = copy(project_form.world[:], name)}
 	begin_typing(desk.window)
 }
 
@@ -74,7 +78,7 @@ project_submit :: proc(v: ^Preview, r: ^sdl.Renderer) {
 		return
 	}
 	if form.folder == "" {project_browse(); return}
-	path, reason := project.create(form.kind, name, form.folder)
+	path, reason := project.create(form.kind, name, form.folder, project_world(form))
 	if reason != "" {form.error = reason; return}
 	form.active = false
 	if open_path(v, r, path) && form.kind != .Mission {
@@ -101,7 +105,11 @@ project_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 	case .TEXT_INPUT:
 		form.error = ""
 		for c in string(e.text.text) {
-			if c >= 32 && c < 127 && form.length < len(form.name) {
+			if c < 32 || c >= 127 {continue}
+			if form.editing_world && form.kind == .Mission {
+				if form.world_len <
+				   len(form.world) {form.world[form.world_len] = u8(c); form.world_len += 1}
+			} else if form.length < len(form.name) {
 				form.name[form.length] = u8(c)
 				form.length += 1
 			}
@@ -114,8 +122,13 @@ project_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 		case .RETURN:
 			project_submit(v, r)
 		case .BACKSPACE:
-			form.length = max(0, form.length - 1)
-		case .TAB, .RIGHT:
+			if form.editing_world &&
+			   form.kind ==
+				   .Mission {form.world_len = max(0, form.world_len - 1)} else {form.length = max(0, form.length - 1)}
+		case .TAB:
+			if form.kind == .Mission {form.editing_world = !form.editing_world}
+		case .RIGHT:
+			form.editing_world = false
 			form.kind = project.Kind((int(form.kind) + 1) % 3)
 		case .LEFT:
 			form.kind = project.Kind((int(form.kind) + 2) % 3)
@@ -127,11 +140,13 @@ project_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 		} else if e.button.button == sdl.BUTTON_LEFT {
 			desk.x, desk.y = int(e.button.x), int(e.button.y)
 			form.error = ""
+			if inside(project_field(false)) {form.editing_world = false}
+			if form.kind == .Mission && inside(project_field(true)) {form.editing_world = true}
 			for b, i in project_buttons() {
 				if !inside(b) {continue}
 				switch i {
 				case 0, 1, 2:
-					form.kind = project.Kind(i)
+					form.kind = project.Kind(i); form.editing_world = false
 				case 3:
 					project_browse()
 				case 4:
@@ -172,7 +187,11 @@ draw_project :: proc(r: ^sdl.Renderer) {
 		"HEMTT project with a main addon and config.cpp.",
 		"512 × 512 elevation grid and a HEMTT addon for Terrain Builder.",
 	}
-	if f.folder != "" {titles[3] = f.folder}
+	if !strings.equal_fold(
+		project_world(f),
+		"Altis",
+	) {summary[0] = "Blank mission. Place a player on land before launching."}
+	if f.folder == "" {titles[5] = "Browse"} else {titles[3] = f.folder}
 	if project_picker.busy {titles[3] = "Waiting for folder selection"}
 	glyphs := [6]Icon{.Flag, .Box, .Globe, .Folder, .Cross, .Plus}
 	for b, i in project_buttons() {
@@ -184,15 +203,39 @@ draw_project :: proc(r: ^sdl.Renderer) {
 		ui_text(r, b.x + 34, b.y + 8, titles[i], color, active, b.w - 42)
 	}
 	ui_text(r, x + 20, y + 96, summary[f.kind], Soft)
-	ui_text(r, x + 20, y + 124, "Project name", Ink, true)
-	dialog_rect(r, x + 20, y + 146, 496, 34, Edge)
-	dialog_rect(r, x + 20, y + 146, 496, 34, Accent, true)
+	draw_project_field(r, false)
+	if f.kind == .Mission {draw_project_field(r, true)}
 	name := string(f.name[:f.length])
-	ui_text(r, x + 30, y + 154, fmt.tprintf("%s|", name), Ink, false, 474)
 	ui_text(r, x + 20, y + 202, "Location", Ink, true)
 	hint := "Use up to 32 letters, digits and underscores. Start with a letter."
-	if name != "" {hint = fmt.tprintf("New folder    %s", project.folder(f.kind, name))}
-	if f.folder == "" {titles[5] = "Browse"}
+	if name !=
+	   "" {hint = fmt.tprintf("New folder    %s", project.folder(f.kind, name, project_world(f)))}
+
 	if f.error != "" {hint = f.error}
 	ui_text(r, x + 20, y + 272, hint, Gold if f.error != "" else Soft, false, 496)
+}
+
+project_world :: proc(f: ^Project_Form) -> string {
+	if f.kind != .Mission || f.world_len == 0 {return "Altis"}
+	return string(f.world[:f.world_len])
+}
+
+project_field :: proc(world: bool) -> Region {
+	x, y := (desk.w - 536) / 2, (desk.h - 366) / 2
+	if world {return {x + 272, y + 146, 244, 34}}
+	return {x + 20, y + 146, 244 if project_form.kind == .Mission else 496, 34}
+}
+
+draw_project_field :: proc(r: ^sdl.Renderer, world: bool) {
+	f := &project_form
+	b := project_field(world)
+	active := (f.kind == .Mission && f.editing_world) == world
+	ui_text(r, b.x, b.y - 22, "World ID" if world else "Project name", Ink, true)
+	dialog_rect(r, b.x, b.y, b.w, b.h, Edge)
+	dialog_rect(r, b.x, b.y, b.w, b.h, Accent if active else Border, true)
+	value := string(f.world[:f.world_len]) if world else string(f.name[:f.length])
+	if world && value == "" {ui_text(r, b.x + 10, b.y + 8, "Altis", Dim); return}
+	if active {value = fmt.tprintf("%s|", value)}
+	for len(value) > 0 && ui_width(value) > b.w - 20 {value = value[1:]}
+	ui_text(r, b.x + 10, b.y + 8, value, Ink, false, b.w - 18)
 }

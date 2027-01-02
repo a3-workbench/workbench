@@ -80,3 +80,16 @@ installed_world :: proc(t: ^testing.T) {
 		abs(pose(&obj)[1].y - 1) < 0.001 && abs(pose(&obj)[0].z - 0.30259842) < 0.001,
 	)
 }
+
+@(test)
+isolated_invalid_transform :: proc(t: ^testing.T) {
+	raw: [120]u8
+	raw[46], raw[47] = 192, 127
+	raw[60] = 42
+	w := World {
+		models = make([]string, 1),
+	}
+	defer destroy_world(&w)
+	reason := world_instances(&w, raw[:])
+	testing.expect(t, reason == "" && len(w.objects) == 1 && w.objects[0].id == 42)
+}

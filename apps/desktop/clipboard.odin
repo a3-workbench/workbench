@@ -46,7 +46,7 @@ paste_entity :: proc(v: ^Preview, offset: bool) {
 		pos := point_on_map(m, map_area(a))
 		if inside(camera_area(a)) {
 			ok: bool
-			pos, ok = terrain_hit(camera_area(a), desk.heights, desk.camera, desk.x, desk.y)
+			pos, ok = terrain_hit(camera_area(a), active_heights(), desk.camera, desk.x, desk.y)
 			if !ok {v.status = "Point at the terrain to paste."; return}
 		}
 		p.position.x = pos.x

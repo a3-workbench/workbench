@@ -31,7 +31,8 @@ center_camera :: proc(m: ^Mission_Map, all := false) {
 		center = {p.x, p.z}
 		distance = 225
 	}
-	if center.x < 100 || center.y < 100 || center.x > 30620 || center.y > 30620 {
+	size := active_grid().extent
+	if center.x < 0 || center.y < 0 || center.x > size || center.y > size {
 		center = m.origin
 	}
 	desk.camera = Orbit {
@@ -61,12 +62,12 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 			c.center.x = clamp(
 				c.center.x + (-dx * math.cos(c.yaw) + dy * math.sin(c.yaw)) * scale,
 				0,
-				30720,
+				active_grid().extent,
 			)
 			c.center.y = clamp(
 				c.center.y + (dx * math.sin(c.yaw) + dy * math.cos(c.yaw)) * scale,
 				0,
-				30720,
+				active_grid().extent,
 			)
 		}
 	case .MOUSE_WHEEL:
@@ -85,7 +86,7 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 			for p, i in v.scene.points {
 				x, y, ok := relief_project(
 					a,
-					desk.heights,
+					active_heights(),
 					c.center,
 					c.distance,
 					c.yaw,
@@ -122,7 +123,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	for p, i in v.scene.points {
 		x, y, ok := relief_project(
 			a,
-			desk.heights,
+			active_heights(),
 			c.center,
 			c.distance,
 			c.yaw,
@@ -133,7 +134,12 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 		draw_symbol(r, p, x, y, i == v.scene.selected)
 		if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = i + 1}
 	}
-	tag := fmt.tprintf("Altis    %.0f m    %.0f°", c.distance, c.pitch * 180 / math.PI)
+	tag := fmt.tprintf(
+		"%s    %.0f m    %.0f°",
+		island_map(v).name,
+		c.distance,
+		c.pitch * 180 / math.PI,
+	)
 	if scenery.worker !=
 	   nil {tag = fmt.tprintf("%s    Loading objects", tag)} else if show {tag = fmt.tprintf("%s    %d objects", tag, scenery.drawn)}
 	dialog_rect(r, a.x + 12, a.y + a.h - 42, ui_width(tag) + 22, 30, Pane)

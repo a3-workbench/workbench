@@ -10,11 +10,11 @@ A desktop editor and command-line toolkit for Arma 3 missions and addons on Linu
 
 ![A squad and its markers in the Workbench terrain view of Kavala](docs/screenshots/harbour.webp)
 
-**In development.** Workbench edits Eden missions and previews static scenery on Altis. Run the mission in Arma 3 to check gameplay. The [release checklist](TODO.md) tracks multiplayer testing, runtime debugging and support for additional worlds.
+**In development.** Workbench edits Eden missions and previews [installed and modded worlds](docs/mission.md#installed-worlds). Run the mission in Arma 3 to check gameplay. The [release checklist](TODO.md) tracks multiplayer testing, runtime debugging and support for additional worlds.
 
 ## Start a mission
 
-1. Open `mission.sqm` with **Ctrl+O**, or press **Ctrl+Shift+N** to create a playable Altis mission.
+1. Open `mission.sqm` with **Ctrl+O**, or press **Ctrl+Shift+N** to create a mission and choose its world.
 2. Select a unit and press **Enter** to edit its attributes. Use **Shift+P** for the group's route. Press **Ctrl+K** to find other commands.
 3. Press **Ctrl+S** in the mission editor to save a numbered copy. Review it in Eden before replacing your original.
 
@@ -41,6 +41,7 @@ With `a3wb` on your path, run these commands in a writable directory. The first 
 
 ```sh
 a3wb new mission Landing .
+a3wb new mission Patrol . --world Tanoa
 a3wb inspect Landing.Altis/mission.sqm
 a3wb entities Landing.Altis/mission.sqm
 ```

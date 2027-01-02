@@ -2,6 +2,7 @@
 package mcp
 
 import "../mission"
+import "../project"
 import "../scene"
 import "../terrain"
 import "core:encoding/json"
@@ -18,6 +19,31 @@ Page :: struct {
 	total:  int,
 }
 
+// Discovery uses only the explicitly enabled installation. The request
+// supplies an identifier, never an archive path or additional search root.
+select_world :: proc(s: ^Server, name: string) -> string {
+	if s.addons == "" {return "Addons unavailable"}
+	if !project.valid_world(name) {return "Expected a world ID"}
+	if strings.equal_fold(name, s.world_id) {return ""}
+	src, reason := terrain.find_world(s.addons, name, "")
+	if reason != "" {return "World not found in the configured installation"}
+	defer terrain.destroy_source(&src)
+	clear_world(s)
+	grid, problem := terrain.load_heightmap(src.path, src.entry)
+	if problem != "" {return "Cannot load world heights"}
+	s.world_id = strings.clone(name)
+	s.grid = grid
+	s.world, problem = terrain.source_objects(src.path, src.entry)
+	s.scenery = problem == ""
+	if s.scenery {s.index = terrain.build_index(s.world.objects)}
+	return ""
+}
+
+world_id :: proc(a: json.Object) -> string {
+	if "world" in a {return text(a, "world")}
+	return "Altis"
+}
+
 query :: proc(s: ^Server, a: json.Object, world: bool, offset, limit: int) -> (string, bool) {
 	x, z, r := number(a, "east"), number(a, "north"), number(a, "radius", 50)
 	near := world || "east" in a || "north" in a || "radius" in a
@@ -30,17 +56,12 @@ query :: proc(s: ^Server, a: json.Object, world: bool, offset, limit: int) -> (s
 	}
 	filter := text(a, "contains")
 	if world {
-		if s.addons == "" ||
-		   x < 0 ||
-		   z < 0 ||
-		   x >= 30720 ||
-		   z >= 30720 {return "Expected coordinates on Altis", true}
-		if s.heights == nil {s.heights, _ = terrain.load_heights(s.addons)}
-		if s.world.objects == nil {
-			s.world, _ = terrain.load_objects(s.addons)
-			if s.world.objects != nil {s.index = terrain.build_index(s.world.objects)}
-		}
-		if s.heights == nil || s.world.objects == nil {return "Cannot load local Altis data", true}
+		if reason := select_world(s, world_id(a)); reason != "" {return reason, true}
+		grid := s.grid
+		if !(x >= 0 &&
+			   z >= 0 &&
+			   x < grid.size &&
+			   z < grid.size) {return "Coordinates outside the selected world", true}
 		for i in terrain.nearby(s.index, f32(x), f32(z), f32(r)) {
 			o := s.world.objects[i]
 			p := o.position
@@ -61,11 +82,14 @@ query :: proc(s: ^Server, a: json.Object, world: bool, offset, limit: int) -> (s
 			}
 			page.total += 1
 		}
-		height := s.heights[int(z / 7.5) * 4096 + int(x / 7.5)]
+		step := grid.size / f64(grid.side)
+		column, row := min(int(x / step), grid.side - 1), min(int(z / step), grid.side - 1)
+		height := grid.samples[row * grid.side + column]
 		return encode(struct {
-				height:  f32,
-				objects: Page,
-			}{height, page}), false
+					height:            f32,
+					objects:           Page,
+					scenery_available: bool,
+				}{height, page, s.scenery}), false
 	}
 	source, readable := read(s, text(a, "path"), true)
 	if !readable {return "Cannot read SQM", true}

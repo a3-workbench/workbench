@@ -155,6 +155,9 @@ export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software
 printf 'v 0 0 0\nv 1 0 0\nv 1 1 0\nf 1 2 3\n' >test.obj
 out/a3-workbench --smoke-test test.obj
 out/a3wb new-mission fresh.sqm
+out/a3wb new mission Survey . --world Demo_1
+cmp fresh.sqm Survey.Demo_1/mission.sqm
+if out/a3wb new mission Survey . --world ../escape; then exit 1; fi
 out/a3wb place fresh.sqm Land_Cargo20_blue_F 123.25 4.5 678.75 props.sqm
 out/a3wb entities props.sqm | grep -F Land_Cargo20_blue_F
 if out/a3wb new-mission props.sqm; then exit 1; fi

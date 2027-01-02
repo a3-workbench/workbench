@@ -27,7 +27,7 @@ begin_sun :: proc(s: ^Sun_Map, c: Orbit) {
 	s.active = false
 	if desk.prefs.shadows == 2 || c.distance > 650 {return}
 	resolution := 1280 if desk.prefs.shadows == 1 else 768
-	altitude, _ := relief_sample(desk.heights, c.center)
+	altitude, _ := relief_sample(active_heights(), c.center, active_grid())
 	center := sun_plane({f32(c.center.x), f32(altitude), f32(c.center.y)})
 	scale := f32(resolution) / clamp(f32(c.distance) * 2, 80, 760)
 	// A static object's shadow is invariant under camera orbit. Keep the

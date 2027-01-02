@@ -21,8 +21,8 @@ brush_sizes := [5]int{15, 30, 60, 90, 150}
 brush_power := [5]f32{0.25, 0.5, 1, 2, 5}
 
 begin_sculpt :: proc(v: ^Preview) {
-	if !altis(v) || len(desk.heights) != 4096 * 4096 {
-		v.status = "Load Altis from the game folder first."
+	if !has_elevation(v) {
+		v.status = "Load terrain for this world first."
 		return
 	}
 	desk.placing = 0
@@ -41,7 +41,7 @@ undo_sculpt :: proc() {
 	start := pop(&sculpt.strokes)
 	for len(sculpt.changes) > start {
 		change := pop(&sculpt.changes)
-		desk.heights[change.cell] = change.before
+		active_heights()[change.cell] = change.before
 	}
 	scenery.ready = false
 	scenery.base.valid = false
@@ -96,13 +96,19 @@ brush :: proc(
 	for change in history^[start:] {h[change.cell] = change.after}
 }
 
-terrain_script :: proc(changes: []Height_Edit, heights: []f32) -> string {
+terrain_script :: proc(
+	changes: []Height_Edit,
+	heights: []f32,
+	name: string = "Altis",
+	grid := altis_grid,
+) -> string {
 	seen: map[int]bool
 	defer delete(seen)
 	b: strings.Builder
-	strings.write_string(
+	fmt.sbprintf(
 		&b,
-		"if (!isServer || {worldName != \"Altis\"}) exitWith {};\nsetTerrainHeight [[\n",
+		"if (!isServer || {toLower worldName != toLower \"%s\"}) exitWith {};\nsetTerrainHeight [[\n",
+		name,
 	)
 	for edit in changes {
 		i := edit.cell
@@ -111,9 +117,9 @@ terrain_script :: proc(changes: []Height_Edit, heights: []f32) -> string {
 		seen[i] = true
 		fmt.sbprintf(
 			&b,
-			"    [%.1f, %.1f, %.3f]",
-			f64(i % 4096) * 7.5,
-			f64(i / 4096) * 7.5,
+			"    [%.1f, %.1f, %.3f]" if grid == altis_grid else "    [%.6f, %.6f, %.3f]",
+			f64(i % grid.side) * grid.step,
+			f64(i / grid.side) * grid.step,
 			heights[i],
 		)
 	}
@@ -123,8 +129,13 @@ terrain_script :: proc(changes: []Height_Edit, heights: []f32) -> string {
 
 export_sculpt :: proc(v: ^Preview) {
 	if len(sculpt.changes) == 0 {v.status = "Apply a brush first."; return}
-	if v.path == "" {v.status = "Open an Altis mission to export a script."; return}
-	source := terrain_script(sculpt.changes[:], desk.heights)
+	if v.path == "" {v.status = "Open a mission to export a script."; return}
+	source := terrain_script(
+		sculpt.changes[:],
+		active_heights(),
+		world_name(v.path),
+		active_grid(),
+	)
 	defer delete(source)
 	for i in 1 ..= 999 {
 		name := fmt.tprintf("%s/terrain-%d.sqf", os.dir(v.path), i)

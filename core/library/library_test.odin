@@ -69,3 +69,42 @@ reject_bad_paths_and_compressed_models :: proc(t: ^testing.T) {
 	delete(data)
 	testing.expect(t, !ok && idx.archives[0].loaded)
 }
+
+@(test)
+local_terrain_mounts :: proc(t: ^testing.T) {
+	dir, err := os.make_directory_temp("", "a3wb-world-", context.temp_allocator)
+	if err != nil {testing.expect(t, false); return}
+	defer os.remove_all(dir)
+	world := fmt.tprintf("%s/main.PBO", dir)
+	testing.expect(t, fixture(world, "Demo\\island", "world.wrp", "OPRW"))
+	testing.expect(
+		t,
+		fixture(fmt.tprintf("%s/models.pbo", dir), "Demo\\buildings", "hut.p3d", "test"),
+	)
+	dxt1 := []byte{1, 255, 0, 0, 4, 0, 4, 0, 8, 0, 0, 0, 248, 0, 0, 0, 0, 0, 0}
+	testing.expect(
+		t,
+		fixture(fmt.tprintf("%s/textures.pbo", dir), "Demo/textures", "red.paa", string(dxt1)),
+	)
+	testing.expect(t, fixture(fmt.tprintf("%s/unsafe.pbo", dir), "../bad", "file.p3d", "test"))
+	idx := open(dir)
+	defer destroy(&idx)
+	testing.expect(t, len(idx.archives) == 0)
+	mount_world(&idx, fmt.tprintf("%s/missing.pbo", dir))
+	testing.expect(t, len(idx.archives) == 0)
+	mount_world(&idx, world)
+	mount_world(&idx, world)
+	testing.expect(t, len(idx.archives) == 3)
+	for name in ([]string{"demo/../bad/file.p3d", "C:/demo/buildings/hut.p3d", "demo//buildings/hut.p3d", "demo/buildings/../../file.p3d", "demo/buildings/hut.p3d\x00"}) {
+		data, ok := read_model(&idx, name)
+		delete(data)
+		testing.expect(t, !ok)
+	}
+	for a in idx.archives {testing.expect(t, !a.loaded)}
+	data, ok := read_model(&idx, "\\DEMO\\Buildings\\Hut.P3D")
+	defer delete(data)
+	testing.expect(t, ok && string(data) == "test")
+	img, loaded := read_texture(&idx, "demo/textures/red.paa", 128)
+	defer delete(img.pixels)
+	testing.expect(t, loaded && img.width == 4 && img.pixels[0] == 255)
+}

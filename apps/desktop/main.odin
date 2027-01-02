@@ -81,7 +81,7 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 	if len(os.args) == 1 ||
 	   os.args[1][0:min(len(os.args[1]), 2)] != "--" {addons = configured_addons()}
 	load_world(renderer, addons)
-	defer clear_stratis()
+
 	defer delete(desk.heights)
 	defer names.destroy(&display_names)
 	defer destroy_previews()
@@ -91,6 +91,7 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 	defer close_anim()
 	defer close_import()
 	defer release_scenery(&scenery)
+	defer clear_island()
 	defer if desk.background != nil {sdl.DestroyTexture(desk.background)}
 	view := Preview {
 		scene = Mission_Map {
@@ -114,6 +115,7 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 		fmt.eprintln(view.status)
 		return false
 	}
+	if smoke && len(view.scene.data) > 0 {prepare_island(&view, renderer, true)}
 	return event_loop(&view, renderer, smoke)
 }
 
@@ -132,7 +134,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			if !sdl.WaitEventTimeout(&event, 40) {continue}
 		} else if !sdl.WaitEventTimeout(
 			&event,
-			25 if view.mod.job.running || anim_editor.playing || importer.worker != nil || (browser.active && browser.classes && browser.worker != nil) else (250 if rpt_active() else 1000),
+			25 if island_worker != nil || view.mod.job.running || anim_editor.playing || importer.worker != nil || (browser.active && browser.classes && browser.worker != nil) else (250 if rpt_active() else 1000),
 		) {continue}
 		// Merge motion only within a continuous drag. Never consume a click or key.
 		if event.type == .MOUSE_MOTION {

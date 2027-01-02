@@ -12,7 +12,15 @@ draw_sculpt :: proc(r: ^sdl.Renderer, v: ^Preview) {
 	dialog_rect(r, p.x, p.y, p.w, p.h, Pane)
 	dialog_rect(r, p.x, p.y, p.w, p.h, Border, true)
 	ui_text(r, p.x + 15, p.y + 13, "Terrain brush", Ink, true)
-	ui_text(r, p.x + 15, p.y + 42, fmt.tprintf("Altis     %d strokes", len(sculpt.strokes)), Soft)
+	ui_text(
+		r,
+		p.x + 15,
+		p.y + 42,
+		fmt.tprintf("%d strokes     %s", len(sculpt.strokes), world_name(v.path)),
+		Soft,
+		false,
+		p.w - 30,
+	)
 	modes := [4]string{"Raise", "Lower", "Flatten", "Smooth"}
 	buttons := [6]string {
 		modes[sculpt.mode],
@@ -90,18 +98,21 @@ sculpt_event :: proc(v: ^Preview, e: ^sdl.Event) -> bool {
 	pos := point_on_map(&v.scene, map_area(a))
 	if inside(camera_area(a)) {
 		ok: bool
-		pos, ok = terrain_hit(camera_area(a), desk.heights, desk.camera, desk.x, desk.y)
+		pos, ok = terrain_hit(camera_area(a), active_heights(), desk.camera, desk.x, desk.y)
 		if !ok {return true}
 	}
 	if len(sculpt.changes) >=
 	   64000 {v.status = "Export the current strokes before continuing."; return true}
-	center := [2]int{int(math.round(pos.x / 7.5)), int(math.round(pos.z / 7.5))}
+	grid := active_grid()
+	radius := max(1, int(f64(brush_sizes[sculpt.radius]) / grid.step))
+	if radius > 128 {v.status = "Choose a smaller brush for this grid."; return true}
+	center := [2]int{int(math.round(pos.x / grid.step)), int(math.round(pos.z / grid.step))}
 	start := len(sculpt.changes)
 	brush(
-		desk.heights,
-		4096,
+		active_heights(),
+		grid.side,
 		center,
-		int(f64(brush_sizes[sculpt.radius]) / 7.5),
+		radius,
 		sculpt.mode,
 		brush_power[sculpt.power],
 		&sculpt.changes,

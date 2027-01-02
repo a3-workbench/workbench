@@ -12,10 +12,11 @@ VERS :: 0x56657273
 CPRS :: 0x43707273
 
 Entry :: struct {
-	name:        string,
-	offset:      i64,
-	stored_size: u32,
-	compressed:  bool,
+	name:          string,
+	offset:        i64,
+	stored_size:   u32,
+	compressed:    bool,
+	original_size: u32,
 }
 
 Index :: struct {
@@ -44,17 +45,26 @@ cstring_field :: proc(bytes: []byte, cursor: ^int) -> (string, bool) {
 }
 
 safe_path :: proc(path: string) -> bool {
+	valid, ascii := path_checks(path)
+	return valid && ascii
+}
+
+@(private)
+path_checks :: proc(path: string) -> (valid, ascii: bool) {
+	ascii = true
 	start := 0
 	for i := 0; i <= len(path); i += 1 {
 		if i == len(path) || path[i] == '/' || path[i] == '\\' {
 			part := path[start:i]
-			if part == "" || part == "." || part == ".." {return false}
+			if part == "" || part == "." || part == ".." {return false, false}
 			start = i + 1
-		} else if path[i] < 32 || path[i] > 126 || path[i] == ':' {
-			return false
+		} else if path[i] < 32 || path[i] == 127 || path[i] == ':' {
+			return false, false
+		} else if path[i] >= 128 {
+			ascii = false
 		}
 	}
-	return true
+	return true, ascii
 }
 
 skip_properties :: proc(bytes: []byte, cursor: ^int) -> bool {
@@ -71,10 +81,11 @@ little_u32 :: proc(bytes: []byte) -> u32 {
 	return u32(bytes[0]) | u32(bytes[1]) << 8 | u32(bytes[2]) << 16 | u32(bytes[3]) << 24
 }
 
-parse_header :: proc(index: ^Index, file_size: i64) -> string {
+parse_header :: proc(index: ^Index, file_size: i64, terrain := false) -> string {
 	bytes := index.storage
 	cursor := 0
 	payload: i64
+	records := 0
 	for {
 		first := cursor == 0
 		name, ok := cstring_field(bytes, &cursor)
@@ -95,11 +106,13 @@ parse_header :: proc(index: ^Index, file_size: i64) -> string {
 			}
 			break
 		}
-		if !safe_path(name) {return "unsupported or unsafe PBO path"}
+		valid, ascii := path_checks(name)
+		if !valid || (!ascii && !terrain) {return "unsupported or unsafe PBO path"}
 		if method != 0 && method != CPRS {return "unsupported PBO packing method"}
-		if len(index.entries) >= MAX_ENTRIES {return "too many PBO entries"}
+		records += 1
+		if records > MAX_ENTRIES {return "too many PBO entries"}
 		size := little_u32(record[16:])
-		append(&index.entries, Entry{name, payload, size, method == CPRS})
+		if ascii {append(&index.entries, Entry{name, payload, size, method == CPRS, little_u32(record[4:])})}
 		payload += i64(size)
 	}
 	// The entry limit bounds the total even for maximum 32-bit sizes.
@@ -115,6 +128,18 @@ parse_header :: proc(index: ^Index, file_size: i64) -> string {
 
 // The caller owns the returned index on success. No payload is decompressed.
 open :: proc(path: string) -> (index: Index, error: string) {
+	return read_index(path, false)
+}
+
+// Legacy addons can include unrelated files named in a local code page.
+// Omit those records from the terrain index while validating every record
+// and counting its size and offset. No non-ASCII name is exposed as a path.
+open_terrain :: proc(path: string) -> (Index, string) {
+	return read_index(path, true)
+}
+
+@(private)
+read_index :: proc(path: string, terrain: bool) -> (index: Index, error: string) {
 	if !os.is_file(path) {return {}, "expected a regular file"}
 	file, open_err := os.open(path)
 	if open_err != nil {return {}, "cannot open archive"}
@@ -131,7 +156,7 @@ open :: proc(path: string) -> (index: Index, error: string) {
 			destroy(&index)
 			return {}, "cannot read archive"
 		}
-		error = parse_header(&index, size)
+		error = parse_header(&index, size, terrain)
 		if length == limit || (error != INCOMPLETE_HEADER && error != INVALID_PROPERTIES) {break}
 		destroy(&index)
 	}

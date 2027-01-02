@@ -146,7 +146,7 @@ profile_action :: proc(v: ^Preview, cmd: Command, i: int) {
 		desk.left, desk.right, desk.grid = p.left, p.right, p.grid
 		desk.prefs.minimap = 0 if p.minimap else 1
 		mode := profile_modes[p.mode]
-		if mode != .Map_View && (!altis(v) || len(desk.heights) == 0) {
+		if mode != .Map_View && !has_elevation(v) {
 			mode = .Map_View
 			notify(.Warning, "Terrain unavailable. Layout opened in map view.")
 		}
