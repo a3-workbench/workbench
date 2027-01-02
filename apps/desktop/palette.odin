@@ -57,6 +57,8 @@ command_icons := [?]struct {
 	{.Focus, .Focus},
 	{.Grid, .Grid},
 	{.Satellite, .Globe},
+	{.Underwater, .Eye},
+	{.Grass, .Layers},
 	{.Left, .PanelLeft},
 	{.Right, .PanelRight},
 	{.Map_View, .Map},
@@ -140,6 +142,7 @@ command_list :: proc(r: ^sdl.Renderer) {
 		palette_frame(r, x, y, w, 100 + step * max(1, rows), count)
 		y += 52
 	} else {
+		if count > 0 {step = clamp((desk.h - y - 14) / count, 20, step)}
 		h := count * step + 10
 		dialog_rect(r, x + 3, y + 4, w, h, Edge)
 		dialog_rect(r, x, y, w, h, Pane)

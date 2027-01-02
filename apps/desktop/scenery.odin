@@ -241,6 +241,7 @@ scene_present :: proc(s: ^Scenery, r: ^sdl.Renderer, a: Region) -> bool {
 		begin_sun(&s.sun, c)
 		draw_placements(s, &cam)
 		draw_world(s, &cam)
+		if grass_enabled && !underwater_view {draw_grass(s, &cam)}
 		world_rows(s, &cam, atmosphere)
 		if s.texture == nil {
 			s.texture = sdl.CreateTexture(r, .RGBA32, .STREAMING, i32(a.w), i32(a.h))

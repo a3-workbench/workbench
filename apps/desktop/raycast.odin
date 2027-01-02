@@ -20,11 +20,12 @@ ray_interval :: proc(ray: Terrain_Ray, grid := altis_grid) -> (first, last: f64,
 	speed := [3]f64{ray.step.x, ray.step.y, ray.rise}
 	extent := [3]f64{grid.extent, grid.extent, 9000}
 	for rate, i in speed {
+		low := view_floor() if i == 2 else 0
 		if abs(rate) < 1e-14 {
-			if start[i] < 0 || start[i] > extent[i] {return 0, 0, false}
+			if start[i] < low || start[i] > extent[i] {return 0, 0, false}
 			continue
 		}
-		t0, t1 := -start[i] / rate, (extent[i] - start[i]) / rate
+		t0, t1 := (low - start[i]) / rate, (extent[i] - start[i]) / rate
 		first = max(first, min(t0, t1))
 		last = min(last, max(t0, t1))
 	}
@@ -82,6 +83,7 @@ ray_patch :: proc(
 	b := ray.rise * (t1 - t0) - dx * v.x - dy * v.y - twist * (p.x * v.y + p.y * v.x)
 	u, found := ray_first_root(a, b, start - h)
 	if found {return t0 + (t1 - t0) * u, true}
+	if underwater_view {return 0, false}
 	// The ray is clipped to heights >= 0. Its only intersection with a
 	// flooded patch can be at a sea-level endpoint of that interval.
 	if abs(start) < 1e-9 && h <= 0 {return t0, true}

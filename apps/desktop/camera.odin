@@ -140,6 +140,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 		c.distance,
 		c.pitch * 180 / math.PI,
 	)
+	if underwater_view {tag = fmt.tprintf("%s    Underwater", tag)}
 	if scenery.worker !=
 	   nil {tag = fmt.tprintf("%s    Loading objects", tag)} else if show {tag = fmt.tprintf("%s    %d objects", tag, scenery.drawn)}
 	dialog_rect(r, a.x + 12, a.y + a.h - 42, ui_width(tag) + 22, 30, Pane)

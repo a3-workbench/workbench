@@ -24,7 +24,7 @@ Relief_Camera :: struct {
 }
 
 // Bilinear heights and analytic derivatives share the same four samples.
-// Underwater samples are flattened to sea level after interpolation.
+// Surface mode flattens submerged samples after interpolation.
 relief_sample :: proc(heights: []f32, p: [2]f64, grid := altis_grid) -> (h, light: f64) {
 	u := clamp(p.x / grid.step, 0, f64(grid.side - 1))
 	v := clamp(p.y / grid.step, 0, f64(grid.side - 1))
@@ -35,7 +35,7 @@ relief_sample :: proc(heights: []f32, p: [2]f64, grid := altis_grid) -> (h, ligh
 	c, d := f64(heights[i + grid.side]), f64(heights[i + grid.side + 1])
 	south, north := a + sx * (b - a), c + sx * (d - c)
 	z := south + sy * (north - south)
-	if z <= 0 {return 0, 1}
+	if z <= 0 && !underwater_view {return 0, 1}
 	east := ((b - a) + sy * ((d - c) - (b - a))) / grid.step
 	slope := (north - south) / grid.step
 	// Northwest sunlight, with enough ambient light for dark satellite pixels.
@@ -213,15 +213,22 @@ relief_triangle :: proc(c: ^Relief_Camera, out: ^[dynamic]sdl.Vertex, a, b, d: ^
 }
 
 relief_row :: proc(c: ^Relief_Camera, heights: []f32, q: f64, corners: []Relief_Corner) {
-	// Sea level maximizes the visible width at a given forward distance.
-	half_width := max(0.0, (q * c.cosine + c.altitude * c.sine) * c.half_w / c.focal)
+	// Use the deepest visible plane to bound the horizontal field.
+	half_width := max(
+		0.0,
+		(q * c.cosine + (c.altitude - view_floor()) * c.sine) * c.half_w / c.focal,
+	)
 	// Near a summit the projected sea-level footprint can dwarf the visible
 	// hillside. Concentrate columns around the focus without losing the edges.
 	focus := min(1.0, max(abs(q), c.radius) / max(1.0, half_width))
 	middle := c.eye + q * c.forward
 	for &corner, i in corners {
 		t := 2 * f64(i) / f64(len(corners) - 1) - 1
-		side := half_width * t * (focus + (1 - focus) * t * t)
+		// The conservative ocean floor can be kilometres beneath the
+		// camera. Keep the inner columns close to the actual focus.
+		spread := t * t
+		if underwater_view {spread *= spread; spread *= spread}
+		side := half_width * t * (focus + (1 - focus) * spread)
 		point := middle + side * c.right
 		corner.node = relief_node(c, heights, point, side, q)
 		corner.mask = relief_outside(c, corner.node)
@@ -300,12 +307,13 @@ relief_draw :: proc(
 	c.frame = frame
 	// Limit the sweep to the terrain footprint and the camera's vertical field.
 	tangent := c.half_h / c.focal
-	nearest := min(0.0, c.altitude * (c.cosine - tangent * c.sine) / (c.sine + tangent * c.cosine))
+	clearance := c.altitude - view_floor()
+	nearest := min(0.0, clearance * (c.cosine - tangent * c.sine) / (c.sine + tangent * c.cosine))
 	farthest := c.radius + c.grid.extent * math.sqrt(2.0)
 	if c.sine > tangent * c.cosine {
 		farthest = min(
 			farthest,
-			c.altitude * (c.cosine + tangent * c.sine) / (c.sine - tangent * c.cosine),
+			clearance * (c.cosine + tangent * c.sine) / (c.sine - tangent * c.cosine),
 		)
 	}
 	vertices := make([dynamic]sdl.Vertex, 0, 16384)

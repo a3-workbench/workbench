@@ -61,6 +61,7 @@ has_elevation :: proc(v: ^Preview) -> bool {
 
 map_elevation :: proc(v: ^Preview, x, z: f64) -> (f64, bool) {
 	height, ok := terrain_height(v, x, z)
+	if underwater_view {return height, ok}
 	return max(0, height), ok
 }
 

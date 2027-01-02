@@ -67,6 +67,7 @@ switch_scenery :: proc(source: terrain.World_Source) {
 }
 
 clear_island :: proc() {
+	leave_underwater()
 	free_island_job()
 	if island_cache.name == "" {return}
 	reset_sculpt()
