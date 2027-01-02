@@ -103,7 +103,7 @@ grass_instance :: proc(
 	root := [3]f32{f32(pos.x), f32(h), f32(pos.y)}
 	if !visible_sphere(c, root, 1.5) {return 0}
 	q := camera_point(c, root)
-	if !grass_visible(q.z, seed) {return 0}
+	if road_at(s, pos) || !grass_visible(q.z, seed) {return 0}
 	path, slot, scale := grass_model(s, pos, seed)
 	if path == "" || slot < 0 || slot >= len(s.cache) || !(scale > 0 && scale <= 4) {return 0}
 	shape := load_shape(s, slot, path)

@@ -47,6 +47,7 @@ gpu_release :: proc(g: ^GPU_Scene) {
 	gpu_vk_close()
 	gpu_gl_close()
 	delete(g.ground.vertices)
+	delete(g.ground.paved)
 	delete(g.ground.close.pixels)
 	delete(g.ground.atlas.pixels)
 	delete(g.draws)

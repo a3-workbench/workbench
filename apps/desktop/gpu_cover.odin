@@ -13,6 +13,8 @@ import "core:thread"
 // buffer. Only the render thread publishes completed windows. Moving the
 // camera during a job coalesces requests to the latest position.
 GPU_Cover_Stream :: struct {
+	roads:                   ^Road_Layer,
+	paved:                   []u8,
 	worker:                  ^thread.Thread,
 	storage:                 runtime.Allocator,
 	reader:                  library.Index,
@@ -44,6 +46,7 @@ gpu_stop_cover :: proc(s: ^Scenery) {
 	terrain.destroy_surfaces(&j.back)
 	destroy_ground_materials(&j.materials)
 	delete(j.image.pixels)
+	delete(j.paved)
 	delete(j.path)
 	delete(j.name)
 	j^ = {}
@@ -76,6 +79,9 @@ gpu_load_cover :: proc(j: ^GPU_Cover_Stream) {
 	}
 	if !w.valid || !load_ground_materials(&j.materials, w, &j.reader, j.quality, 1) {return}
 	gpu_bake_cover(j, w)
+	n := j.image.width
+	if len(j.paved) == 0 {j.paved = make([]u8, n * n)} else {for &v in j.paved {v = 0}}
+	paint_roads(j.roads, j.image, j.center - [2]f64{48, 48}, 96 / f64(n), j.paved)
 	j.baked = true
 }
 
@@ -92,8 +98,11 @@ gpu_publish_cover :: proc(s: ^Scenery) {
 	g := &s.gpu.ground
 	if j.baked {
 		g.close, j.image = j.image, g.close
+		g.paved, j.paved = j.paved, g.paved
 	} else {
 		delete(g.close.pixels)
+		delete(g.paved)
+		g.paved = nil
 		g.close = {}
 	}
 	g.quality = j.quality
@@ -127,6 +136,7 @@ gpu_cover :: proc(s: ^Scenery, c: ^Relief_Camera) -> bool {
 		if path == "" || entry == "" {return false}
 		j.path, j.name = strings.clone(path), strings.clone(name)
 		j.entry, j.root, j.extent = entry, s.root, c.grid.extent
+		j.roads = &s.data.roads
 		j.reader = library.fork_reader(&s.data.archive)
 		j.storage = context.allocator
 		j.load_definitions = !s.cover.initialized

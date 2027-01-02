@@ -35,7 +35,7 @@ installed_vehicle_classes :: proc(t: ^testing.T) {
 	idx := open(path)
 	defer destroy(&idx)
 	load_classes(&idx)
-	for name in ([]string{"B_Soldier_SL_F", "B_MRAP_01_F", "B_Heli_Light_01_F", "Land_i_House_Big_02_V1_F"}) {
+	for name in ([]string{"B_Soldier_SL_F", "B_MRAP_01_F", "B_Truck_01_transport_F", "B_Truck_01_covered_F", "B_Heli_Light_01_F", "Land_i_House_Big_02_V1_F"}) {
 		i, found := model_slot(&idx, name)
 		testing.expect(t, found, name)
 		if !found {continue}

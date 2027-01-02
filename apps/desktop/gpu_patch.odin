@@ -16,6 +16,7 @@ GPU_Patch_Stream :: struct {
 }
 
 GPU_Patch_Job :: struct {
+	roads:   ^Road_Layer,
 	storage: runtime.Allocator,
 	window:  terrain.Window_Source,
 	detail:  terrain.Detail,
@@ -78,6 +79,7 @@ gpu_read_patch :: proc(j: ^GPU_Patch_Job) {
 	if !ok {return}
 	local := p.origin - [2]f64{f64(j.offset.x), f64(j.offset.y)} * j.grid.step
 	tone_patch(p.image, local, j.heights, j.grid, p.metres, j.offset)
+	paint_roads(j.roads, p.image, p.origin, p.metres)
 }
 
 gpu_join_patch :: proc(stream: ^GPU_Patch_Stream) {
@@ -133,6 +135,7 @@ gpu_patch :: proc(s: ^Scenery, c: ^Relief_Camera) -> bool {
 		   (stream.cached.loaded && stream.cached.key == request.key) {return p.image.width > 0}
 	}
 	j := &stream.job
+	j.roads = &s.data.roads
 	j.storage = context.allocator
 	j.result, j.size, j.root = request, size, s.root
 	// Window paths and tile records are immutable until clear_island joins

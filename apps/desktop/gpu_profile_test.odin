@@ -54,6 +54,8 @@ gpu_profile :: proc(t: ^testing.T) {
 	gpu_orbit(t, &v, r, a)
 	gpu_move(t, &v, r, a)
 	gpu_check_interior(t, &v, r, a)
+	gpu_check_skyline(t, &v, r, a)
+	gpu_check_actors(t, &v, r, a)
 	testing.expect(t, scenery.gpu.active && scenery.drawn > 0)
 }
 
@@ -133,6 +135,10 @@ gpu_settle :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) -> bool {
 // The street view ends beside a house. Aim the camera down at its roof,
 // remove the upper floor and confirm that the floor is pickable through it.
 gpu_check_interior :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Region) {
+	// A held Shift key on the host would intentionally bypass building hits.
+	mods := sdl.GetModState()
+	sdl.SetModState({})
+	defer sdl.SetModState(mods)
 	world := &scenery.data.world
 	best, nearest := -1, f64(1e12)
 	for o, i in world.objects {

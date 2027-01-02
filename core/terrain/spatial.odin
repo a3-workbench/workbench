@@ -18,16 +18,21 @@ destroy_index :: proc(index: ^Spatial) {
 
 block :: proc(n: f32) -> int {return clamp(int(n) / Block_Size, 0, Blocks - 1)}
 
-build_index :: proc(objects: []Instance) -> Spatial {
+// An optional model mask produces a compact subset without changing WRP IDs.
+build_index :: proc(objects: []Instance, include: []bool = nil) -> Spatial {
 	count := Blocks * Blocks
 	offsets := make([]int, count + 1)
-	indices := make([]i32, len(objects))
+
 	for &obj in objects {
+		if include != nil && (int(obj.model) >= len(include) || !include[obj.model]) {continue}
 		p := obj.position
 		offsets[block(p.x) + Blocks * block(p.z)] += 1
 	}
 	for i in 1 ..= count {offsets[i] += offsets[i - 1]}
+	indices := make([]i32, offsets[count - 1])
 	for i := len(objects) - 1; i >= 0; i -= 1 {
+		if include != nil &&
+		   (int(objects[i].model) >= len(include) || !include[objects[i].model]) {continue}
 		p := objects[i].position
 		cell := block(p.x) + Blocks * block(p.z)
 		offsets[cell] -= 1

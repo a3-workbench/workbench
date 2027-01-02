@@ -10,9 +10,10 @@ import "core:thread"
 // A busy batch never grows. Camera changes replace the waiting list naturally
 // on the first frame after completion.
 Model_Request :: struct {
-	slot:  int,
-	path:  string,
-	shape: Shape,
+	slot:    int,
+	compact: bool,
+	path:    string,
+	shape:   Shape,
 }
 
 Model_Stream :: struct {
@@ -31,14 +32,15 @@ stop_streams :: proc(s: ^Scenery) {
 	gpu_stop_cover(s)
 }
 
-request_model :: proc(s: ^Scenery, slot: int, path: string) {
+request_model :: proc(s: ^Scenery, slot: int, path: string, compact := false) {
 	q := &s.models
 	s.gpu.pending = true
 	s.cache[slot].deferred = s.stamp
 	if q.worker != nil || q.count == len(q.jobs) {return}
 	q.jobs[q.count] = {
-		slot = slot,
-		path = strings.clone(path),
+		slot    = slot,
+		compact = compact,
+		path    = strings.clone(path),
 	}
 	q.count += 1
 }
@@ -66,7 +68,15 @@ read_models :: proc(q: ^Model_Stream) {
 	bytes := 0
 	for &job in q.jobs[:q.count] {
 		q.completed += 1
-		if decode_shape(&scratch, &job.shape, job.slot, job.path, q.world_slots, q.texture) {
+		if decode_shape(
+			&scratch,
+			&job.shape,
+			job.slot,
+			job.path,
+			q.world_slots,
+			q.texture,
+			job.compact,
+		) {
 			bytes += job.shape.bytes
 			if bytes + scratch.bytes >= 4 << 20 {break}
 		}

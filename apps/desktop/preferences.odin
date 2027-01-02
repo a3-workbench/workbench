@@ -101,7 +101,7 @@ values := [len(options)][]string {
 	{"Medium", "Large", "Small"},
 	{"Visible", "Hidden"},
 	{"Auto", "Vulkan", "OpenGL", "Software"},
-	{"950 m", "1.7 km", "Off", "350 m", "2.5 km"},
+	{"950 m", "1.7 km", "Off", "350 m", "2.5 km", "4 km", "6 km"},
 	{"256 px", "512 px", "128 px"},
 	{"Soft", "Fine", "Off"},
 	{"Light", "Dense", "Off"},

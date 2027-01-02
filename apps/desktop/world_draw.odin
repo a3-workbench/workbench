@@ -30,7 +30,7 @@ nearer :: proc(a, b: Visible_Object) -> bool {
 visible_objects :: proc(s: ^Scenery, c: ^Relief_Camera) -> []Visible_Object {
 	center := s.camera.center
 	x, z := f32(center.x), f32(center.y)
-	radius := f32(scene_cutoff())
+	radius := local_range(s)
 	eye := [2]f32{f32(c.eye.x), f32(c.eye.y)}
 	near := terrain.nearby(s.data.index, eye.x, eye.y, radius)
 	found := make([]Visible_Object, len(near), context.temp_allocator)
@@ -53,6 +53,7 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 	near := [3]f32{90, 185, 0}
 	pixels := [3]f32{1.5, 0.9, 3.5}
 	limit := limits[desk.prefs.detail]
+	if s.gpu_batch.collecting {limit += s.faces}
 	// Reserve half the triangle budget for buildings and distant silhouettes.
 	crown_budget := limit / 2
 	for entry in visible_objects(s, c) {
@@ -93,6 +94,7 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		if tree && finer > 0 {crown_budget -= len(shape.geometry.faces)}
 		render_shape(s, c, shape, pose, u32(entry.index) + 1)
 	}
+	draw_skyline(s, c)
 }
 
 sensible_basis :: proc(pose: Placement) -> bool {

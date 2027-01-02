@@ -16,6 +16,8 @@ import "core:thread"
 import sdl "vendor:sdl3"
 
 Terrain_Data :: struct {
+	roads:         Road_Layer,
+	skyline:       terrain.Spatial,
 	mods:          string,
 	sites:         [dynamic]int,
 	storage:       runtime.Allocator,
@@ -89,11 +91,13 @@ read_scenery :: proc(d: ^Terrain_Data) {
 	}
 	d.sites = submerged_sites(&d.world)
 	d.index = terrain.build_index(d.world.objects)
+	d.skyline = skyline_index(&d.world)
 	d.archive = library.open(d.path)
 	library.mount_world(&d.archive, d.source.path)
 	base := len(d.archive.archives)
 	library.mount_dependencies(&d.archive, d.mods)
 	library.load_classes(&d.archive, base)
+	load_road_layer(d)
 }
 
 finish_scenery :: proc(s: ^Scenery) {
@@ -103,7 +107,7 @@ finish_scenery :: proc(s: ^Scenery) {
 	s.worker = nil
 	s.cache = make(
 		[]Shape,
-		len(s.data.world.models) * World_LODs + len(catalogue) + len(s.data.archive.paths),
+		len(s.data.world.models) * World_LODs + len(catalogue) + 2 * len(s.data.archive.paths),
 	)
 	if s.data.problem != "" {fmt.eprintln(s.data.problem)}
 }
@@ -118,6 +122,7 @@ release_scenery :: proc(s: ^Scenery) {
 	for &shape in s.cache {free_shape(s, &shape)}
 	delete(s.cache)
 	delete(s.data.sites)
+	free_roads(&s.data.roads)
 	destroy_cover(&s.cover)
 	destroy_ground_materials(&s.ground_materials)
 	delete(s.resolved)
@@ -131,6 +136,7 @@ release_scenery :: proc(s: ^Scenery) {
 	release_patch(&s.plan)
 	release_patch(&s.patch)
 	terrain.destroy_world(&s.data.world)
+	terrain.destroy_index(&s.data.skyline)
 	terrain.destroy_index(&s.data.index)
 	library.destroy(&s.data.archive)
 	raster.destroy(&s.canvas)
@@ -192,7 +198,7 @@ evict_shapes :: proc(s: ^Scenery, required: int, publishing := false) -> bool {
 	return true
 }
 
-load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
+load_shape :: proc(s: ^Scenery, idx: int, path: string, compact := false) -> ^Shape {
 	shape := &s.cache[idx]
 	if shape.deferred != 0 && shape.deferred == s.stamp {return nil}
 	shape.last = s.stamp
@@ -202,7 +208,7 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 			shape.deferred, shape.denied = s.stamp, s.stamp
 			return nil
 		}
-		request_model(s, idx, path)
+		request_model(s, idx, path, compact)
 		return nil
 	}
 	if !decode_shape(
@@ -212,6 +218,7 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 		path,
 		len(s.data.world.models) * World_LODs,
 		desk.prefs.texture,
+		compact,
 	) {return nil}
 	if !evict_shapes(s, shape.bytes) {
 		free_shape(s, shape)
@@ -228,6 +235,7 @@ decode_shape :: proc(
 	idx: int,
 	path: string,
 	world_slots, texture: int,
+	compact: bool,
 ) -> bool {
 	shape.attempted = true
 	data, ok := library.read_model(&s.data.archive, path)
@@ -236,7 +244,7 @@ decode_shape :: proc(
 	m: mesh.Mesh
 	valid: bool
 	if idx >= world_slots {
-		m, valid = odol.parse(data, &shape.materials)
+		m, valid = odol.parse(data, &shape.materials, compact)
 		if valid && odol.head_proxy(data) {
 			shape.body = true
 			for face in m.faces {for i in face {shape.foot = min(shape.foot, m.vertices[i].y)}}
@@ -261,7 +269,7 @@ decode_shape :: proc(
 }
 
 scene_cutoff :: proc() -> f64 {
-	limits := [5]f64{950, 1700, 0, 350, 2500}
+	limits := [7]f64{950, 1700, 0, 350, 2500, 4000, 6000}
 	return limits[desk.prefs.objects]
 }
 
@@ -270,11 +278,14 @@ scene_begin :: proc(
 	a: Region,
 	c: Orbit,
 	hardware := false,
+	mission_map: ^Mission_Map = nil,
 ) -> (
 	frame: ^raster.Frame,
 	visible: bool,
 ) {
 	if c.distance > scene_cutoff() || !scene_available(s) {return nil, false}
+	// Resolve actors after publishing the archive, before testing frame reuse.
+	if mission_map != nil {update_placements(s, mission_map)}
 	if s.settings.texture != desk.prefs.texture {
 		stop_models(&s.models)
 		for &shape in s.cache {free_shape(s, &shape)}

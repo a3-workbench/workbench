@@ -110,9 +110,8 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	sdl.SetRenderClipRect(r, &sdl.Rect{i32(a.x), i32(a.y), i32(a.w), i32(a.h)})
 	defer sdl.SetRenderClipRect(r, nil)
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1B2F3D)
-	if c.distance <= scene_cutoff() {update_placements(&scenery, &v.scene)}
 	accelerated := !scenery.gpu.failed && gpu_supported(r)
-	frame, show := scene_begin(&scenery, a, c, accelerated)
+	frame, show := scene_begin(&scenery, a, c, accelerated, &v.scene)
 	hardware := accelerated && show && gpu_present(&scenery, r, a)
 	if accelerated && show && !hardware {
 		// A failed hardware pass can leave a target texture and an empty CPU canvas.
