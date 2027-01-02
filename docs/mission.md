@@ -36,6 +36,10 @@ is at the top of the map.
 | Increase, decrease or reset UI scale | Ctrl+Plus, Ctrl+Minus or Ctrl+0 |
 | Show the quick start panel | F1 |
 
+To change the defaults above, open **View / Keyboard shortcuts** or the **Keys** tab in Preferences. Press Ctrl+F to search by command, menu or key. Click a row or press Enter on the first match, then press the new shortcut. Use Backspace to unbind a command or Esc to cancel. If another command owns the key, clear that binding first. Changes are saved immediately. The reset icon beside a changed command restores its default. Click **Restore defaults** twice on this tab to reset all mission shortcuts.
+
+Mission shortcuts use physical keys with optional Ctrl and Shift. The editor reserves navigation keys, Alt combinations, layout slots and commands labeled **Global**. Text fields and other editors keep their own shortcuts.
+
 Open **View / Saved layouts** to store a workspace. Choose **Save as** in one of four slots, type a name and press Enter. Esc cancels. Each slot remembers panel widths and visibility, the view mode, the grid and the minimap. Loading a layout keeps your selection. If terrain is unavailable, the layout opens in map view. The reset button restores just that slot.
 
 Drag either panel divider to resize it. Click or drag the overview to recenter the visible views. The outline shows the map viewport. A camera icon shows the 3D viewpoint and the lines show the horizontal field of view. Panels collapse at narrow widths. UI scale adjusts in 25%
@@ -66,12 +70,18 @@ a3wb place props.sqm EmptyDetectorAreaR50 1300 21 770 zone.sqm
 Placement needs a version 54 document with a consistent item count,
 numbered items and an ID provider. Edit and save on copies until verified in Eden.
 
-## Altis terrain
+## Installed worlds
 
 Drop your installed Arma 3 `Addons` folder into the mission window or set
 `A3WB_ADDONS` to its absolute path before starting Workbench. Open the
-mission from a directory whose name ends in `.Altis`. Other worlds use
-the coordinate grid.
+mission from a folder ending in `.Altis` or `.Stratis`. Other worlds use the coordinate grid.
+
+Stratis supports the 2D satellite map, minimap and terrain heights. Placing
+an object or waypoint samples the local surface. Over water, placement uses
+sea level while the inspector shows the seabed elevation. The 3D view and
+sculpting tools currently require Altis.
+
+### Altis terrain
 
 The terrain view reads the local satellite texture archives and the elevation
 grid in `map_altis.pbo`. The editor shades water using the elevation data.
@@ -124,6 +134,37 @@ replaces the original. Moving on the map
 preserves the stored elevation. Simulation and live
 Eden synchronization are pending. Check the exported file in a separate
 copy of the mission folder before using it in game.
+
+### External changes
+
+If Eden saves while you work, choose **File > Review external edits**.
+Workbench keeps local moves and preselects changes made only on disk.
+When the same entity moved differently in both files, select **Workbench**
+or **Disk** for that row. Hover over the name for the original coordinates.
+Use the mouse wheel or Page Up and Page Down to review longer lists.
+
+**Save merged copy** checks the disk version again and writes
+`mission-merged-1.sqm` beside the source. Your open document, undo history
+and unsaved status stay as they were. Open the copy separately to continue
+with the merged version.
+
+The comparison covers positioned entities in the Mission section of text
+and binary SQM files. It uses unique IDs and checks the entity kind and
+class. One side must be reproducible from the original using position edits
+alone. The other side supplies the rest of the document, including other
+chapters. If both versions contain additional edits, the format changed,
+or an original entity is missing, use **File > Save local snapshot** to
+keep your work in `mission-local-1.sqm` for manual comparison.
+
+For scripts, keep the original as a common base. Run the command without
+choices first. It writes a new file if all moves agree or are independent.
+For conflicts it lists the IDs and exits without writing. Repeat with one
+choice per unresolved ID. Existing output files are protected.
+
+```sh
+a3wb merge base.sqm local.sqm eden.sqm combined.sqm
+a3wb merge base.sqm local.sqm eden.sqm combined.sqm --local 7 --disk 18
+```
 
 ## Mission commands
 

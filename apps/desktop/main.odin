@@ -40,6 +40,7 @@ run :: proc() -> bool {
 				os.args[1] != "--edit-smoke" &&
 				os.args[1] != "--texture-smoke" &&
 				os.args[1] != "--dialog-smoke")
+	init_bindings(save_options)
 	if save_options {restore_preferences()}
 	if save_options {load_profiles()} else {profiles = profile_parse(nil)}
 	tray: ^sdl.Tray
@@ -80,6 +81,7 @@ run_editor :: proc(window: ^sdl.Window, renderer: ^sdl.Renderer) -> bool {
 	if len(os.args) == 1 ||
 	   os.args[1][0:min(len(os.args[1]), 2)] != "--" {addons = configured_addons()}
 	load_world(renderer, addons)
+	defer clear_stratis()
 	defer delete(desk.heights)
 	defer names.destroy(&display_names)
 	defer destroy_previews()
@@ -144,6 +146,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 		}
 		if path, handled := picker_result(&event); handled {
+			if view.review.active {delete(path); continue}
 			if choosing_play_mod() {
 				if path != "" {launch_scenario(view, path); delete(path)}
 				continue
@@ -159,6 +162,8 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 			continue
 		}
+		if review_event(view, renderer, &event) {closing = false; continue}
+		if binding_event(&event) {continue}
 		fallback_text(&event)
 		if shell_event(view, renderer, &event) {continue}
 		if project_event(view, renderer, &event) {continue}

@@ -22,6 +22,8 @@ commands := [?]Entry {
 	{1, .New_Mission, "New mission", "Ctrl N"},
 	{1, .Open, "Open file", "Ctrl O"},
 	{1, .Save, "Save mission copy", "Ctrl S"},
+	{1, .Review_Disk, "Review external edits", ""},
+	{1, .Recover_Local, "Save local snapshot", ""},
 	{1, .Preferences_View, "Preferences", "Ctrl ,"},
 	{2, .Undo, "Undo", "Ctrl Z"},
 	{2, .Redo, "Redo", "Ctrl Y"},
@@ -54,6 +56,7 @@ commands := [?]Entry {
 	{3, .Split, "Split views", "3"},
 	{3, .Full, "Maximize viewport", "Space"},
 	{3, .Layouts, "Saved layouts", ""},
+	{3, .Bindings, "Keyboard shortcuts", ""},
 	{3, .Theme, "Switch color theme", "Ctrl T"},
 	{3, .Scale_Up, "Larger interface", "Ctrl +"},
 	{3, .Scale_Down, "Smaller interface", "Ctrl -"},
@@ -89,6 +92,7 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 	v.status = ""
 	old := desk.menu
 	prepare_command(cmd)
+	if desk.settings {preference_action(v, cmd, arg); return}
 	#partial switch cmd {
 	case .Face_Editor,
 	     .Animation_Editor,
@@ -116,20 +120,14 @@ execute :: proc(v: ^Preview, cmd: Command, arg := 0) {
 		folded[arg] = !folded[arg]
 	case .New_Project:
 		begin_project(v)
-	case .Choose_Option:
-		choose_option(arg)
-	case .Settings_Tab:
-		preference_page = arg
-	case .Preferences_View:
-		return
-	case .Option:
-		cycle_option(arg)
-	case .Reset_Options:
-		desk.prefs = {}; desk.scale = 0; desk.left = 246; desk.right = 276
 	case .New_Mission, .Props, .Remove_Prop, .Choose_Prop:
 		prop_command(v, cmd, arg)
 	case .Open:
 		choose_file(desk.window)
+	case .Recover_Local:
+		recover_local(v)
+	case .Review_Disk:
+		begin_review(v)
 	case .Save:
 		map_save(v)
 	case .Undo:
@@ -176,7 +174,8 @@ view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 	case .Map_View:
 		desk.mode = .Map_View
 	case .Relief, .Split:
-		if len(desk.heights) == 0 || !altis(v) {
+		if !altis(v) {v.status = "3D terrain is available for Altis only."; return}
+		if len(desk.heights) == 0 {
 			v.status = "Drop your Arma 3 Addons directory to load Altis terrain."
 			return
 		}
@@ -193,8 +192,8 @@ view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 	case .Grid:
 		desk.grid = !desk.grid
 	case .Satellite:
-		if desk.background == nil || !altis(v) {
-			v.status = "Altis requires a local Arma 3 Addons folder."
+		if island_map(v).atlas == nil {
+			v.status = "No satellite imagery loaded for this world."
 		} else {desk.satellite = !desk.satellite}
 	case .Snap:
 		desk.snap = !desk.snap
@@ -308,7 +307,19 @@ tool_command :: proc(v: ^Preview, cmd: Command) {
 
 prepare_command :: proc(cmd: Command) {
 	profile_stop()
+	if key_panel.searching && cmd != .Key_Scroll {binding_end_search()}
+	if cmd != .Key_Edit &&
+	   cmd != .Key_Reset &&
+	   cmd != .Key_Scroll &&
+	   cmd != .Key_Search &&
+	   cmd != .Reset_Options {key_panel = {}}
+	if cmd != .Reset_Options {binding_action(.None, 0)}
 	desk.settings =
+		cmd == .Bindings ||
+		cmd == .Key_Edit ||
+		cmd == .Key_Reset ||
+		cmd == .Key_Scroll ||
+		cmd == .Key_Search ||
 		cmd == .Choose_Option ||
 		cmd == .Layouts ||
 		cmd == .Layout_Save ||

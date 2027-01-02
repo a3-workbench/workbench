@@ -32,6 +32,15 @@ SQM
 out/a3wb move-entity entities.sqm 0 -5.25 2 8 "new copy.sqm"
 sed 's/{1, \/\* height \*\/ 2.00, 3}/{-5.25, \/* height *\/ 2.00, 8}/' entities.sqm >expected.sqm
 cmp expected.sqm "new copy.sqm"
+out/a3wb move-entity entities.sqm 0 10 2 3 external.sqm
+merge=(out/a3wb merge entities.sqm "new copy.sqm" external.sqm combined.sqm)
+if "${merge[@]}"; then exit 1; fi
+if "${merge[@]}" --local 0 --disk 0; then exit 1; fi
+if "${merge[@]}" --disk 77; then exit 1; fi
+test ! -e combined.sqm
+"${merge[@]}" --disk 0
+if "${merge[@]}" --local 0; then exit 1; fi
+cmp combined.sqm external.sqm
 out/a3wb entities "new copy.sqm" >entities.jsonl
 python3 - <<'PY'
 import json

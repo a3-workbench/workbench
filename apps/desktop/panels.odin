@@ -184,14 +184,12 @@ inspector :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 	if register({x - 3, 76, 6, a.h}, .Resize_Right) {dialog_rect(r, x, 76, 2, a.h, Accent)}
 }
 
-terrain_readout :: proc(r: ^sdl.Renderer, x, w: int, p: [3]f64) {
-	if p.x < 0 || p.z < 0 || p.x >= 30720 || p.z >= 30720 {return}
-	height := desk.heights[int(p.z / 7.5) * 4096 + int(p.x / 7.5)]
+terrain_readout :: proc(r: ^sdl.Renderer, x, w: int, p: [3]f64, name: string, height: f64) {
 	dialog_rect(r, x, 403, w, 29, Raised)
-	ui_text(r, x + 15, 409, "Altis", Ink, true)
+	ui_text(r, x + 15, 409, name, Ink, true)
 	ui_text(r, x + 15, 450, "Terrain height", Soft)
 	ui_text(r, x + 15, 478, "Above terrain", Soft)
-	for value, i in ([2]f64{f64(height), p.y - f64(height)}) {
+	for value, i in ([2]f64{height, p.y - height}) {
 		text := fmt.tprintf("%.2f m", value)
 		ui_text(r, x + w - 16 - ui_width(text), 450 + i * 28, text, Ink)
 	}
@@ -199,9 +197,9 @@ terrain_readout :: proc(r: ^sdl.Renderer, x, w: int, p: [3]f64) {
 
 selection_preview :: proc(r: ^sdl.Renderer, v: ^Preview, x, w: int, p: mission.Entity) {
 	top := 401
-	if desk.h >= 760 && len(desk.heights) > 0 && altis(v) {
-		if _, valid := on_ground(p.position.x, p.position.z); valid {
-			terrain_readout(r, x, w, p.position)
+	if desk.h >= 760 {
+		if height, valid := terrain_height(v, p.position.x, p.position.z); valid {
+			terrain_readout(r, x, w, p.position, island_map(v).name, height)
 			top = 503
 		}
 	}

@@ -9,6 +9,7 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Mission_Map :: struct {
+	stratis:                       bool,
 	chapter:                       int,
 	baseline:                      []u8,
 	chapter_dirty:                 bool,
@@ -41,6 +42,7 @@ open_data :: proc(view: ^Preview, path: string, data: []u8) -> bool {
 	points, err := scene.read(string(data))
 	if err != .None {delete(data); view.status = "Cannot parse mission."; return false}
 	next := Mission_Map {
+		stratis        = is_stratis(path),
 		data           = data,
 		points         = points,
 		original_count = len(points),
@@ -67,13 +69,14 @@ open_data :: proc(view: ^Preview, path: string, data: []u8) -> bool {
 	desk.scroll = 0
 	desk.search = ""
 	desk.welcome = false
-	desk.satellite = altis(view)
+	island := island_map(view)
+	desk.satellite = island.size > 0
 	desk.mode = .Map_View
 	desk.camera = {}
 	if desk.satellite && len(points) == 0 {
-		view.scene.origin = {15360, 15360}
+		view.scene.origin = {island.size / 2, island.size / 2}
 		view.scene.center = view.scene.origin
-		view.scene.span = {30720, 30720}
+		view.scene.span = {island.size, island.size}
 	}
 	return true
 }

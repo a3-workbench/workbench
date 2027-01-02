@@ -56,7 +56,6 @@ input_event :: proc(v: ^Preview, e: ^sdl.Event) {
 desk_key :: proc(v: ^Preview, e: ^sdl.Event) {
 	if desk.settings && profile_draft.slot != 0 {profile_key(e); return}
 	if environment_open {if e.type == .KEY_DOWN && e.key.scancode == .ESCAPE {environment_open = false}; return}
-	if desk.previewing {if e.type == .KEY_DOWN && (e.key.scancode == .ESCAPE || e.key.scancode == .F5) {desk.previewing = false}; return}
 	if desk.settings {if e.type == .KEY_DOWN && e.key.scancode == .ESCAPE {desk.settings = false}; return}
 	if desk.typing != .None {input_event(v, e); return}
 	if e.type != .KEY_DOWN {return}
@@ -67,59 +66,9 @@ desk_key :: proc(v: ^Preview, e: ^sdl.Event) {
 	}
 	if e.key.scancode ==
 	   .ESCAPE {if desk.welcome {save_setup()}; desk.menu = 0; desk.welcome = false; desk.placing = 0}
-	if e.key.mod & sdl.KMOD_CTRL != {} {
-		#partial switch e.key.scancode {
-		case .E:
-			execute(v, .Environment_View); return
-		case .COMMA:
-			execute(v, .Preferences_View); return
-		case .N:
-			execute(v, .New_Project if e.key.mod & sdl.KMOD_SHIFT != {} else .New_Mission); return
-		case .K:
-			execute(v, .Palette); return
-		case .F:
-			execute(v, .Search); return
-		case .C:
-			execute(v, .Copy_Position if e.key.mod & sdl.KMOD_SHIFT != {} else .Copy_Entity)
-			return
-		case .V:
-			if !e.key.repeat {execute(v, .Paste_Entity)}; return
-		case .D:
-			if !e.key.repeat {execute(v, .Duplicate)}; return
-		case .O:
-			execute(v, .Open); return
-		}
-	} else if !e.key.repeat {
-		#partial switch e.key.scancode {
-		case .RETURN:
-			execute(v, .Attributes); return
-		case ._1:
-			execute(v, .Map_View); return
-		case ._2:
-			execute(v, .Relief); return
-		case ._3:
-			execute(v, .Split); return
-		case .P:
-			execute(v, .Props); return
-		case .DELETE:
-			execute(v, .Remove_Prop); return
-		case .W:
-			execute(v, .Move); return
-		case .Q:
-			execute(v, .Select); return
-		case .F:
-			execute(v, .Focus); return
-		case .G:
-			execute(v, .Snap_Size if e.key.mod & sdl.KMOD_SHIFT != {} else .Snap); return
-		case .HOME:
-			execute(v, .Fit); return
-		case .SPACE:
-			execute(v, .Full); return
-		case .F5:
-			execute(v, .Live_Preview); return
-		case .F1:
-			execute(v, .Help); return
-		}
+	if cmd := bound_command(e.key); cmd != .None {
+		if !e.key.repeat || cmd == .Undo || cmd == .Redo {execute(v, cmd)}
+		return
 	}
 	if desk.welcome || desk.menu != 0 {return}
 	v.status = ""
@@ -134,7 +83,8 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 	if attributes_event(v, e, desk.x, desk.y) {return}
 	if desk.previewing {
 		if e.type == .KEY_DOWN {
-			if e.key.scancode == .F5 || e.key.scancode == .ESCAPE {
+			if !e.key.repeat &&
+			   (bound_command(e.key) == .Live_Preview || e.key.scancode == .ESCAPE) {
 				desk.previewing = false
 				desk.mode = desk.before_preview
 				desk.camera.orbit = false
@@ -178,6 +128,7 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 		v.status = ""
 		if e.button.button == sdl.BUTTON_LEFT && place_pointer(v, a) {return}
 	case .MOUSE_WHEEL:
+		if desk.settings || environment_open {return}
 		if desk.typing == .Props || desk.typing == .Palette {
 			desk.choice -= int(e.wheel.y)
 			return
@@ -201,10 +152,10 @@ open_document :: proc(v: ^Preview, r: ^sdl.Renderer, path: string) {
 	if rpt_path(path) {open_rpt(path); return}
 	if os.is_file(fmt.tprintf("%s/map_altis.pbo", path)) {
 		load_world(r, path)
-		desk.satellite = altis(v)
+		desk.satellite = island_map(v).size > 0
 		desk.welcome = false
 		v.status =
-			"Loaded Altis" if desk.background != nil else "Could not open the Altis archives."
+			"Loaded game archives" if desk.background != nil else "Could not open the Altis archives."
 		return
 	}
 	if map_dirty(v.scene) || v.texture_dirty || script_dirty() {

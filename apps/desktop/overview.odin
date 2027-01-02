@@ -16,8 +16,9 @@ mini_layout :: proc(v: ^Preview) -> Mini_Map {
 	w := desk.w - a.x - a.w - 26
 	h := min(w, 252, desk.h - (550 if desk.h >= 760 else 438))
 	b := Region{a.x + a.w + 13, desk.h - 42 - h, w, h}
-	if altis(v) && desk.background != nil {
-		return {b, {15360, 15360}, f64(min(w, h)) / 30720, true}
+	island := island_map(v)
+	if island.atlas != nil {
+		return {b, {island.size / 2, island.size / 2}, f64(min(w, h)) / island.size, true}
 	}
 	m := &v.scene
 	scale := min(f64(w - 20) / max(50, m.span.x), f64(h - 20) / max(50, m.span.y))
@@ -33,7 +34,7 @@ jump_overview :: proc(v: ^Preview) {
 	o := mini_layout(v)
 	b := o.box
 	p := o.center + [2]f64{f64(desk.x - b.x - b.w / 2), f64(b.y + b.h / 2 - desk.y)} / o.scale
-	if o.world {for &n in p {n = clamp(n, 0, 30720)}}
+	if o.world {for &n in p {n = clamp(n, 0, 2 * o.center.x)}}
 	if desk.mode != .Relief {v.scene.center = p}
 	if desk.mode == .Relief || desk.mode == .Split {desk.camera.center = p}
 	desk.action = .Overview
@@ -44,10 +45,10 @@ overview :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 	o := mini_layout(v)
 	b := o.box
 	ui_text(r, b.x, b.y - 27, "Overview", Ink, true)
-	ui_text(r, b.x + b.w - 48, b.y - 27, "Altis" if o.world else "Local", Soft)
+	ui_text(r, b.x + b.w - 48, b.y - 27, island_map(v).name if o.world else "Local", Soft)
 	sdl.SetRenderClipRect(r, &sdl.Rect{i32(b.x), i32(b.y), i32(b.w), i32(b.h)})
 	defer sdl.SetRenderClipRect(r, nil)
-	ground(r, b, o.center, o.scale, o.world)
+	ground(r, island_map(v), b, o.center, o.scale, o.world)
 	for p, i in m.points {
 		if i == m.selected {continue}
 		q := mini_pixel(o, {p.position.x, p.position.z})

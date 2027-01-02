@@ -91,6 +91,11 @@ Command :: enum {
 	Layout_Save,
 	Layout_Reset,
 	Layouts,
+	Bindings,
+	Key_Edit,
+	Key_Reset,
+	Key_Scroll,
+	Key_Search,
 	Choose_Option,
 	Settings_Tab,
 	Option,
@@ -102,6 +107,12 @@ Command :: enum {
 	Props,
 	Choose_Prop,
 	Remove_Prop,
+	Recover_Local,
+	Review_Disk,
+	Review_Page,
+	Review_Local,
+	Review_External,
+	Review_Save,
 }
 Button :: struct {
 	box: Region,
@@ -196,8 +207,9 @@ title_bar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 		b := Region{w - 219, 5, 207, 26}
 		dialog_rect(r, b.x, b.y, b.w, b.h, Border if register(b, .Palette) else Raised)
 		icon(r, b.x + 8, 10, .Search, Soft)
-		ui_text(r, b.x + 33, 9, "Find command", Soft)
-		keycap(r, w - 18, 7, "Ctrl K")
+		keys := shortcut(.Palette)
+		ui_text(r, b.x + 33, 9, "Find command", Soft, false, max(20, b.w - 65 - ui_width(keys)))
+		keycap(r, w - 18, 7, keys)
 	}
 }
 
@@ -265,7 +277,7 @@ toolbar :: proc(r: ^sdl.Renderer, v: ^Preview) {
 			icons[i],
 			"",
 			cmd,
-			cmd == .Satellite && desk.satellite && desk.background != nil,
+			cmd == .Satellite && desk.satellite && island_map(v).atlas != nil,
 		)
 		left += 36
 	}

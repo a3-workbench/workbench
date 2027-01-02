@@ -18,6 +18,13 @@ command_icons := [?]struct {
 } {
 	{.Open, .Folder},
 	{.Assets, .Folder},
+	{.Launch, .Map},
+	{.Play, .Eye},
+	{.Play_Mod, .Box},
+	{.Sculpt, .Layers},
+	{.Snap_Size, .Ruler},
+	{.Layouts, .Layout},
+	{.Attributes, .Settings},
 	{.Classes, .Layers},
 	{.Face_Editor, .Pointer},
 	{.Animation_Editor, .Layout},
@@ -27,6 +34,8 @@ command_icons := [?]struct {
 	{.Captures, .Folder},
 	{.New_Mission, .File},
 	{.Save, .Save},
+	{.Review_Disk, .Layers},
+	{.Recover_Local, .Copy},
 	{.Preferences_View, .Settings},
 	{.Undo, .Undo},
 	{.Redo, .Redo},
@@ -59,7 +68,6 @@ command_icons := [?]struct {
 	{.Scale_Down, .Minus},
 	{.Scale_Reset, .Rotate},
 	{.Help, .Help},
-	{.Attributes, .Settings},
 	{.Chapter_Mission, .Map},
 	{.Chapter_Intro, .Camera},
 	{.Chapter_Win, .Camera},
@@ -109,7 +117,7 @@ command_match :: proc(c: Entry, words: []string) -> bool {
 
 command_list :: proc(r: ^sdl.Renderer) {
 	palette := desk.typing == .Palette
-	x, y, w := menu_left(max(0, desk.menu - 1)), 34, 282
+	x, y, w := menu_left(max(0, desk.menu - 1)), 34, 336
 	x = min(x, desk.w - w - 5)
 	entries: [len(commands)]Entry
 	count := 0
@@ -149,7 +157,15 @@ command_list :: proc(r: ^sdl.Renderer) {
 		top := b.y + (step - 18) / 2
 		icon(r, x + 18, top + 1, command_icon(c.cmd), Accent if active else Soft)
 		if palette {ui_text(r, x + 48, top, sections[c.section], Soft)}
-		ui_text(r, x + (122 if palette else 46), top, c.title, Ink, active)
+		ui_text(
+			r,
+			x + (122 if palette else 46),
+			top,
+			c.title,
+			Ink,
+			active,
+			w - (168 if palette else 94) - ui_width(c.shortcut),
+		)
 		keycap(r, x + w - 16, top - 2, c.shortcut)
 	}
 	if palette {

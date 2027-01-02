@@ -54,7 +54,7 @@ steps and results. If a required test cannot run, leave the release check open.
 
 ## Optional Altis integration
 
-Run `bash scripts/test-altis.sh "/path/to/Arma 3/Addons"` after building the Linux container. The test mounts local assets read-only and renders a scene in Kavala without launching the game. It checks visible geometry, texture sampling, picking, cache reuse and reduced detail settings. Never include the source game archives or personal mission files in fixtures.
+Run `bash scripts/test-altis.sh "/path/to/Arma 3/Addons"` after building the Linux container. The test mounts local assets read-only and renders Kavala and the Stratis map without launching the game. It checks the Stratis tile borders, island bounds, land and sea elevations, minimap centre and texture lifetime. It checks visible geometry, texture sampling, picking, cache reuse and reduced detail settings. Never include the source game archives or personal mission files in fixtures.
 
 ### Frame profiling
 

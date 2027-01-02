@@ -23,7 +23,8 @@ The first public release requires a complete mission workflow on installed world
 
 - [x] Exercise split map and terrain views, the command palette, class search and numbered PNG capture.
 - [x] Save and recall four named [layouts](docs/mission.md) with panel sizes, visibility, map mode, grid and minimap. Check [damaged settings](apps/desktop/layouts_test.odin) and [keyboard recall](apps/desktop/map_smoke.odin).
-- [ ] Persist docked and detached panels. Support independent cameras, linked selection, per-display scaling, user fonts and keybinding conflicts. Recover off-screen panels after monitor removal.
+- [x] Reassign mission commands and reject conflicting or reserved shortcuts. [Test default mappings, swaps and corrupt overrides](apps/desktop/shortcuts_test.odin).
+- [ ] Persist docked and detached panels. Support independent cameras, linked selection, per-display scaling and user fonts. Recover off-screen panels after monitor removal.
 - [ ] Test first-run detection, the guided tutorial and reset controls at minimum size, high DPI and in each theme.
 
 ## 4. Addons and assets [#6](https://github.com/a3-workbench/workbench/issues/6)
@@ -38,7 +39,10 @@ The first public release requires a complete mission workflow on installed world
 ## 5. Mission editor [#7](https://github.com/a3-workbench/workbench/issues/7)
 
 - [x] Render, edit, reopen and compare disposable copies of 17 missions, including Dynamic Bulwarks.
-- [ ] Verify linked entity creation, groups, all waypoint controls, triggers, weather, time, intro and outro in Eden and in game. Test selective import of external edits without overwriting unsaved changes.
+- [ ] Verify linked entity creation, groups, all waypoint controls, triggers, weather, time, intro and outro in Eden and in game.
+- [x] Review external position edits by ID and export a separate merged mission. Exercise both conflict choices on 17 disposable mission copies, including Dynamic Bulwarks. Test stale input, local recovery and exclusive export in [desktop tests](apps/desktop/review_test.odin).
+- [ ] Verify a live Eden save during editing. Compare independent structural and attribute changes across versions.
+- [x] Load the installed Stratis map and elevations. Check [map bounds, minimap and surface sampling](apps/desktop/island_test.odin) under SDL software rendering.
 - [ ] Compare Vulkan and OpenGL on native GPUs with software fallback. Test installed worlds beyond Altis, foliage, vehicle and character rendering, view distance and quality controls.
 - [x] [Save and reopen graph revisions](apps/desktop/script_files_test.odin) with node positions, pan and execution target. Protect unsaved changes when opening a different graph.
 - [x] [Compile a client graph with a branch, loop and delay](scripts/test-hemtt.sh) through the CLI and HEMTT. Check for SQFC in the PBO and reject unfinished graphs.

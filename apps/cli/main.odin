@@ -7,6 +7,7 @@ import "core:fmt"
 import "core:os"
 
 main :: proc() {
+	if len(os.args) >= 2 && os.args[1] == "merge" {os.exit(merge_mission(os.args[2:]))}
 	if len(os.args) == 3 && os.args[1] == "graph" {os.exit(run_graph(os.args[2]))}
 	if len(os.args) >= 2 && os.args[1] == "mcp" {os.exit(run_mcp(os.args[2:]))}
 	if len(os.args) >= 2 && os.args[1] == "new" {os.exit(run_project(os.args[2:]))}
@@ -59,6 +60,7 @@ main :: proc() {
 	fmt.println("       a3wb new-mission <new.sqm>")
 	fmt.println("       a3wb place <mission.sqm> <class> <east> <elevation> <north> <new.sqm>")
 	fmt.println("       a3wb entities <mission.sqm>")
+	fmt.println("       " + merge_usage)
 	fmt.println("       a3wb move-entity <mission.sqm> <id> <east> <elevation> <north> <new.sqm>")
 	fmt.println("       a3wb texture <source> <new.png|new.paa> [options]")
 	fmt.println("       a3wb audio <source.wav> <new.wav|new.ogg> [options]")

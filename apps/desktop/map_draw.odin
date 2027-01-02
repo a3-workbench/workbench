@@ -11,8 +11,7 @@ import sdl "vendor:sdl3"
 
 altis :: proc(v: ^Preview) -> bool {
 	if v.path == "" {return true}
-	name := strings.to_lower(os.base(os.dir(v.path)), context.temp_allocator)
-	return strings.has_suffix(name, ".altis")
+	return strings.equal_fold(os.ext(os.base(os.dir(v.path))), ".altis")
 }
 
 load_world :: proc(r: ^sdl.Renderer, extra := "") {
@@ -65,6 +64,7 @@ load_altis_texture :: proc(r: ^sdl.Renderer, path: string) {
 	) {sdl.DestroyTexture(atlas); delete(heights); return}
 	sdl.SetTextureScaleMode(atlas, .LINEAR)
 	if desk.background != nil {sdl.DestroyTexture(desk.background)}
+	clear_stratis()
 	reset_sculpt()
 	delete(desk.heights)
 	desk.heights = heights
@@ -74,19 +74,26 @@ load_altis_texture :: proc(r: ^sdl.Renderer, path: string) {
 	scenery.root = scenery.data.path
 }
 
-ground :: proc(r: ^sdl.Renderer, a: Region, center: [2]f64, scale: f64, satellite: bool) {
+ground :: proc(
+	r: ^sdl.Renderer,
+	island: Island_Map,
+	a: Region,
+	center: [2]f64,
+	scale: f64,
+	satellite: bool,
+) {
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1A2026)
-	if !satellite || desk.background == nil {return}
+	if !satellite || island.atlas == nil {return}
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1B2F3D)
 	origin := [2]f64 {
 		f64(a.x + a.w / 2) - center.x * scale,
-		f64(a.y + a.h / 2) - (30720 - center.y) * scale,
+		f64(a.y + a.h / 2) - (island.size - center.y) * scale,
 	}
-	size := f64(desk.background.w)
-	src, dest, ok := map_crop(a, origin, size, 30720 * scale / size)
+	size := f64(island.atlas.w)
+	src, dest, ok := map_crop(a, origin, size, island.size * scale / size)
 	if !ok {return}
-	sdl.SetTextureScaleMode(desk.background, .NEAREST if desk.prefs.filter == 1 else .LINEAR)
-	sdl.RenderTexture(r, desk.background, &src, &dest)
+	sdl.SetTextureScaleMode(island.atlas, .NEAREST if desk.prefs.filter == 1 else .LINEAR)
+	sdl.RenderTexture(r, island.atlas, &src, &dest)
 }
 
 grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
@@ -114,6 +121,7 @@ grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
 
 
 draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
+	prepare_stratis(view, r)
 	desk.w = w; desk.h = h; desk.count = 0
 	frame := layout()
 	if desk.previewing {
@@ -137,6 +145,7 @@ draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	if attributes_open() {draw_attributes(r, w, h)}
 	if script_open() {draw_script(r, w, h)}
 	if sculpt.active {draw_sculpt(r, view)}
+	if view.review.active {draw_review(view, r)}
 	return present_editor(r)
 }
 
@@ -144,8 +153,8 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 	m := &view.scene
 	scale := map_scale(m, a.w, a.h)
 	sdl.SetRenderClipRect(r, &sdl.Rect{i32(a.x), i32(a.y), i32(a.w), i32(a.h)})
-	ground(r, a, m.center, scale, desk.satellite)
-	if desk.satellite {detail_map(r, a, m.center, scale)}
+	ground(r, island_map(view), a, m.center, scale, desk.satellite)
+	if desk.satellite && altis(view) {detail_map(r, a, m.center, scale)}
 	spacing := grid(r, m, a, scale)
 	for p, i in m.points {
 		x, y := project(p, m.center, scale, a.w, a.h)

@@ -93,7 +93,7 @@ setup_panel :: proc(r: ^sdl.Renderer) {
 	for label, i in ([3]string{"Search commands", "Place objects", "Edit an entity"}) {
 		left := x + 24 + i * ((w - 48) / 3)
 		ui_text(r, left, y + 244, label, Soft)
-		key := [3]string{"Ctrl K", "P", "Enter"}
+		key := [3]string{shortcut(.Palette), shortcut(.Props), shortcut(.Attributes)}
 		keycap(r, left + ui_width(key[i]) + 14, y + 272, key[i])
 	}
 	dialog_rect(r, x, y + h - 72, w, 1, Border)
