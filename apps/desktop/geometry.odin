@@ -56,7 +56,7 @@ draw_geometry :: proc(
 			if idx >= 0 && idx < len(shape.textures) && shape.textures[idx].width > 0 {
 				uv := shape.materials.uv
 				light := f32(color.r) / f32(base.r) * 1.32
-				if shape.cutouts[idx] && base.g > base.r {light = 1 + 0.5 * light}
+				if shape.cutouts[idx] && base.g > base.r {light = canopy_light(light)}
 				mat = {
 					image      = shape.textures[idx],
 					uv         = {uv[face[0]], uv[face[1]], uv[face[2]]},

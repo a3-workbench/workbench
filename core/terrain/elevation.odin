@@ -142,17 +142,8 @@ shade_water :: proc(image: paa.Image, heights: []f32, grid := HEIGHT_SIDE) {
 			u := min(f64(grid - 1), (f64(x) + 0.5) * step)
 			column := min(grid - 2, int(u))
 			fx := f32(u - f64(column))
-			i := row * grid + column
-			south := heights[i] * (1 - fx) + heights[i + 1] * fx
-			north := heights[i + grid] * (1 - fx) + heights[i + grid + 1] * fx
-			h := south * (1 - fy) + north * fy
-			if !(h < 0) {continue}
-			depth := int(min(-h * 2, 80))
 			at := 4 * (y * side + x)
-			image.pixels[at] = u8(53 - depth / 3)
-			image.pixels[at + 1] = u8(127 - depth)
-			image.pixels[at + 2] = u8(141 - depth)
-			image.pixels[at + 3] = 255
+			water_pixel(image.pixels[at:at + 4], heights, grid, column, row, fx, fy, f32(step))
 		}
 	}
 }

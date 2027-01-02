@@ -68,6 +68,9 @@ ocean_orientation :: proc(t: ^testing.T) {
 	defer delete(image.pixels)
 	heights[3072 * HEIGHT_SIDE + 1024] = -100
 	shade_water(image, heights)
-	testing.expect(t, image.pixels[0] == 27 && image.pixels[3] == 255)
+	testing.expect(
+		t,
+		image.pixels[0] < 32 && image.pixels[1] < image.pixels[2] && image.pixels[3] == 255,
+	)
 	testing.expect(t, image.pixels[4] == 77 && image.pixels[8] == 77 && image.pixels[12] == 77)
 }

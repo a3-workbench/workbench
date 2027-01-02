@@ -5,6 +5,18 @@ import "../../core/terrain"
 import "core:slice"
 import "core:strings"
 
+World_LODs :: 3
+
+// Distant building meshes often close windows and omit floors, stairs and rooms.
+// Keep the full visual mesh near the camera, independent of centre-of-orbit distance.
+building_detail :: proc(path: string, depth, near: f32) -> bool {
+	if near <= 0 || depth > near * 0.5 {return false}
+	for part in ([?]string{"house", "building", "barrack", "hangar", "shed", "tower", "garage", "factory", "hospital", "shop", "office", "church"}) {
+		if strings.contains(path, part) {return true}
+	}
+	return false
+}
+
 Visible_Object :: struct {
 	index:    i32,
 	priority: f32,
@@ -41,6 +53,8 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 	near := [3]f32{90, 185, 0}
 	pixels := [3]f32{1.5, 0.9, 3.5}
 	limit := limits[desk.prefs.detail]
+	// Reserve half the triangle budget for buildings and distant silhouettes.
+	crown_budget := limit / 2
 	for entry in visible_objects(s, c) {
 		if s.canvas.remaining < 0 || s.faces >= limit {break}
 		obj := &s.data.world.objects[entry.index]
@@ -50,18 +64,31 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		lod_range := near[desk.prefs.detail]
 		// Tree atlases contain only a handful of intersecting billboards.
 		// Switch to a geometric crown before individual branches are visible.
-		if distance < 220 && strings.contains(path, "\\tree\\") {
-			lod_range = min(220, lod_range * 1.35)
+		tree := distance < 320 && tree_model(path)
+		if tree {
+			lod_range = min(320, lod_range * 2.5)
 		}
 		finer := 1 if distance < lod_range && lod_range > 0 else 0
-		shape := load_shape(s, model * 2 + finer, path)
-		if shape == nil && finer != 0 {shape = load_shape(s, model * 2, path)}
+		if building_detail(path, distance, lod_range) {finer = 2}
+		shape: ^Shape
+		for tier := finer; tier >= 0; tier -= 1 {
+			if tree && tier > 0 && crown_budget <= 0 {continue}
+			candidate := load_shape(s, model * World_LODs + tier, path)
+			if candidate != nil && len(candidate.geometry.faces) <= limit - s.faces {
+				if tree && tier > 0 && len(candidate.geometry.faces) > crown_budget {
+					continue
+				}
+				finer = tier
+				shape = candidate
+				break
+			}
+		}
 		if shape == nil {continue}
 		if shape.radius * f32(c.focal) < distance * pixels[desk.prefs.detail] ||
 		   !visible_sphere(c, obj.position, shape.radius * 1.5) {continue}
-		if len(shape.geometry.faces) > limit - s.faces {continue}
 		pose := terrain.pose(obj)
 		if !sensible_basis(pose) {continue}
+		if tree && finer > 0 {crown_budget -= len(shape.geometry.faces)}
 		render_shape(s, c, shape, pose, u32(entry.index) + 1)
 	}
 }

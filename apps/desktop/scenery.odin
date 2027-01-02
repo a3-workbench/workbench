@@ -16,6 +16,7 @@ import "core:thread"
 import sdl "vendor:sdl3"
 
 Terrain_Data :: struct {
+	sites:         [dynamic]int,
 	storage:       runtime.Allocator,
 	source:        terrain.World_Source,
 	path, problem: string,
@@ -25,6 +26,9 @@ Terrain_Data :: struct {
 }
 
 Scenery :: struct {
+	site:         int,
+	find_site:    bool,
+	cover:        Ground_Cover,
 	rows:         [3]Row_Worker,
 	images:       map[string]Surface_Image,
 	base:         Terrain_Layer,
@@ -73,6 +77,7 @@ read_scenery :: proc(d: ^Terrain_Data) {
 		d.world, reason = terrain.source_objects(d.source.path, d.source.entry)
 		if reason != "" {fmt.eprintln("Static scenery unavailable:", reason)}
 	}
+	d.sites = submerged_sites(&d.world)
 	d.index = terrain.build_index(d.world.objects)
 	d.archive = library.open(d.path)
 	library.mount_world(&d.archive, d.source.path)
@@ -87,7 +92,7 @@ finish_scenery :: proc(s: ^Scenery) {
 	s.worker = nil
 	s.cache = make(
 		[]Shape,
-		len(s.data.world.models) * 2 + len(catalogue) + len(s.data.archive.paths),
+		len(s.data.world.models) * World_LODs + len(catalogue) + len(s.data.archive.paths),
 	)
 	if s.data.problem != "" {fmt.eprintln(s.data.problem)}
 }
@@ -97,6 +102,8 @@ release_scenery :: proc(s: ^Scenery) {
 	finish_scenery(s)
 	for &shape in s.cache {free_shape(s, &shape)}
 	delete(s.cache)
+	delete(s.data.sites)
+	destroy_cover(&s.cover)
 	delete(s.images)
 	delete(s.scratch)
 	delete(s.placements)
@@ -133,7 +140,7 @@ scene_available :: proc(s: ^Scenery) -> bool {
 
 shape_color :: proc(path: string) -> raster.Pixel {
 	switch {
-	case strings.contains(path, "plants") || strings.contains(path, "vegetation"):
+	case plant_asset(path):
 		return {100, 119, 74, 255}
 	case strings.contains(path, "rocks"):
 		return {155, 146, 128, 255}
@@ -174,14 +181,16 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 	defer delete(data)
 	m: mesh.Mesh
 	valid: bool
-	if idx >= len(s.data.world.models) * 2 {
+	if idx >= len(s.data.world.models) * World_LODs {
 		m, valid = odol.parse(data, &shape.materials)
 		if valid && odol.head_proxy(data) {
 			shape.body = true
 			for face in m.faces {for i in face {shape.foot = min(shape.foot, m.vertices[i].y)}}
 		}
 	} else {
-		m, valid = odol.scenery(data, idx % 2, &shape.materials)
+		// World transforms use centred vertices even for the finest visual LOD.
+		tier := idx % World_LODs
+		m, valid = odol.scenery(data, tier, &shape.materials, tier == 2)
 	}
 	if !valid {odol.destroy_materials(&shape.materials); return nil}
 	bytes := cap(m.vertices) * size_of(mesh.Point) + cap(m.faces) * size_of([3]int)
@@ -235,10 +244,14 @@ scene_present :: proc(s: ^Scenery, r: ^sdl.Renderer, a: Region) -> bool {
 		c := s.camera
 		cam, valid := relief_camera(a, active_heights(), c.center, c.distance, c.yaw, c.pitch)
 		if !valid {return false}
-		if !secondary_active() {detail_surface(s, &cam)}
+		detail_surface(s, &cam)
 		begin_sun(&s.sun, c)
 		draw_placements(s, &cam)
 		draw_world(s, &cam)
+		if grass_enabled &&
+		   !underwater_view &&
+		   cam.radius < 60 &&
+		   prepare_grass(s, cam.eye) {draw_grass(s, &cam)}
 		world_rows(s, &cam, atmosphere)
 		if s.texture == nil {
 			s.texture = sdl.CreateTexture(r, .RGBA32, .STREAMING, i32(a.w), i32(a.h))

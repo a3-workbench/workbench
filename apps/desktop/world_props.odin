@@ -85,7 +85,7 @@ draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		item := s.placements[entry.index]
 		if item.slot < 0 || item.slot >= len(s.data.archive.paths) {continue}
 		path := s.data.archive.paths[item.slot]
-		cache_slot := len(s.data.world.models) * 2 + len(catalogue) + item.slot
+		cache_slot := len(s.data.world.models) * World_LODs + len(catalogue) + item.slot
 		if cache_slot >= len(s.cache) {continue}
 		shape := load_shape(s, cache_slot, path)
 		if shape == nil || len(shape.geometry.faces) > budget {continue}
@@ -98,7 +98,7 @@ draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 			// Use the installed generic face until mission identity resolution is available.
 			head := load_shape(
 				s,
-				len(s.data.world.models) * 2,
+				len(s.data.world.models) * World_LODs,
 				"a3/characters_f/heads/m_white_01.p3d",
 			)
 			if head != nil && len(head.geometry.faces) <= budget {

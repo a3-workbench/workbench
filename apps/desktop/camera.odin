@@ -26,7 +26,7 @@ camera_area :: proc(a: Region) -> Region {
 center_camera :: proc(m: ^Mission_Map, all := false) {
 	center := m.center
 	distance := clamp(max(m.span.x, m.span.y) / m.zoom, 550, 16500)
-	if !all && m.selected >= 0 {
+	if !all && m.selected >= 0 && m.selected < len(m.points) {
 		p := m.points[m.selected].position
 		center = {p.x, p.z}
 		distance = 225
@@ -55,7 +55,7 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 		dx, dy := f64(e.motion.xrel), f64(e.motion.yrel)
 		if c.orbit {
 			c.yaw -= dx * 0.005
-			c.pitch = clamp(c.pitch + dy * 0.004, 0.18, 1.5)
+			c.pitch = clamp(c.pitch + dy * 0.004, 0.06, 1.5)
 		}
 		if c.pan {
 			scale := c.distance / f64(max(a.h, 1))
@@ -72,7 +72,7 @@ camera_event :: proc(v: ^Preview, e: ^sdl.Event, a: Region) -> bool {
 		}
 	case .MOUSE_WHEEL:
 		delta := e.wheel.y if e.wheel.direction != .FLIPPED else -e.wheel.y
-		c.distance = clamp(c.distance * (1 - 0.15 * f64(clamp(delta, -3, 3))), 25, 29000)
+		c.distance = clamp(c.distance * (1 - 0.15 * f64(clamp(delta, -3, 3))), 4, 29000)
 	case .MOUSE_BUTTON_DOWN:
 		if e.button.button == sdl.BUTTON_LEFT {
 			if desk.previewing {c.orbit = true; return true}
@@ -140,6 +140,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 		c.distance,
 		c.pitch * 180 / math.PI,
 	)
+	if underwater_view {tag = fmt.tprintf("%s    Underwater", tag)}
 	if scenery.worker !=
 	   nil {tag = fmt.tprintf("%s    Loading objects", tag)} else if show {tag = fmt.tprintf("%s    %d objects", tag, scenery.drawn)}
 	dialog_rect(r, a.x + 12, a.y + a.h - 42, ui_width(tag) + 22, 30, Pane)

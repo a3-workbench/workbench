@@ -50,6 +50,14 @@ installed_islands :: proc(t: ^testing.T) {
 		testing.expect(t, sdl.RenderPresent(r) && scenery.ready, name)
 		// A water-only view may be uniform. It must still replace the clear color.
 		testing.expect(t, pixels[240][320] & 0xffffff != 0x3d2f1b, name)
+		if island_cache.window.metres > 0 {
+			testing.expect(
+				t,
+				scenery.patch.image.width > 0 && scenery.patch.image.width <= 1280,
+				name,
+			)
+			testing.expect_value(t, scenery.patch.metres, island_cache.window.metres)
+		}
 		fmt.eprintln(
 			name,
 			island.size,
@@ -58,5 +66,27 @@ installed_islands :: proc(t: ^testing.T) {
 			len(scenery.data.world.objects),
 			scenery.drawn,
 		)
+		if strings.equal_fold(name, "Tanoa") {check_field(t, &v, r, a)}
 	}
+}
+
+// Use a known grassy field on Tanoa. Compare complete rendered frames at
+// the same camera position, including the empty space between plants.
+check_field :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Region) {
+	old := grass_enabled
+	defer {grass_enabled = old; scenery.ready = false}
+	desk.camera.distance = 10
+	desk.camera.pitch = 0.30
+	grass_enabled = false
+	perspective(v, r, a)
+	testing.expect(t, sdl.RenderPresent(r))
+	bare := scenery.faces
+	view_command(v, .Grass)
+	perspective(v, r, a)
+	testing.expect(t, sdl.RenderPresent(r))
+	testing.expect(
+		t,
+		scenery.faces > bare && scenery.cover.definitions.slot_count > 0 && !map_dirty(v.scene),
+	)
+	fmt.eprintln("Tanoa ground cover", scenery.faces - bare, "faces")
 }

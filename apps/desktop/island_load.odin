@@ -10,6 +10,7 @@ import "core:thread"
 import sdl "vendor:sdl3"
 
 Island_Load :: struct {
+	window:                       terrain.Window_Source,
 	storage:                      runtime.Allocator,
 	addons, name, extra, problem: string,
 	source:                       terrain.World_Source,
@@ -27,7 +28,7 @@ read_island :: proc(d: ^Island_Load) {
 	if d.problem != "" {return}
 	d.h, d.problem = terrain.load_heightmap(d.source.path, d.source.entry)
 	if d.problem != "" {return}
-	d.img, d.problem = terrain.load_imagery(d.source.path, d.source.entry, d.h.size)
+	d.img, d.problem = terrain.load_imagery(d.source.path, d.source.entry, d.h.size, &d.window)
 	if d.problem != "" {
 		d.img = terrain.relief_image(d.h.samples, d.h.side, d.h.size)
 		d.problem = ""
@@ -47,6 +48,7 @@ join_island :: proc() {
 
 free_island_job :: proc() {
 	join_island()
+	terrain.destroy_window(&island_job.window)
 	delete(island_job.img.pixels)
 	delete(island_job.h.samples)
 	terrain.destroy_source(&island_job.source)
@@ -65,10 +67,12 @@ switch_scenery :: proc(source: terrain.World_Source) {
 }
 
 clear_island :: proc() {
+	leave_underwater()
 	free_island_job()
 	if island_cache.name == "" {return}
 	reset_sculpt()
 	if island_cache.atlas != nil {sdl.DestroyTexture(island_cache.atlas); switch_scenery({})}
+	terrain.destroy_window(&island_cache.window)
 	delete(island_cache.heights)
 	delete(island_cache.name)
 	island_cache = {}
@@ -109,9 +113,17 @@ finish_island :: proc(v: ^Preview, r: ^sdl.Renderer) {
 	}
 	switch_scenery(d.source)
 	d.source = {}
+	island_cache.window = d.window
+	d.window = {}
 	island_cache.atlas = atlas
 	island_cache.grid = {d.h.side, d.h.size, d.h.size / f64(d.h.side)}
 	island_cache.heights = d.h.samples
+	if d.shaded {
+		// Reproject relief through the depth buffer to avoid nearest-neighbour blocks.
+		scenery.patch.image = d.img
+		scenery.patch.metres = d.h.size / f64(d.img.width)
+		d.img = {}
+	}
 	d.h.samples = nil
 	scenery.ready = false
 	scenery.base.valid = false

@@ -38,8 +38,12 @@ paint_ground :: proc(
 	focal, sine, cosine: f32,
 	first := 0,
 	end := -1,
+	metres: f32 = 1,
 ) {
-	if img.width < 2 || img.height < 2 || len(img.pixels) != 4 * img.width * img.height {return}
+	if !(metres > 0) ||
+	   img.width < 2 ||
+	   img.height < 2 ||
+	   len(img.pixels) != 4 * img.width * img.height {return}
 	limit := f.height if end < 0 else min(end, f.height)
 	for y in max(0, first) ..< limit {
 		down := (f32(y) + 0.5 - f32(f.height) * 0.5) / focal
@@ -48,7 +52,7 @@ paint_ground :: proc(
 			idx := y * f.width + x
 			if f.depth[idx] <= 0 {continue}
 			horizontal := (f32(x) + 0.5 - f32(f.width) * 0.5) / focal
-			coord := eye - origin + (base + right * horizontal) / f.depth[idx]
+			coord := (eye - origin + (base + right * horizontal) / f.depth[idx]) / metres
 			u, v := coord.x - 0.5, f32(img.height) - coord.y - 0.5
 			if u < 0 || v < 0 || u >= f32(img.width - 1) || v >= f32(img.height - 1) {continue}
 			offset := 4 * (int(v) * img.width + int(u))

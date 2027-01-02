@@ -122,6 +122,7 @@ grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
 
 draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	prepare_island(view, r)
+	if scenery.find_site && scenery.worker == nil {next_submerged(view)}
 	desk.w = w; desk.h = h; desk.count = 0
 	frame := layout()
 	if desk.previewing {
@@ -154,7 +155,7 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 	scale := map_scale(m, a.w, a.h)
 	sdl.SetRenderClipRect(r, &sdl.Rect{i32(a.x), i32(a.y), i32(a.w), i32(a.h)})
 	ground(r, island_map(view), a, m.center, scale, desk.satellite)
-	if desk.satellite && altis(view) {detail_map(r, a, m.center, scale)}
+	if desk.satellite && island_map(view).atlas != nil {detail_map(r, a, m.center, scale)}
 	spacing := grid(r, m, a, scale)
 	for p, i in m.points {
 		x, y := project(p, m.center, scale, a.w, a.h)

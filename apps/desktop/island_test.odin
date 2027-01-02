@@ -45,6 +45,16 @@ stratis_map :: proc(t: ^testing.T) {
 		testing.expect(t, readable && seabed < 0)
 		level, valid := map_elevation(&v, edge, edge)
 		testing.expect(t, valid && level == 0)
+		before := map_dirty(v.scene)
+		view_command(&v, .Underwater)
+		below, submerged := map_elevation(&v, edge, edge)
+		testing.expect(t, submerged && below == seabed)
+		view_command(&v, .Underwater)
+		view_command(&v, .Grass)
+		view_command(&v, .Grass)
+		testing.expect(t, !underwater_view && map_dirty(v.scene) == before)
+		desk.mode = .Map_View
+		desk.camera = {}
 	}
 	_, outside := map_elevation(&v, 8193, 0)
 	testing.expect(t, !outside)

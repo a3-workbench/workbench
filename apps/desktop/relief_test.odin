@@ -52,3 +52,20 @@ relief_rotated_water :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, errors, 0)
 }
+
+@(test)
+room_height_camera :: proc(t: ^testing.T) {
+	heights := make([]f32, Relief_Cells * Relief_Cells)
+	defer delete(heights)
+	a := Region{0, 0, 800, 600}
+	orbit := Orbit {
+		center   = {600, 700},
+		distance = 6,
+		yaw      = 0.6,
+		pitch    = 0.08,
+	}
+	c, ok := relief_camera(a, heights, orbit.center, orbit.distance, orbit.yaw, orbit.pitch)
+	testing.expect(t, ok && abs(c.altitude - 1.65) < 0.001)
+	hit, valid := terrain_hit(a, heights, orbit, 400, 300)
+	testing.expect(t, valid && abs(hit.x - 600) < 0.01 && abs(hit.z - 700) < 0.01)
+}

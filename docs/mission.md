@@ -82,13 +82,22 @@ Choose your Arma 3 folder in setup, or set `A3WB_ADDONS` to its Addons directory
 
 For a separate mod library, set `A3WB_WORLDS` to a Workshop root, mod folder, Addons directory or a matching PBO or WRP. This location is searched first. You can also drop the terrain PBO, loose WRP or mod folder on an open non-Altis mission. Use the exact PBO when you have multiple versions. To load models and textures from other packs, set `A3WB_MODS` to a semicolon-separated list of their mod or Addons folders. The Flatpak needs permission to read those locations.
 
-The editor reads square OPRW 24 and 25 worlds and raw 8WVR elevations up to 8192 samples per side. The map, minimap, 3D terrain, object placement and brush share the world dimensions. Over water, placement uses sea level and the inspector reports seabed elevation.
+The editor reads square OPRW 24 and 25 worlds and raw 8WVR elevations up to 8192 samples per side. The map, minimap, 3D terrain, object placement and brush share the world dimensions. By default, placement over water uses sea level and the inspector reports seabed elevation.
 
-- Complete, aligned satellite layers provide the map texture. Other worlds use shaded relief from their elevations.
+- With complete satellite layers, zooming in loads higher resolution tiles around the camera. Other worlds use shaded relief from their elevations.
+- At close range, buildings can show interior surfaces from the most detailed visual mesh. Separate furniture models and door animations may be missing. Tree detail decreases with distance to keep nearby buildings and distant vegetation visible.
 - Missing models, unsupported object records or absent dependency packs can leave scenery incomplete. Loose WRPs provide terrain without static scenery.
 - If the terrain is unavailable, the coordinate grid remains usable. Workbench checks the checksum on CPRS-compressed WRP entries and limits both stored and decoded sizes to 256 MiB. Protected archives and other world formats are unsupported.
 
 ### Camera and scenery
+
+Use **View / Underwater view** to inspect the seabed. Zoom in to descend. Placement follows the seabed in this mode. Toggle it off to return to the water surface. The sediment texture is an approximation.
+
+Use **View / Toggle nearby grass** to hide or show installed grass models. Workbench reads the terrain surface and clutter definitions to choose models, spacing and scale. Exact positions can differ from the game. No grass is drawn when the surface or model cannot be resolved.
+
+Choose **View / Next submerged structure** to visit wrecks, piers and other structures recorded in the world. The command searches for model origins more than two metres below sea level and visits wrecks first.
+
+Zoom in to inspect buildings. At short distances, orbit down to bring the camera to eye level. Right-drag to move through walls. The preview has no collision detection.
 
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a

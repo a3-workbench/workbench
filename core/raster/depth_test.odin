@@ -51,3 +51,14 @@ cutout :: proc(t: ^testing.T) {
 	testing.expect(t, f.ids[18] == 2 && f.pixels[18].g == 89)
 	testing.expect(t, f.ids[25] == 0 && f.depth[25] == 0)
 }
+
+@(test)
+clutter_picking :: proc(t: ^testing.T) {
+	f: Frame
+	defer destroy(&f)
+	testing.expect(t, begin(&f, 32, 32))
+	f.ids[0] = 42
+	budget := f.remaining
+	triangle(&f, {0, 0, 0.2}, {24, 0, 0.2}, {0, 24, 0.2}, Clutter_ID, {12, 89, 45, 255})
+	testing.expect(t, f.ids[0] == 42 && f.depth[0] > 0 && f.remaining < budget)
+}

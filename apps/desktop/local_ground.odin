@@ -7,6 +7,7 @@ import "../../core/terrain"
 import sdl "vendor:sdl3"
 
 Patch :: struct {
+	metres:  f64,
 	source:  terrain.Detail,
 	image:   paa.Image,
 	origin:  [2]f64,
@@ -23,6 +24,8 @@ release_patch :: proc(p: ^Patch) {
 }
 
 prepare_patch :: proc(p: ^Patch, root: string, center: [2]f64) -> bool {
+	if secondary_active() {return island_patch(p, center)}
+	p.metres = 1
 	if root == "" || len(desk.heights) != Relief_Cells * Relief_Cells {return false}
 	for axis in center {if !(axis >= 0 && axis <= Relief_Size) {return false}}
 	key := [2]int{int(center.x / terrain.CELL + 0.5), int(center.y / terrain.CELL + 0.5)}
@@ -36,30 +39,33 @@ prepare_patch :: proc(p: ^Patch, root: string, center: [2]f64) -> bool {
 	return true
 }
 
-tone_patch :: proc(img: paa.Image, origin: [2]f64, heights: []f32) {
+tone_patch :: proc(
+	img: paa.Image,
+	origin: [2]f64,
+	heights: []f32,
+	grid := altis_grid,
+	metres := 1.0,
+) {
+	if grid.side < 2 ||
+	   len(heights) != grid.side * grid.side ||
+	   grid.step <= 0 ||
+	   metres <= 0 {return}
+	last := f64(grid.side - 1)
+	footprint := f32(metres / grid.step)
 	table: [256]u8
 	for &tone, i in table {tone = u8(min(255, f64(i) * 1.24 + 7))}
 	for y in 0 ..< img.height {
-		v := clamp((origin.y + f64(img.height - y) - 0.5) / 7.5, 0, 4095)
-		row := min(4094, int(v))
+		v := clamp((origin.y + (f64(img.height - y) - 0.5) * metres) / grid.step, 0, last)
+		row := min(grid.side - 2, int(v))
 		fy := f32(v - f64(row))
 		for x in 0 ..< img.width {
 			index := 4 * (y * img.width + x)
-			u := clamp((origin.x + f64(x) + 0.5) / 7.5, 0, 4095)
-			col := min(4094, int(u))
+			u := clamp((origin.x + (f64(x) + 0.5) * metres) / grid.step, 0, last)
+			col := min(grid.side - 2, int(u))
 			fx := f32(u - f64(col))
-			at := row * 4096 + col
-			lower := heights[at] * (1 - fx) + heights[at + 1] * fx
-			upper := heights[at + 4096] * (1 - fx) + heights[at + 4097] * fx
-			h := lower * (1 - fy) + upper * fy
-			if h < 0 {
-				depth := int(min(-h * 2, 80))
-				img.pixels[index] = u8(53 - depth / 3)
-				img.pixels[index + 1] = u8(127 - depth)
-				img.pixels[index + 2] = u8(141 - depth)
-			} else {
-				for k in 0 ..< 3 {img.pixels[index + k] = table[img.pixels[index + k]]}
-			}
+			pixel := img.pixels[index:index + 4]
+			for k in 0 ..< 3 {pixel[k] = table[pixel[k]]}
+			terrain.water_pixel(pixel, heights, grid.side, col, row, fx, fy, footprint)
 		}
 	}
 }
@@ -80,9 +86,9 @@ detail_map :: proc(r: ^sdl.Renderer, a: Region, center: [2]f64, scale: f64) {
 	sdl.SetTextureScaleMode(p.texture, .NEAREST if desk.prefs.filter == 1 else .LINEAR)
 	origin := [2]f64 {
 		f64(a.x + a.w / 2) + (p.origin.x - center.x) * scale,
-		f64(a.y + a.h / 2) + (center.y - p.origin.y - f64(size)) * scale,
+		f64(a.y + a.h / 2) + (center.y - p.origin.y - f64(size) * p.metres) * scale,
 	}
-	src, dest, ok := map_crop(a, origin, f64(size), scale)
+	src, dest, ok := map_crop(a, origin, f64(size), scale * p.metres)
 	if ok {sdl.RenderTexture(r, p.texture, &src, &dest)}
 }
 
@@ -106,5 +112,20 @@ paint_rows :: proc(s: ^Scenery, c: ^Relief_Camera, first, end: int) {
 		f32(c.cosine),
 		first,
 		end,
+		f32(p.metres),
 	)
+}
+
+island_patch :: proc(p: ^Patch, center: [2]f64) -> bool {
+	w := &island_cache.window
+	key, side, origin := terrain.window_bounds(w, center)
+	if side == 0 {return w.metres == 0 && p.image.width > 0}
+	if p.loaded && p.key == key {return p.image.width > 0}
+	release_patch(p)
+	p.loaded, p.key, p.origin, p.metres = true, key, origin, w.metres
+	img, ok := terrain.window_image(w, key, side)
+	if !ok {return false}
+	p.image = img
+	tone_patch(img, origin, island_cache.heights, island_cache.grid, p.metres)
+	return true
 }
