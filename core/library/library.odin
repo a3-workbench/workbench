@@ -88,7 +88,35 @@ archive_prefix :: proc(path: string) -> string {
 
 open :: proc(addons: string) -> Index {
 	idx: Index
-	if addons == "" {return idx}
+	mount_folder(&idx, addons, true)
+	return idx
+}
+
+// Caller supplies the host archive found by terrain discovery. Virtual names
+// inside a WRP, PBO or model never participate in directory selection.
+mount_world :: proc(idx: ^Index, path: string) {
+	if !strings.equal_fold(os.ext(path), ".pbo") || !os.is_file(path) {return}
+	mount_folder(idx, os.dir(path), false)
+}
+
+// Explicit dependency folders are host settings, never read from a WRP.
+mount_dependencies :: proc(idx: ^Index, folders: string) {
+	if len(folders) == 0 || len(folders) > 32768 {return}
+	paths := strings.split_n(folders, ";", 33)
+	defer delete(paths)
+	for path in paths[:min(32, len(paths))] {
+		if !os.is_dir(path) {continue}
+		if strings.equal_fold(os.base(path), "addons") {mount_folder(idx, path, false); continue}
+		for suffix in ([]string{"addons", "Addons"}) {
+			dir := fmt.tprintf("%s/%s", path, suffix)
+			if os.is_dir(dir) {mount_folder(idx, dir, false); break}
+		}
+	}
+}
+
+@(private)
+mount_folder :: proc(idx: ^Index, addons: string, base_only: bool) {
+	if addons == "" {return}
 	files, _ := os.read_directory_by_path(addons, 8192, context.allocator)
 	defer os.file_info_slice_delete(files, context.allocator)
 	for file in files {
@@ -99,7 +127,9 @@ open :: proc(addons: string) -> Index {
 		   !strings.equal_fold(name[len(name) - 4:], ".pbo") {continue}
 		path := fmt.aprintf("%s/%s", addons, name)
 		prefix := archive_prefix(path)
-		if !(prefix == "a3" || strings.has_prefix(prefix, "a3/")) || prefix in idx.prefixes {
+		if prefix == "" ||
+		   (base_only && !(prefix == "a3" || strings.has_prefix(prefix, "a3/"))) ||
+		   prefix in idx.prefixes {
 			delete(prefix)
 			delete(path)
 			continue
@@ -107,14 +137,13 @@ open :: proc(addons: string) -> Index {
 		idx.prefixes[prefix] = len(idx.archives)
 		append(&idx.archives, Archive{path = path, size = file.size})
 	}
-	return idx
 }
 
 load_directory :: proc(idx: ^Index, prefix: string, i: int) {
 	a := &idx.archives[i]
 	a.loaded = true
 	if len(idx.models) >= Max_Models && len(idx.textures) >= Max_Textures {return}
-	table, problem := pbo.open(a.path)
+	table, problem := pbo.open_terrain(a.path)
 	if problem != "" {return}
 	defer pbo.destroy(&table)
 	for entry in table.entries {
@@ -150,7 +179,7 @@ load_directory :: proc(idx: ^Index, prefix: string, i: int) {
 open_record :: proc(idx: ^Index, path, suffix: string) -> (^os.File, Record) {
 	key := canonical(path)
 	defer delete(key)
-	if !strings.has_prefix(key, "a3/") || !strings.has_suffix(key, suffix) {return nil, {}}
+	if key == "" || !strings.has_suffix(key, suffix) {return nil, {}}
 	prefix := key
 	for {
 		slash := strings.last_index_byte(prefix, '/')

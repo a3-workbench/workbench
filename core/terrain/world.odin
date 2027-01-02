@@ -74,7 +74,7 @@ world_names :: proc(w: ^World, data: ^[]u8) -> string {
 		if _, ok := take_world_name(data); !ok {return "invalid material entry"}
 	}
 	count := world_word(data)
-	if count < 1 || count > 65536 {return "invalid model count"}
+	if count < 0 || count > 65536 {return "invalid model count"}
 	w.models = make([]string, count)
 	for &model in w.models {
 		name, ok := take_world_name(data)
@@ -97,7 +97,9 @@ world_names :: proc(w: ^World, data: ^[]u8) -> string {
 world_instances :: proc(w: ^World, data: []u8) -> string {
 	if len(data) % 60 != 0 || len(data) / 60 > 3000000 {return "invalid object table length"}
 	w.objects = make([]Instance, len(data) / 60)
-	for &obj, i in w.objects {
+	accepted := 0
+	rows: for i in 0 ..< len(w.objects) {
+		obj := &w.objects[accepted]
 		// Each 60-byte record ends with four bytes of shape flags.
 		row := data[i * 60:][:60]
 		when ODIN_ENDIAN != .Little {#panic("OPRW transforms require little-endian targets")}
@@ -112,26 +114,37 @@ world_instances :: proc(w: ^World, data: []u8) -> string {
 		peak: f32
 		for axis, j in record.transform {
 			for v in axis {
-				if !(abs(v) < 1e7) {return "invalid world transform"}
+				if !(abs(v) < 1e7) {
+					// Reject the whole placement, never expose a non-finite matrix to culling.
+					continue rows
+				}
 				if j < 3 {peak = max(peak, abs(v))}
 			}
 		}
+		accepted += 1
 		if peak < 1e-20 {continue}
 		obj.scale = peak / 32767
 		for axis, j in record.transform[:3] {
 			for v, k in axis {obj.basis[j][k] = i16(math.round(v / obj.scale))}
 		}
 	}
+	if accepted < len(w.objects) {
+		if accepted == 0 {return "invalid world transform"}
+		kept := make([]Instance, accepted)
+		copy(kept, w.objects[:accepted])
+		delete(w.objects)
+		w.objects = kept
+	}
 	return ""
 }
 
 @(private)
 world_parse :: proc(w: ^World, data: []u8) -> string {
-	rest := height_stream(data)
-	if len(rest) == 0 {return "invalid OPRW 25 terrain"}
-	scratch := make([]u8, HEIGHT_COUNT * 4)
+	rest, side, materials := world_stream(data)
+	if len(rest) == 0 {return "invalid OPRW terrain"}
+	scratch := make([]u8, max(side * side * 4, materials * materials))
 	defer delete(scratch)
-	elevation := paa.unpack_stream(rest, scratch)
+	elevation := paa.unpack_stream(rest, scratch[:side * side * 4])
 	if elevation == 0 {return "invalid elevation block"}
 	rest = rest[elevation:]
 	if err := world_names(w, &rest); err != "" {return err}
@@ -140,7 +153,7 @@ world_parse :: proc(w: ^World, data: []u8) -> string {
 	if size < 0 || !skip_tree(&rest) {return "invalid map tree"}
 	info := world_word(&rest)
 	if info < 0 || size + info > len(rest) {return "invalid map info size"}
-	for length in ([2]int{1024 * 1024, HEIGHT_COUNT}) {
+	for length in ([2]int{materials * materials, side * side}) {
 		n := paa.unpack_stream(rest, scratch[:length])
 		if n == 0 {return "invalid world grid"}
 		rest = rest[n:]
@@ -154,25 +167,29 @@ world_parse :: proc(w: ^World, data: []u8) -> string {
 // Read the installed Altis archive only. The returned world owns the model
 // paths and instances, independent of the temporary WRP data.
 load_objects :: proc(addons: string) -> (World, string) {
-	path := fmt.tprintf("%s/map_altis.pbo", addons)
-	index, err := pbo.open(path)
+	return source_objects(fmt.tprintf("%s/map_altis.pbo", addons), "Altis.wrp")
+}
+
+source_objects :: proc(path, world: string) -> (World, string) {
+	if world == "" {return {}, "loose terrain does not provide a scenery archive"}
+	index, err := pbo.open_terrain(path)
 	if err != "" {return {}, err}
 	defer pbo.destroy(&index)
 	file, open_err := os.open(path)
-	if open_err != nil {return {}, "cannot open map_altis.pbo"}
+	if open_err != nil {return {}, "cannot open terrain archive"}
 	defer os.close(file)
 	for entry in index.entries {
-		if entry.name != "Altis.wrp" {continue}
+		if !strings.equal_fold(entry.name, world) {continue}
 		if entry.compressed ||
 		   entry.stored_size < 32 ||
-		   entry.stored_size > 256 << 20 {return {}, "unsupported Altis WRP record"}
+		   entry.stored_size > 256 << 20 {return {}, "unsupported WRP record"}
 		data := make([]u8, int(entry.stored_size))
 		defer delete(data)
 		n, read_err := os.read_full_at(file, data, entry.offset)
-		if read_err != nil || n != len(data) {return {}, "cannot read Altis WRP"}
+		if read_err != nil || n != len(data) {return {}, "cannot read WRP"}
 		w: World
 		if reason := world_parse(&w, data); reason != "" {destroy_world(&w); return {}, reason}
 		return w, ""
 	}
-	return {}, "Altis.wrp not found"
+	return {}, "WRP not found"
 }
