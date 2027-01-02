@@ -57,3 +57,12 @@ surface_installed :: proc(t: ^testing.T) {
 		testing.expect(t, count > 20, expected[i])
 	}
 }
+
+@(test)
+surface_alpha_conventions :: proc(t: ^testing.T) {
+	pixels := [8]u8{0, 0, 0, 128, 255, 0, 0, 255}
+	normalise_surface_alpha({2, 1, pixels[:]})
+	testing.expect(t, pixels == [8]u8{0, 0, 0, 255, 255, 0, 0, 0})
+	normalise_surface_alpha({2, 1, pixels[:]})
+	testing.expect(t, pixels[3] == 255 && pixels[7] == 0)
+}

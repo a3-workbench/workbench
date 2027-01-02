@@ -14,7 +14,7 @@ Select your game folder before searching for classes. Try `CfgVehicles mrap` to 
 
 Map icons use the local game archives for supported units, vehicles, markers, flags, triggers and waypoints. Unsupported types keep a fallback symbol. No textures are downloaded.
 
-The console holds the last 512 messages in memory. Build output remains in the project window. The tray menu can raise or quit Workbench on desktops that support it.
+The console holds the last 512 messages in memory. Choose **Log to file** in the console to save the buffered editor messages and record new ones in a numbered file under the preferences folder in `logs/`. Imported RPT lines are excluded. Logging stops at 16 MiB, when you choose **Stop log**, or when the application closes. Review files for private paths before sharing. Build output remains in the project window. The tray menu can raise or quit Workbench on desktops that support it.
 
 ## Animation sequencer
 

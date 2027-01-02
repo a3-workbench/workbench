@@ -106,9 +106,12 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 	case .MOUSE_MOTION:
 		desk.x = int(e.motion.x); desk.y = int(e.motion.y)
 		if desk.action == .Overview {jump_overview(v); return}
-		if desk.action == .Resize_Left {desk.left = clamp(desk.x, 190, 400); return}
-		if desk.action == .Resize_Right {desk.right = clamp(desk.w - desk.x, 250, 440); return}
+		if desk.action == .Drag_Entities || desk.action == .Drag_Inspector {return}
+		edge := desk.w - desk.x if desk.docks.swapped else desk.x
+		if desk.action == .Resize_Left {desk.left = clamp(edge, 190, 400); return}
+		if desk.action == .Resize_Right {desk.right = clamp(desk.w - edge, 250, 440); return}
 	case .MOUSE_BUTTON_UP, .WINDOW_FOCUS_LOST:
+		if e.type == .MOUSE_BUTTON_UP {dock_move()}
 		desk.action = .None
 	case .MOUSE_BUTTON_DOWN:
 		if v.scene.dragging {return}
@@ -136,7 +139,7 @@ desk_event :: proc(v: ^Preview, r: ^sdl.Renderer, e: ^sdl.Event) {
 			return
 		}
 		desk.x = int(e.wheel.mouse_x); desk.y = int(e.wheel.mouse_y)
-		if desk.x < a.x &&
+		if inside(dock_area(&desk, .Entities)) &&
 		   desk.typing != .Palette {desk.scroll = max(0, desk.scroll - int(e.wheel.y * 3)); return}
 	}
 	if desk.settings || environment_open {return}
@@ -181,6 +184,7 @@ open_document :: proc(v: ^Preview, r: ^sdl.Renderer, path: string) {
 		return
 	}
 	if len(path) >= 9 && path[len(path) - 9:] == ".a3dialog" {
+		close_docks()
 		sdl.SetRenderScale(r, 1, 1)
 		run_dialog(desk.window, r, path, false)
 		sdl.SetRenderLogicalPresentation(r, 0, 0, .DISABLED)

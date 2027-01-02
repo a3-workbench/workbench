@@ -51,3 +51,10 @@ mod_selector_titles :: proc(t: ^testing.T) {
 	testing.expect_value(t, mod_title("name = call loadFile \"private\";"), "")
 	testing.expect_value(t, mod_title("name = \"missing quote;"), "")
 }
+
+@(test)
+mod_logo_local_name :: proc(t: ^testing.T) {
+	testing.expect(t, mod_logo_name(`logo = "vehicle.PAA";`) == "vehicle.PAA")
+	testing.expect(t, mod_logo_name(`picture = "../x.png";`) == "")
+	testing.expect(t, mod_logo_name(`logo = "C:\foreign.paa";`) == "")
+}

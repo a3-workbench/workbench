@@ -21,7 +21,13 @@ OUT(3) vec4 lightSpace;
 OUT(4) vec4 view;
 OUT(5) vec3 world;
 OUT(6) vec3 atmosphere;
+OUT(7) vec4 solar;
+OUT(8) vec4 weather;
+OUT(9) vec3 aperture;
 void main() {
+    solar = u[6].w > 0.0 ? u[5] : vec4(-0.52,0.76,0.39,0.0);
+    weather = u[6];
+
     mat3 basis = mat3(right, up, forward);
     atmosphere = u[4].xyz;
     world = origin + basis * position;
@@ -37,14 +43,16 @@ void main() {
     float z = q * u[1].w - p.y * u[1].z;
     vec2 screen = vec2(dot(p.xz, u[1].yx * vec2(1,-1)), p.y*u[1].w + q*u[1].z);
     gl_Position = vec4(screen*u[2].xy, (z-1.0)*1.00001, z);
-    vec2 plane = world.xz + world.y * vec2(0.52,-0.39)/0.76;
+    aperture = vec3(screen*u[4].w-u[7].yz*z, u[7].w*z);
+    vec2 plane = world.xz - world.y*solar.xz/max(solar.y,0.24);
     vec2 st = (plane-u[3].xy)*u[3].z;
     lightSpace = vec4(st, 0.5-(world.y-u[3].w)/4096.0, u[2].z);
     view = vec4(z, u[7].x, u[0].w, u[2].w);
     if (u[7].x > 0.0) gl_Position = vec4(st*2.0-1.0,lightSpace.z,1);
-if (color.a == 0.0) {
+    if (color.a == 0.0) {
         vec2 ray = position.xy / u[2].xy;
-        world = vec3(ray.x, ray.y*u[1].w-u[1].z, u[1].w+ray.y*u[1].z);
+        float horizon = u[1].w+ray.y*u[1].z;
+        world = vec3(ray.x*u[1].y+horizon*u[1].x, ray.y*u[1].w-u[1].z, horizon*u[1].y-ray.x*u[1].x);
         gl_Position = vec4(position.xy, 0.999999, 1.0);
     }
 #ifdef VULKAN

@@ -16,6 +16,7 @@ import "core:thread"
 import sdl "vendor:sdl3"
 
 Terrain_Data :: struct {
+	carrier:       Carrier,
 	roads:         Road_Layer,
 	skyline:       terrain.Spatial,
 	mods:          string,
@@ -93,10 +94,12 @@ read_scenery :: proc(d: ^Terrain_Data) {
 	d.index = terrain.build_index(d.world.objects)
 	d.skyline = skyline_index(&d.world)
 	d.archive = library.open(d.path)
+	library.mount_expansions(&d.archive, d.path)
 	library.mount_world(&d.archive, d.source.path)
 	base := len(d.archive.archives)
 	library.mount_dependencies(&d.archive, d.mods)
 	library.load_classes(&d.archive, base)
+	d.carrier = load_carrier(&d.archive)
 	load_road_layer(d)
 }
 
@@ -247,6 +250,7 @@ decode_shape :: proc(
 		m, valid = odol.parse(data, &shape.materials, compact)
 		if valid && odol.head_proxy(data) {
 			shape.body = true
+			relax_uniform(&m)
 			for face in m.faces {for i in face {shape.foot = min(shape.foot, m.vertices[i].y)}}
 		}
 	} else {
@@ -261,7 +265,7 @@ decode_shape :: proc(
 	shape.color = shape_color(path)
 
 	shape.bytes = bytes
-	for p in m.vertices {
+	for p in shape.geometry.vertices {
 		shape.radius = max(shape.radius, p.x * p.x + p.y * p.y + p.z * p.z)
 	}
 	shape.radius = math.sqrt(shape.radius)

@@ -127,7 +127,8 @@ mod_selector_panel :: proc(r: ^sdl.Renderer, x, y, w: int) {
 		if hover || item.enabled {dialog_rect(r, x, top, w, 34, Raised if hover else Chosen)}
 		dialog_rect(r, x + 8, top + 9, 16, 16, Accent if item.enabled else Dim, true)
 		if item.enabled {icon(r, x + 8, top + 9, .Check, Accent)}
-		ui_text(r, x + 36, top + 8, item.title, Ink, false, w - 256)
+		draw_mod_icon(r, row, i, x + 34, top + 4)
+		ui_text(r, x + 70, top + 8, item.title, Ink, false, w - 290)
 		ui_text(
 			r,
 			x + w - 209,

@@ -51,6 +51,7 @@ add_message :: proc(level: Level, message: string, report: bool) {
 	delete(line.message)
 	line^ = {level, strings.clone(message[:min(2048, len(message))]), sdl.GetTicks(), report}
 	console.total += 1
+	record_log(line^)
 	if console.focus <= console.total - len(console.lines) {console.focus = 0}
 	if !report {console.scroll = 0} else if console.scroll > 0 && (console.filter == 0 || console.filter == int(level) + 1) {
 		console.scroll = min(len(console.lines) - 1, console.scroll + 1)
@@ -113,6 +114,8 @@ draw_console :: proc(r: ^sdl.Renderer) {
 		if i == console.filter {dialog_rect(r, x, top + 5, 74, 30, Chosen)}
 		ui_text(r, x + 10, top + 11, label, Ink)
 	}
+	if desk.w >=
+	   732 {ui_text(r, desk.w - 302, top + 12, "Stop log" if session_log.file != nil else "Log to file", Accent)}
 	ui_text(r, desk.w - 183, top + 12, "Copy", Accent)
 	ui_text(r, desk.w - 111, top + 12, "Clear", Soft)
 	icon(r, desk.w - 34, top + 12, .Cross, Soft)
@@ -158,6 +161,8 @@ console_event :: proc(r: ^sdl.Renderer, e: ^sdl.Event) -> bool {
 			clear_messages(); console.visible = true
 		case x >= desk.w - 192:
 			copy_console(console.focus > 0)
+		case desk.w >= 732 && x >= desk.w - 313:
+			toggle_log()
 		case x >= 106 && x < 414:
 			console.filter = (x - 106) / 77; console.scroll = 0; console.focus = 0
 		}

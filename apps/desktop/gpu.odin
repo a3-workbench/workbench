@@ -36,6 +36,8 @@ gpu_sky := [3]GPU_Vertex{{pos = {-1, -1, 0}}, {pos = {3, -1, 0}}, {pos = {-1, 3,
 gpu_horizon: [1]GPU_Instance
 
 GPU_Scene :: struct {
+	light:          Daylight,
+	lens:           Placement_Lens,
 	active, failed: bool,
 	pending:        bool,
 	ground:         GPU_Ground,
@@ -86,18 +88,25 @@ gpu_frame :: proc(s: ^Scenery, c: ^Relief_Camera) -> GPU_Frame {
 	haze := [3]f32{0.00032, 0.00075, 0}
 	f.samples = samples[desk.prefs.aa]
 	f.shadow = maps[desk.prefs.shadows]
-	if c.radius > 650 {f.shadow = 0}
+	light := s.gpu.light
+	if c.radius > 1200 || light.sun.y <= 0.015 {f.shadow = 0}
+	f.uniforms[5] = {light.sun.x, light.sun.y, light.sun.z, light.cover}
+	f.uniforms[6] = {light.fog, light.rain, light.drift, 1}
+	f.uniforms[7] = s.gpu.lens.uniform
+
 	f.uniforms[0] = {f32(c.eye.x), f32(c.altitude), f32(c.eye.y), 1 if underwater_view else 0}
 	f.uniforms[1] = {f32(c.forward.x), f32(c.forward.y), f32(c.sine), f32(c.cosine)}
 	f.uniforms[2] = {f32(c.focal / c.half_w), f32(c.focal / c.half_h), 0, 0}
 	f.uniforms[4].x = haze[desk.prefs.haze]
 	f.uniforms[4].y = f32(f.samples)
+	f.uniforms[4].w = f32(c.focal)
 	f.uniforms[4].z = s.camera.ceiling
+	if s.gpu.lens.id != 0 {f.uniforms[4].z = s.gpu.lens.ceiling}
 	if f.shadow > 0 {
 		center := s.camera.center
 		h, _ := relief_sample(active_heights(), center, c.grid)
-		plane := sun_plane({f32(center.x), f32(h), f32(center.y)})
-		span := clamp(f32(c.radius) * 2, 70, 760)
+		plane := light_plane(light.sun, center, h)
+		span := clamp(f32(c.radius) * 2.4, 62, 1400)
 		texel := span / f32(f.shadow)
 		for &p in plane {p = math.floor(p / texel) * texel - span / 2}
 		f.uniforms[2].z = 1 / f32(f.shadow)

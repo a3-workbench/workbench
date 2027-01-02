@@ -54,6 +54,7 @@ gpu_profile :: proc(t: ^testing.T) {
 	gpu_orbit(t, &v, r, a)
 	gpu_move(t, &v, r, a)
 	gpu_check_interior(t, &v, r, a)
+	gpu_check_daylight(t, &v, r, a)
 	gpu_check_skyline(t, &v, r, a)
 	gpu_check_actors(t, &v, r, a)
 	testing.expect(t, scenery.gpu.active && scenery.drawn > 0)
@@ -176,4 +177,5 @@ gpu_check_interior :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Regi
 	testing.expect(t, found, "Expected an accessible floor under the cut plane")
 	toggle_section(v, a)
 	testing.expect(t, desk.camera.section == 0)
+	gpu_check_lens(t, v, r, a, u32(best) + 1)
 }

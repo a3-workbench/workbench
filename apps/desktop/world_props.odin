@@ -45,14 +45,16 @@ update_placements :: proc(s: ^Scenery, m: ^Mission_Map) {
 			{f32(pos.x), f32(pos.y), f32(pos.z)},
 			{f32(a.x), f32(a.y), f32(a.z)},
 		}
-		if n >= len(s.placements) {
-			append(&s.placements, item)
-			s.ready = false
-		} else if s.placements[n] != item {
-			s.placements[n] = item
-			s.ready = false
-		}
-		n += 1
+		ship := &s.data.carrier
+		if ship.enabled && slot == ship.anchor {
+			pose := placement_pose(item)
+			for offset, j in ship.offsets {
+				item.slot = ship.slots[j]
+				item.position =
+					pose[3] + pose[0] * offset.x + pose[1] * offset.y + pose[2] * offset.z
+				record_placement(s, item, &n)
+			}
+		} else {record_placement(s, item, &n)}
 	}
 	if n < len(s.placements) {resize(&s.placements, n); s.ready = false}
 }

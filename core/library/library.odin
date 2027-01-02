@@ -214,3 +214,14 @@ read_model :: proc(idx: ^Index, path: string) -> ([]u8, bool) {
 	if read_err != nil || n != model.size {delete(bytes); return nil, false}
 	return bytes, true
 }
+
+// Official expansion PBOs live beside the game's Addons directory.
+// Keep user-selected and Creator DLC content opt-in.
+mount_expansions :: proc(idx: ^Index, addons: string) {
+	if !strings.equal_fold(os.base(addons), "addons") ||
+	   !os.is_file(fmt.tprintf("%s/characters_f.pbo", addons)) {return}
+	for dir in ([?]string{"Jets", "Heli", "Tank", "Expansion", "Enoch", "Mark", "Argo", "Orange", "Kart", "Tacops", "AoW"}) {
+		folder := fmt.tprintf("%s/%s/Addons", os.dir(addons), dir)
+		if os.is_dir(folder) {mount_folder(idx, folder, true)}
+	}
+}

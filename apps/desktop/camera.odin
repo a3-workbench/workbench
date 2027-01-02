@@ -111,6 +111,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	defer sdl.SetRenderClipRect(r, nil)
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1B2F3D)
 	accelerated := !scenery.gpu.failed && gpu_supported(r)
+	if accelerated {prepare_lighting(v, a)}
 	frame, show := scene_begin(&scenery, a, c, accelerated, &v.scene)
 	hardware := accelerated && show && gpu_present(&scenery, r, a)
 	if accelerated && show && !hardware {
@@ -128,7 +129,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 			   r,
 			   a,
 		   ) {ui_text(r, a.x + 15, a.y + 15, "Object rendering failed", Gold)}
-	if desk.previewing {preview_light(r, &v.scene, a); return}
+	if desk.previewing {if !hardware {preview_light(r, &v.scene, a)}; return}
 	for p, i in v.scene.points {
 		x, y, ok := entity_pixel(a, p.position, p.kind == "Object")
 		if !ok {continue}
