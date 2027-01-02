@@ -15,7 +15,9 @@ installed_islands :: proc(t: ^testing.T) {
 	if root == "" {return}
 	names := os.get_env("A3WB_TEST_WORLD_NAMES", context.temp_allocator)
 	if names == "" {names = "Stratis Malden Enoch Tanoa VR"}
-	surface := sdl.CreateSurface(640, 480, .RGBA32)
+	pixels := make([][640]u32, 480)
+	defer delete(pixels)
+	surface := sdl.CreateSurfaceFrom(640, 480, .RGBA32, raw_data(pixels), 640 * 4)
 	if surface == nil {testing.expect(t, false); return}
 	defer sdl.DestroySurface(surface)
 	r := sdl.CreateSoftwareRenderer(surface)
@@ -46,6 +48,8 @@ installed_islands :: proc(t: ^testing.T) {
 		finish_scenery(&scenery)
 		perspective(&v, r, a)
 		testing.expect(t, sdl.RenderPresent(r) && scenery.ready, name)
+		// A water-only view may be uniform. It must still replace the clear color.
+		testing.expect(t, pixels[240][320] & 0xffffff != 0x3d2f1b, name)
 		fmt.eprintln(
 			name,
 			island.size,
