@@ -251,6 +251,8 @@ decode_shape :: proc(
 		if valid && odol.head_proxy(data) {
 			shape.body = true
 			relax_uniform(&m)
+		}
+		if valid && (shape.body || ground_vehicle(path)) {
 			for face in m.faces {for i in face {shape.foot = min(shape.foot, m.vertices[i].y)}}
 		}
 	} else {

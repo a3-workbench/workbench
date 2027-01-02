@@ -128,3 +128,19 @@ unordered_lod_directory :: proc(t: ^testing.T) {
 	put(data[:], 100, 299)
 	testing.expect(t, directory(data[:], 48, 3) == -1)
 }
+
+@(test)
+empty_proxy_slot :: proc(t: ^testing.T) {
+	raw: [48]u8
+	put(raw[:], 0, 1)
+	put(raw[:], 8, 16)
+	put(raw[:], 26, 0x1000c000)
+	put(raw[:], 30, 0xffffffff)
+	faces: [13]u8
+	faces[0] = 3
+	m := Materials {
+		paths = make([]string, 1),
+	}
+	defer destroy_materials(&m)
+	testing.expect(t, sections(&m, faces[:], raw[:], 1) && m.faces[0] == Proxy_Face)
+}

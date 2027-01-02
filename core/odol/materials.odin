@@ -85,8 +85,8 @@ sections :: proc(mat: ^Materials, faces, records: []u8, triangles: int) -> bool 
 		texture := half(records, cursor + 20)
 		if texture >= len(mat.paths) || mat.paths[texture] == "" {texture = -1}
 		// ODOL proxy sections store attachment transforms as invisible triangles.
-		if half(records, cursor + 20) == 0xffff &&
-		   word(records, cursor + 22) & 0x10000000 != 0 {texture = Proxy_Face}
+		// Jets can reference an empty texture slot instead of the 0xffff sentinel.
+		if texture == -1 && word(records, cursor + 22) & 0x10000000 != 0 {texture = Proxy_Face}
 		// Preserve the embedded material number until the material table
 		// is decoded. It has a separate index space from direct textures.
 		material := word(records, cursor + 26)
