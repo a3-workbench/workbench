@@ -117,3 +117,14 @@ proxy_face_removal :: proc(t: ^testing.T) {
 	testing.expect(t, len(m.faces) == 2 && m.faces[0] == [3]int{2, 3, 4})
 	testing.expect(t, len(mat.faces) == 2 && mat.faces[0] == 0 && mat.faces[1] == -1)
 }
+
+@(test)
+unordered_lod_directory :: proc(t: ^testing.T) {
+	data: [512]u8
+	// The second resolution follows the first. A third precedes both.
+	for offset, i in ([6]int{300, 400, 200, 400, 500, 300}) {put(data[:], 80 + i * 4, offset)}
+	testing.expect(t, directory(data[:], 48, 3) == 80)
+	put(data[:], 88, 201)
+	put(data[:], 100, 299)
+	testing.expect(t, directory(data[:], 48, 3) == -1)
+}

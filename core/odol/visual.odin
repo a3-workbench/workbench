@@ -43,7 +43,12 @@ directory :: proc(data: []u8, start, count: int) -> int {
 		   last <= first ||
 		   last > len(data) ||
 		   last - first > Max_LOD {continue}
-		if count > 1 && first != word(data, i + count * 4 + 4) {continue}
+		// Logical LOD order can differ from physical storage order. Reject
+		// overlapping candidates cheaply, then validate the entire partition.
+		if count > 1 {
+			a, b := word(data, i + 4), word(data, i + count * 4 + 4)
+			if a < i + count * 9 || b <= a || b > len(data) || (a < last && b > first) {continue}
+		}
 		budget -= 1
 		if budget < 0 {return -1}
 		lo, hi, total := first, last, 0
@@ -132,8 +137,16 @@ vertex_count :: proc(lod: []u8) -> (n, start: int) {
 
 // Caller owns the mesh. Preserve the model's X/right, Y/up, Z/forward axes,
 // metre scale and original face order. No normalisation for world placement.
-parse :: proc(data: []u8, materials: ^Materials = nil) -> (m: mesh.Mesh, ok: bool) {
-	lod, center, valid := visual(data)
+parse :: proc(
+	data: []u8,
+	materials: ^Materials = nil,
+	compact := false,
+) -> (
+	m: mesh.Mesh,
+	ok: bool,
+) {
+	// Mission objects need the original model origin even for distant LODs.
+	lod, center, valid := visual(data, compact, 1)
 	if !valid {return}
 	return decode(lod, center, materials)
 }
