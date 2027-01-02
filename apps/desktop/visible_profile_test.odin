@@ -94,9 +94,15 @@ visible_sample :: proc(v: ^Preview, r: ^sdl.Renderer, phase: string, mode: int) 
 		start := sdl.GetTicksNS()
 		e: sdl.Event
 		for sdl.PollEvent(&e) {
-			if e.type == .QUIT || e.type == .WINDOW_CLOSE_REQUESTED {return false}
+			if e.type == .QUIT || e.type == .WINDOW_CLOSE_REQUESTED {
+				fmt.eprintln(phase, i, "Window closed")
+				return false
+			}
 		}
-		if sdl.GetWindowFlags(desk.window) & {.HIDDEN, .MINIMIZED} != {} {return false}
+		if sdl.GetWindowFlags(desk.window) & {.HIDDEN, .MINIMIZED} != {} {
+			fmt.eprintln(phase, i, "Window hidden or minimized")
+			return false
+		}
 		switch mode {
 		case 0:
 			desk.camera.yaw = 0.38 + 0.002 * f64(i)
@@ -108,7 +114,7 @@ visible_sample :: proc(v: ^Preview, r: ^sdl.Renderer, phase: string, mode: int) 
 		case 2:
 			desk.camera.center.x = 3965 + 0.8 * f64(i)
 		}
-		if !draw_preview(v, r) {return false}
+		if !draw_preview(v, r) {fmt.eprintln(phase, i, "Editor draw failed"); return false}
 		if scenery.gpu.pending {pending += 1}
 		free_all(context.temp_allocator)
 		elapsed := sdl.GetTicksNS() - start
