@@ -53,12 +53,18 @@ height_header :: proc(header: []u8) -> (grid: Heightmap, start: int, raw: bool) 
 }
 
 @(private)
-read_heightmap :: proc(file: ^os.File, offset, length: i64) -> (Heightmap, string) {
+read_heightmap :: proc(
+	file: ^os.File,
+	offset, length: i64,
+	buffer: []u8 = nil,
+) -> (
+	Heightmap,
+	string,
+) {
 	if length < 24 {return {}, "truncated terrain header"}
 	header: [32]u8
 	used := min(int(length), len(header))
-	n, err := os.read_full_at(file, header[:used], offset)
-	if err != nil || n != used {return {}, "cannot read terrain header"}
+	if !height_read(file, header[:used], offset, buffer) {return {}, "cannot read terrain header"}
 	grid, start, raw := height_header(header[:used])
 	if start ==
 	   0 {return {}, "expected square OPRW 24, 25 or 8WVR terrain up to 8192 samples per side"}
@@ -68,16 +74,29 @@ read_heightmap :: proc(file: ^os.File, offset, length: i64) -> (Heightmap, strin
 	if raw {
 		if remaining < count * 4 {return {}, "truncated 8WVR heights"}
 		grid.samples = make([]f32, count)
-		n, err = os.read_full_at(file, mem.slice_to_bytes(grid.samples), offset + i64(start))
-		if err != nil ||
-		   n != count * 4 {delete(grid.samples); return {}, "cannot read 8WVR heights"}
+		if !height_read(
+			file,
+			mem.slice_to_bytes(grid.samples),
+			offset + i64(start),
+			buffer,
+		) {delete(grid.samples); return {}, "cannot read 8WVR heights"}
 	} else {
 		// Bound reads even when object data occupies most of a large WRP.
 		if remaining < 19 {return {}, "truncated OPRW terrain"}
-		data := make([]u8, min(remaining, max(64 << 20, count * 4)))
-		defer delete(data)
-		n, err = os.read_full_at(file, data, offset + i64(start))
-		if err != nil || n != len(data) {return {}, "cannot read OPRW terrain"}
+		data := buffer
+		if buffer != nil {
+			data = buffer[start:]
+		} else {
+			data = make([]u8, min(remaining, max(64 << 20, count * 4)))
+		}
+		defer if buffer == nil {delete(data)}
+		if buffer == nil &&
+		   !height_read(
+				   file,
+				   data,
+				   offset + i64(start),
+				   nil,
+			   ) {return {}, "cannot read OPRW terrain"}
 		stream := elevation_stream(data, grid.side)
 		if len(stream) == 0 {return {}, "invalid terrain grids"}
 		grid.samples = make([]f32, count)
@@ -110,7 +129,12 @@ load_heightmap :: proc(path, entry: string) -> (Heightmap, string) {
 	defer pbo.destroy(&index)
 	for item in index.entries {
 		if !strings.equal_fold(item.name, entry) {continue}
-		if item.compressed {return {}, "compressed PBO entries are unsupported"}
+		if item.compressed {
+			data, problem := pbo.read_compressed(file, item, 256 << 20)
+			if problem != "" {return {}, problem}
+			defer delete(data)
+			return read_heightmap(file, 0, i64(len(data)), data)
+		}
 		return read_heightmap(file, item.offset, i64(item.stored_size))
 	}
 	return {}, "world missing from archive"
@@ -124,4 +148,14 @@ world_stream :: proc(data: []u8) -> (stream: []u8, side: int, materials: int) {
 	stream = elevation_stream(data[start:], grid.side)
 	if len(stream) == 0 {return}
 	return stream, grid.side, read_le(data[start - 20:start - 16])
+}
+
+@(private)
+height_read :: proc(file: ^os.File, dst: []u8, offset: i64, buffer: []u8) -> bool {
+	if buffer != nil {
+		if offset < 0 || offset > i64(len(buffer)) {return false}
+		return copy(dst, buffer[int(offset):]) == len(dst)
+	}
+	n, err := os.read_full_at(file, dst, offset)
+	return err == nil && n == len(dst)
 }

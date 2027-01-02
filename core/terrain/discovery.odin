@@ -40,14 +40,17 @@ archive_world :: proc(path, world: string) -> World_Source {
 	config: pbo.Entry
 	has_world := false
 	for e in table.entries {
-		if e.compressed {continue}
+
 		if strings.equal_fold(e.name, "config.bin") {config = e; continue}
 		name := world_name(e.name)
 		if name == "" {continue}
 		has_world = true
 		if strings.equal_fold(name, world) {return {strings.clone(path), strings.clone(e.name)}}
 	}
-	if !has_world || config.stored_size < 16 || config.stored_size > 8 << 20 {return {}}
+	if !has_world ||
+	   config.compressed ||
+	   config.stored_size < 16 ||
+	   config.stored_size > 8 << 20 {return {}}
 	file, problem := os.open(path)
 	if problem != nil {return {}}
 	defer os.close(file)
@@ -58,7 +61,7 @@ archive_world :: proc(path, world: string) -> World_Source {
 	alias := world_name(config_world(string(data), world))
 	if alias != "" {
 		for e in table.entries {
-			if !e.compressed && strings.equal_fold(world_name(e.name), alias) {
+			if strings.equal_fold(world_name(e.name), alias) {
 				return {strings.clone(path), strings.clone(e.name)}
 			}
 		}

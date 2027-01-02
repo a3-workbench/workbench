@@ -22,7 +22,7 @@ terrain_skips_legacy_names :: proc(t: ^testing.T) {
 	testing.expect(t, parse_header(&index, header + 10) != "")
 	testing.expect(t, parse_header(&index, header + 10, true) == "")
 	if len(index.entries) != 1 {testing.expect(t, false); return}
-	testing.expect_value(t, index.entries[0], Entry{world, header + 3, 7, false})
+	testing.expect_value(t, index.entries[0], Entry{world, header + 3, 7, false, 0})
 	clear(&index.entries)
 	testing.expect(t, parse_header(&index, header + 9, true) != "")
 	clear(&index.entries)

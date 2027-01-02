@@ -86,7 +86,7 @@ The editor reads square OPRW 24 and 25 worlds and raw 8WVR elevations up to 8192
 
 - Complete, aligned satellite layers provide the map texture. Other worlds use shaded relief from their elevations.
 - Missing models, unsupported object records or absent dependency packs can leave scenery incomplete. Loose WRPs provide terrain without static scenery.
-- If the terrain is unavailable, the coordinate grid remains usable. Protected archives, compressed WRP entries and other world formats are unsupported.
+- If the terrain is unavailable, the coordinate grid remains usable. Workbench checks the checksum on CPRS-compressed WRP entries and limits both stored and decoded sizes to 256 MiB. Protected archives and other world formats are unsupported.
 
 ### Camera and scenery
 

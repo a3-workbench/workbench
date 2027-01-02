@@ -12,10 +12,11 @@ VERS :: 0x56657273
 CPRS :: 0x43707273
 
 Entry :: struct {
-	name:        string,
-	offset:      i64,
-	stored_size: u32,
-	compressed:  bool,
+	name:          string,
+	offset:        i64,
+	stored_size:   u32,
+	compressed:    bool,
+	original_size: u32,
 }
 
 Index :: struct {
@@ -111,7 +112,7 @@ parse_header :: proc(index: ^Index, file_size: i64, terrain := false) -> string 
 		records += 1
 		if records > MAX_ENTRIES {return "too many PBO entries"}
 		size := little_u32(record[16:])
-		if ascii {append(&index.entries, Entry{name, payload, size, method == CPRS})}
+		if ascii {append(&index.entries, Entry{name, payload, size, method == CPRS, little_u32(record[4:])})}
 		payload += i64(size)
 	}
 	// The entry limit bounds the total even for maximum 32-bit sizes.

@@ -180,13 +180,19 @@ source_objects :: proc(path, world: string) -> (World, string) {
 	defer os.close(file)
 	for entry in index.entries {
 		if !strings.equal_fold(entry.name, world) {continue}
-		if entry.compressed ||
-		   entry.stored_size < 32 ||
+		if entry.stored_size < 32 ||
 		   entry.stored_size > 256 << 20 {return {}, "unsupported WRP record"}
-		data := make([]u8, int(entry.stored_size))
+		data: []u8
+		if entry.compressed {
+			reason: string
+			data, reason = pbo.read_compressed(file, entry, 256 << 20)
+			if reason != "" {return {}, reason}
+		} else {
+			data = make([]u8, int(entry.stored_size))
+			n, read_err := os.read_full_at(file, data, entry.offset)
+			if read_err != nil || n != len(data) {delete(data); return {}, "cannot read WRP"}
+		}
 		defer delete(data)
-		n, read_err := os.read_full_at(file, data, entry.offset)
-		if read_err != nil || n != len(data) {return {}, "cannot read WRP"}
 		w: World
 		if reason := world_parse(&w, data); reason != "" {destroy_world(&w); return {}, reason}
 		return w, ""
