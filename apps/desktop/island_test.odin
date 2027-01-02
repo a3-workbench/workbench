@@ -2,16 +2,17 @@
 package main
 
 import "core:os"
+import "core:strings"
 import "core:testing"
 import sdl "vendor:sdl3"
 
 @(test)
 island_paths :: proc(t: ^testing.T) {
 	for path in ([]string{"Op.Stratis/mission.sqm", "dir/A.B.STRATIS/mission-edit-1.sqm"}) {
-		testing.expect(t, is_stratis(path))
+		testing.expect(t, strings.equal_fold(world_name(path), "Stratis"))
 	}
 	for path in ([]string{"Op.Stratis/foo/mission.sqm", "Op.Stratis.bak/mission.sqm", "Op.Altis/mission.sqm", "mission.sqm"}) {
-		testing.expect(t, !is_stratis(path))
+		testing.expect(t, !strings.equal_fold(world_name(path), "Stratis"))
 	}
 }
 
@@ -27,16 +28,15 @@ stratis_map :: proc(t: ^testing.T) {
 	defer sdl.DestroyRenderer(r)
 	old := scenery.root
 	scenery.root = root
-	defer {clear_stratis(); scenery.root = old}
+	defer {clear_island(); release_scenery(&scenery); scenery.root = old}
 	v := Preview {
 		path = "Test.Stratis/mission.sqm",
-		scene = {stratis = true},
 	}
-	prepare_stratis(&v, r)
+	prepare_island(&v, r, true)
 	island := island_map(&v)
 	if island.atlas == nil {testing.expect(t, false, v.status); return}
-	prepare_stratis(&v, r)
-	testing.expect(t, island.atlas == stratis_cache.atlas)
+	prepare_island(&v, r, true)
+	testing.expect(t, island.atlas == island_cache.atlas)
 	testing.expect(t, island.size == 8192 && !altis(&v))
 	height, ok := map_elevation(&v, 4096, 4096)
 	testing.expect(t, ok && height > 0)
@@ -52,11 +52,33 @@ stratis_map :: proc(t: ^testing.T) {
 	testing.expect(t, mini.world && mini.center == [2]f64{4096, 4096})
 	ground(r, island, {0, 0, 768, 768}, {4096, 4096}, 768.0 / 8192, true)
 	testing.expect(t, sdl.RenderPresent(r))
-	v.scene.stratis = false
-	v.path = "Test.VR/mission.sqm"
-	prepare_stratis(&v, r)
+	cam := Orbit {
+		center   = {4096, 4096},
+		distance = 450,
+		yaw      = 0.3,
+		pitch    = 1,
+	}
+	frame := Region{0, 0, 768, 768}
+	point, picked := terrain_hit(frame, active_heights(), cam, 384, 384)
+	testing.expect(t, picked && abs(point.x - 4096) < 0.001 && abs(point.z - 4096) < 0.001)
 	testing.expect(
 		t,
-		island_map(&v).atlas == nil && stratis_cache.atlas == nil && stratis_cache.heights == nil,
+		relief_draw(
+			r,
+			frame,
+			island.atlas,
+			active_heights(),
+			cam.center,
+			cam.distance,
+			cam.yaw,
+			cam.pitch,
+		),
+	)
+
+	v.path = "Test.Altis/mission.sqm"
+	prepare_island(&v, r, true)
+	testing.expect(
+		t,
+		island_map(&v).atlas == nil && island_cache.atlas == nil && island_cache.heights == nil,
 	)
 }

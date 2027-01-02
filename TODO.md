@@ -43,7 +43,8 @@ The first public release requires a complete mission workflow on installed world
 - [x] Review external position edits by ID and export a separate merged mission. Exercise both conflict choices on 17 disposable mission copies, including Dynamic Bulwarks. Test stale input, local recovery and exclusive export in [desktop tests](apps/desktop/review_test.odin).
 - [ ] Verify a live Eden save during editing. Compare independent structural and attribute changes across versions.
 - [x] Load the installed Stratis map and elevations. Check [map bounds, minimap and surface sampling](apps/desktop/island_test.odin) under SDL software rendering.
-- [ ] Compare Vulkan and OpenGL on native GPUs with software fallback. Test installed worlds beyond Altis, foliage, vehicle and character rendering, view distance and quality controls.
+- [x] [Load installed and Workshop worlds](scripts/test-worlds.sh) in 2D and 3D. Tested 39 distinct local terrain names through the software renderer, including Tanoa, Enoch, Malden, CUP worlds and Chernarus Redux. Confirmed centre-ray picks and elevation-based fallback.
+- [ ] Compare Vulkan and OpenGL on native GPUs with software fallback. Compare mod terrain imagery and placement with Eden. Test foliage, vehicle and character rendering, view distance and quality controls.
 - [x] [Save and reopen graph revisions](apps/desktop/script_files_test.odin) with node positions, pan and execution target. Protect unsaved changes when opening a different graph.
 - [x] [Compile a client graph with a branch, loop and delay](scripts/test-hemtt.sh) through the CLI and HEMTT. Check for SQFC in the PBO and reject unfinished graphs.
 - [x] [Run a generated client condition, timed loop and scheduled script on Altis](docs/testing.md#steam-single-player-check).

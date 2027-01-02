@@ -10,12 +10,14 @@ import "../../core/terrain"
 import "base:runtime"
 import "core:fmt"
 import "core:math"
+import "core:os"
 import "core:strings"
 import "core:thread"
 import sdl "vendor:sdl3"
 
 Terrain_Data :: struct {
 	storage:       runtime.Allocator,
+	source:        terrain.World_Source,
 	path, problem: string,
 	world:         terrain.World,
 	index:         terrain.Spatial,
@@ -62,10 +64,19 @@ scenery: Scenery
 read_scenery :: proc(d: ^Terrain_Data) {
 	// Match the owner allocator for arrays released on the rendering thread.
 	context.allocator = d.storage
-	d.world, d.problem = terrain.load_objects(d.path)
-	if d.problem != "" {return}
+	if d.source.path == "" {
+		d.world, d.problem = terrain.load_objects(d.path)
+		if d.problem != "" {return}
+	} else if d.source.entry != "" {
+		// Keep mission placements when the world has no supported object table.
+		reason: string
+		d.world, reason = terrain.source_objects(d.source.path, d.source.entry)
+		if reason != "" {fmt.eprintln("Static scenery unavailable:", reason)}
+	}
 	d.index = terrain.build_index(d.world.objects)
 	d.archive = library.open(d.path)
+	library.mount_world(&d.archive, d.source.path)
+	library.mount_dependencies(&d.archive, os.get_env("A3WB_MODS", context.temp_allocator))
 	library.load_classes(&d.archive)
 }
 
@@ -90,6 +101,7 @@ release_scenery :: proc(s: ^Scenery) {
 	delete(s.scratch)
 	delete(s.placements)
 	if s.base.texture != nil {sdl.DestroyTexture(s.base.texture)}
+	terrain.destroy_source(&s.data.source)
 	delete(s.data.path)
 	release_patch(&s.plan)
 	release_patch(&s.patch)
@@ -107,7 +119,7 @@ release_scenery :: proc(s: ^Scenery) {
 // owns Terrain_Data from launch until join, including all its string buffers.
 scene_available :: proc(s: ^Scenery) -> bool {
 	if !s.started {
-		if s.data.path == "" {return false}
+		if s.data.path == "" && s.data.source.path == "" {return false}
 		s.started = true
 		s.data.storage = context.allocator
 		s.worker = thread.create_and_start_with_poly_data(&s.data, read_scenery)
@@ -221,9 +233,9 @@ scene_begin :: proc(s: ^Scenery, a: Region, c: Orbit) -> (frame: ^raster.Frame, 
 scene_present :: proc(s: ^Scenery, r: ^sdl.Renderer, a: Region) -> bool {
 	if !s.ready {
 		c := s.camera
-		cam, valid := relief_camera(a, desk.heights, c.center, c.distance, c.yaw, c.pitch)
+		cam, valid := relief_camera(a, active_heights(), c.center, c.distance, c.yaw, c.pitch)
 		if !valid {return false}
-		detail_surface(s, &cam)
+		if !secondary_active() {detail_surface(s, &cam)}
 		begin_sun(&s.sun, c)
 		draw_placements(s, &cam)
 		draw_world(s, &cam)

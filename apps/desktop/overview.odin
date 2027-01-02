@@ -45,7 +45,9 @@ overview :: proc(r: ^sdl.Renderer, v: ^Preview, a: Region) {
 	o := mini_layout(v)
 	b := o.box
 	ui_text(r, b.x, b.y - 27, "Overview", Ink, true)
-	ui_text(r, b.x + b.w - 48, b.y - 27, island_map(v).name if o.world else "Local", Soft)
+	name := island_map(v).name if o.world else "Local"
+	width := min(ui_width(name), max(0, b.w - 90))
+	ui_text(r, b.x + b.w - width, b.y - 27, name, Soft, false, width)
 	sdl.SetRenderClipRect(r, &sdl.Rect{i32(b.x), i32(b.y), i32(b.w), i32(b.h)})
 	defer sdl.SetRenderClipRect(r, nil)
 	ground(r, island_map(v), b, o.center, o.scale, o.world)
@@ -81,7 +83,7 @@ mini_camera :: proc(r: ^sdl.Renderer, o: Mini_Map) {
 	c := desk.camera
 	cam, ok := relief_camera(
 		camera_area(layout()),
-		desk.heights,
+		active_heights(),
 		c.center,
 		c.distance,
 		c.yaw,

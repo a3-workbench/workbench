@@ -150,6 +150,22 @@ open_document :: proc(v: ^Preview, r: ^sdl.Renderer, path: string) {
 	if strings.equal_fold(os.ext(path), ".a3graph") {open_graph(v, path); return}
 	if script_open() {v.status = "Choose an .a3graph file."; return}
 	if rpt_path(path) {open_rpt(path); return}
+	if len(v.scene.data) > 0 &&
+	   !altis(v) &&
+	   world_name(v.path) != "" &&
+	   !os.is_file(fmt.tprintf("%s/map_altis.pbo", path)) {
+		ext := os.ext(path)
+		if strings.equal_fold(ext, ".wrp") ||
+		   strings.equal_fold(ext, ".pbo") ||
+		   os.is_dir(path) &&
+			   (os.is_dir(fmt.tprintf("%s/addons", path)) ||
+					   os.is_dir(fmt.tprintf("%s/Addons", path)) ||
+					   strings.equal_fold(os.base(path), "addons")) {
+			if sculpt.active {v.status = "Finish the terrain brush before changing worlds."; return}
+			start_island(v, world_name(v.path), path)
+			return
+		}
+	}
 	if os.is_file(fmt.tprintf("%s/map_altis.pbo", path)) {
 		load_world(r, path)
 		desk.satellite = island_map(v).size > 0

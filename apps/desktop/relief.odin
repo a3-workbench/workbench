@@ -9,7 +9,14 @@ Relief_Size :: 30720.0
 Relief_Cells :: 4096
 Relief_Near :: 1.0
 
+Terrain_Grid :: struct {
+	side:         int,
+	extent, step: f64,
+}
+altis_grid :: Terrain_Grid{Relief_Cells, Relief_Size, 7.5}
+
 Relief_Camera :: struct {
+	grid:                                  Terrain_Grid,
 	frame:                                 ^raster.Frame,
 	eye, forward, right:                   [2]f64,
 	altitude, sine, cosine, focal, radius: f64,
@@ -18,19 +25,19 @@ Relief_Camera :: struct {
 
 // Bilinear heights and analytic derivatives share the same four samples.
 // Underwater samples are flattened to sea level after interpolation.
-relief_sample :: proc(heights: []f32, p: [2]f64) -> (h, light: f64) {
-	u := clamp(p.x / 7.5, 0, 4095)
-	v := clamp(p.y / 7.5, 0, 4095)
-	x, y := min(int(u), 4094), min(int(v), 4094)
+relief_sample :: proc(heights: []f32, p: [2]f64, grid := altis_grid) -> (h, light: f64) {
+	u := clamp(p.x / grid.step, 0, f64(grid.side - 1))
+	v := clamp(p.y / grid.step, 0, f64(grid.side - 1))
+	x, y := min(int(u), grid.side - 2), min(int(v), grid.side - 2)
 	sx, sy := u - f64(x), v - f64(y)
-	i := y * Relief_Cells + x
+	i := y * grid.side + x
 	a, b := f64(heights[i]), f64(heights[i + 1])
-	c, d := f64(heights[i + Relief_Cells]), f64(heights[i + Relief_Cells + 1])
+	c, d := f64(heights[i + grid.side]), f64(heights[i + grid.side + 1])
 	south, north := a + sx * (b - a), c + sx * (d - c)
 	z := south + sy * (north - south)
 	if z <= 0 {return 0, 1}
-	east := ((b - a) + sy * ((d - c) - (b - a))) / 7.5
-	slope := (north - south) / 7.5
+	east := ((b - a) + sy * ((d - c) - (b - a))) / grid.step
+	slope := (north - south) / grid.step
 	// Northwest sunlight, with enough ambient light for dark satellite pixels.
 	diffuse := (0.72 + 0.55 * east - 0.42 * slope) / math.sqrt(1 + east * east + slope * slope)
 	return z, clamp(0.48 + 0.63 * diffuse, 0.46, 1)
@@ -45,23 +52,25 @@ relief_camera :: proc(
 	Relief_Camera,
 	bool,
 ) {
-	if a.w <= 0 || a.h <= 0 || len(heights) != Relief_Cells * Relief_Cells {return {}, false}
+	grid := grid_for(heights)
+	if a.w <= 0 || a.h <= 0 || len(heights) != grid.side * grid.side {return {}, false}
 	if !(abs(center.x) <= 1e9 &&
 		   abs(center.y) <= 1e9 &&
 		   distance > 0 &&
 		   distance < 1e9 &&
 		   abs(yaw) <= 1e10 &&
 		   abs(pitch) <= 10) {return {}, false}
-	target := [2]f64{clamp(center.x, 0, Relief_Size), clamp(center.y, 0, Relief_Size)}
+	target := [2]f64{clamp(center.x, 0, grid.extent), clamp(center.y, 0, grid.extent)}
 	radius := clamp(distance, 15, 65000)
 	angle := clamp(pitch, 0.06, math.PI / 2)
 	reach := radius * math.cos(angle)
 	c: Relief_Camera
+	c.grid = grid
 	c.forward = {math.sin(yaw), math.cos(yaw)}
 	c.right = {c.forward.y, -c.forward.x}
 	c.eye = target - reach * c.forward
-	ground_h, _ := relief_sample(heights, target)
-	eye_h, _ := relief_sample(heights, c.eye)
+	ground_h, _ := relief_sample(heights, target, grid)
+	eye_h, _ := relief_sample(heights, c.eye, grid)
 	c.altitude = max(eye_h + 5, ground_h + radius * math.sin(angle))
 	rise := c.altitude - ground_h
 	c.radius = math.sqrt(reach * reach + rise * rise)
@@ -82,10 +91,11 @@ relief_project :: proc(
 	x, y: int,
 	visible: bool,
 ) {
+	grid := grid_for(heights)
 	if !(point.x >= 0 &&
-		   point.x <= Relief_Size &&
+		   point.x <= grid.extent &&
 		   point.y >= 0 &&
-		   point.y <= Relief_Size) {return 0, 0, false}
+		   point.y <= grid.extent) {return 0, 0, false}
 	c, ok := relief_camera(a, heights, center, distance, yaw, pitch)
 	if !ok {return 0, 0, false}
 	delta := point - c.eye
@@ -103,14 +113,14 @@ relief_project :: proc(
 Relief_Node :: [6]f64
 
 relief_node :: proc(c: ^Relief_Camera, heights: []f32, p: [2]f64, side, q: f64) -> Relief_Node {
-	h, light := relief_sample(heights, p)
+	h, light := relief_sample(heights, p, c.grid)
 	down := c.altitude - h
 	return {
 		side * c.focal,
 		(down * c.cosine - q * c.sine) * c.focal,
 		q * c.cosine + down * c.sine,
-		p.x / Relief_Size,
-		1 - p.y / Relief_Size,
+		p.x / c.grid.extent,
+		1 - p.y / c.grid.extent,
 		light,
 	}
 }
@@ -246,7 +256,7 @@ relief_sweep :: proc(
 	for q != finish {
 		ratio := abs(q) / c.radius
 		step := max(
-			3.75,
+			max(0.25, c.grid.step * 0.5),
 			max(abs(q), c.radius * 0.35) * (7 + min(25, ratio * 4)) / clamp(c.focal, 450, 1080),
 		)
 		// Put a vertex on the target so zooming around it preserves its height.
@@ -290,7 +300,7 @@ relief_draw :: proc(
 	// Limit the sweep to the terrain footprint and the camera's vertical field.
 	tangent := c.half_h / c.focal
 	nearest := min(0.0, c.altitude * (c.cosine - tangent * c.sine) / (c.sine + tangent * c.cosine))
-	farthest := c.radius + Relief_Size * math.sqrt(2.0)
+	farthest := c.radius + c.grid.extent * math.sqrt(2.0)
 	if c.sine > tangent * c.cosine {
 		farthest = min(
 			farthest,

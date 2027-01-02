@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/project"
 import "../../core/terrain"
 import "core:os"
 import "core:strings"
@@ -12,58 +13,49 @@ Island_Map :: struct {
 	name:  string,
 }
 
-stratis_cache: struct {
-	atlas:     ^sdl.Texture,
-	heights:   []f32,
-	attempted: bool,
+island_cache: struct {
+	name:    string,
+	atlas:   ^sdl.Texture,
+	heights: []f32,
+	grid:    Terrain_Grid,
 }
 
-is_stratis :: proc(path: string) -> bool {
-	return strings.equal_fold(os.ext(os.base(os.dir(path))), ".stratis")
+world_name :: proc(path: string) -> string {
+	if path == "" {return "Altis"}
+	ext := os.ext(os.base(os.dir(path)))
+	if len(ext) < 2 || !project.valid_world(ext[1:]) {return ""}
+	return ext[1:]
 }
 
 island_map :: proc(v: ^Preview) -> Island_Map {
-	if v.scene.stratis {return {stratis_cache.atlas, terrain.STRATIS_SIZE, "Stratis"}}
 	if altis(v) {return {desk.background, terrain.WORLD_SIZE, "Altis"}}
+	if island_cache.atlas != nil && strings.equal_fold(island_cache.name, world_name(v.path)) {
+		return {island_cache.atlas, island_cache.grid.extent, island_cache.name}
+	}
 	return {}
 }
 
-clear_stratis :: proc() {
-	if stratis_cache.atlas != nil {sdl.DestroyTexture(stratis_cache.atlas)}
-	delete(stratis_cache.heights)
-	stratis_cache = {}
+secondary_active :: proc() -> bool {return island_cache.atlas != nil}
+
+active_grid :: proc() -> Terrain_Grid {
+	return island_cache.grid if secondary_active() else altis_grid
 }
 
-// Load once per visit. Returning to Altis frees the secondary texture and
-// samples. An unreadable archive must not trigger more I/O on every redraw.
-prepare_stratis :: proc(v: ^Preview, r: ^sdl.Renderer) {
-	if !v.scene.stratis {
-		if stratis_cache.attempted {clear_stratis()}
-		return
-	}
-	if stratis_cache.attempted || scenery.root == "" {return}
-	stratis_cache.attempted = true
-	img, err := terrain.load_stratis(scenery.root)
-	if err != "" {v.status = "Cannot load the Stratis satellite map."; return}
-	defer delete(img.pixels)
-	h, reason := terrain.load_stratis_heights(scenery.root)
-	if reason != "" {v.status = "Cannot load Stratis elevations."; return}
-	for &c in img.pixels {c = u8(min(255, f64(c) * 1.24 + 7))}
-	terrain.shade_water(img, h, terrain.STRATIS_SIDE)
-	atlas := sdl.CreateTexture(r, .RGBA32, .STATIC, i32(img.width), i32(img.height))
-	if atlas == nil || !sdl.UpdateTexture(atlas, nil, raw_data(img.pixels), i32(img.width * 4)) {
-		if atlas != nil {sdl.DestroyTexture(atlas)}
-		delete(h)
-		v.status = "Cannot create the Stratis map texture."
-		return
-	}
-	stratis_cache.atlas = atlas
-	stratis_cache.heights = h
+grid_for :: proc(heights: []f32) -> Terrain_Grid {
+	if secondary_active() &&
+	   raw_data(heights) == raw_data(island_cache.heights) {return island_cache.grid}
+	return altis_grid
 }
+
+active_heights :: proc() -> []f32 {return(
+		island_cache.heights if secondary_active() else desk.heights \
+	)}
+active_atlas :: proc() -> ^sdl.Texture {return(
+		island_cache.atlas if secondary_active() else desk.background \
+	)}
 
 has_elevation :: proc(v: ^Preview) -> bool {
-	if v.scene.stratis {return len(stratis_cache.heights) > 0}
-	return altis(v) && len(desk.heights) > 0
+	return island_map(v).atlas != nil && len(active_heights()) > 0
 }
 
 map_elevation :: proc(v: ^Preview, x, z: f64) -> (f64, bool) {
@@ -73,9 +65,8 @@ map_elevation :: proc(v: ^Preview, x, z: f64) -> (f64, bool) {
 
 terrain_height :: proc(v: ^Preview, x, z: f64) -> (f64, bool) {
 	if !has_elevation(v) {return 0, false}
-	side, extent, h := int(terrain.HEIGHT_SIDE), f64(terrain.WORLD_SIZE), desk.heights
-	if v.scene.stratis {side, extent, h = terrain.STRATIS_SIDE, terrain.STRATIS_SIZE, stratis_cache.heights}
-	step := extent / f64(side)
+	grid := active_grid()
+	side, extent, h, step := grid.side, grid.extent, active_heights(), grid.step
 	if len(h) != side * side || !(x >= 0 && x <= extent && z >= 0 && z <= extent) {return 0, false}
 	u, w := min(x / step, f64(side - 1)), min(z / step, f64(side - 1))
 	i, j := min(int(u), side - 2), min(int(w), side - 2)

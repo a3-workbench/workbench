@@ -52,6 +52,17 @@ steps and results. If a required test cannot run, leave the release check open.
 
 `make verify` runs texture round trips with HEMTT, then tests OBJ and FBX conversion in a separate Blender container. The scene and textures are synthetic. CI checks P3D headers, normals, UVs, virtual paths and failure cases. The desktop smoke tests use SDL software rendering without launching Arma 3.
 
+## Installed worlds
+
+Build the Linux image and run the following from the checkout. The Workshop directory is optional. Specify world IDs as a space-separated list. Each path is mounted read-only inside a network-isolated container.
+
+```sh
+A3WB_TEST_WORLD_NAMES="Altis Stratis Malden Tanoa Enoch VR ChernarusRedux" \
+  bash scripts/test-worlds.sh "/path/to/Arma 3" "/path/to/workshop/content/107410"
+```
+
+The suite checks discovery, MCP queries, world switches, terrain rendering and centre-ray picking. It logs map size, sample count, imagery mode, world object count and visible objects. A camera over open water can draw no objects. Use Eden for visual comparison and to check spawn positions.
+
 ## Optional Altis integration
 
 Run `bash scripts/test-altis.sh "/path/to/Arma 3/Addons"` after building the Linux container. The test mounts local assets read-only and renders Kavala and the Stratis map without launching the game. It checks the Stratis tile borders, island bounds, land and sea elevations, minimap centre and texture lifetime. It checks visible geometry, texture sampling, picking, cache reuse and reduced detail settings. Never include the source game archives or personal mission files in fixtures.

@@ -7,7 +7,7 @@ grab_object :: proc(m: ^Mission_Map, a: Region, index: int) {
 	m.selected = index
 	reveal_selection = true
 	if !desk.move {return}
-	hit, ok := terrain_hit(a, desk.heights, desk.camera, desk.x, desk.y)
+	hit, ok := terrain_hit(a, active_heights(), desk.camera, desk.x, desk.y)
 	if !ok {return}
 	m.start = m.points[index].position
 	m.anchor = {f64(desk.x), f64(desk.y)}
@@ -28,7 +28,7 @@ camera_drag :: proc(m: ^Mission_Map, e: ^sdl.Event, a: Region) {
 			m.points[m.selected].position = m.start
 			return
 		}
-		hit, ok := terrain_hit(a, desk.heights, desk.camera, desk.x, desk.y)
+		hit, ok := terrain_hit(a, active_heights(), desk.camera, desk.x, desk.y)
 		if !ok {return}
 		x := m.start.x + (hit.x - m.hit.x)
 		z := m.start.z + (hit.z - m.hit.z)
