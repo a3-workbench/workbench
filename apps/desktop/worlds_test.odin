@@ -50,6 +50,14 @@ installed_islands :: proc(t: ^testing.T) {
 		testing.expect(t, sdl.RenderPresent(r) && scenery.ready, name)
 		// A water-only view may be uniform. It must still replace the clear color.
 		testing.expect(t, pixels[240][320] & 0xffffff != 0x3d2f1b, name)
+		if island_cache.window.metres > 0 {
+			testing.expect(
+				t,
+				scenery.patch.image.width > 0 && scenery.patch.image.width <= 1280,
+				name,
+			)
+			testing.expect_value(t, scenery.patch.metres, island_cache.window.metres)
+		}
 		fmt.eprintln(
 			name,
 			island.size,

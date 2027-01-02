@@ -84,7 +84,8 @@ For a separate mod library, set `A3WB_WORLDS` to a Workshop root, mod folder, Ad
 
 The editor reads square OPRW 24 and 25 worlds and raw 8WVR elevations up to 8192 samples per side. The map, minimap, 3D terrain, object placement and brush share the world dimensions. Over water, placement uses sea level and the inspector reports seabed elevation.
 
-- Complete, aligned satellite layers provide the map texture. Other worlds use shaded relief from their elevations.
+- With complete satellite layers, zooming in loads higher resolution tiles around the camera. Other worlds use shaded relief from their elevations.
+- At close range, buildings can show interior surfaces from the most detailed visual mesh. Separate furniture models and door animations may be missing. Tree detail decreases with distance to keep nearby buildings and distant vegetation visible.
 - Missing models, unsupported object records or absent dependency packs can leave scenery incomplete. Loose WRPs provide terrain without static scenery.
 - If the terrain is unavailable, the coordinate grid remains usable. Workbench checks the checksum on CPRS-compressed WRP entries and limits both stored and decoded sizes to 256 MiB. Protected archives and other world formats are unsupported.
 

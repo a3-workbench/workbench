@@ -212,7 +212,14 @@ build_satellite :: proc(set: Satellite_Set, paths: []string, out: paa.Image, m: 
 
 // Read only the WRP archive and same-stem layer siblings. Material paths
 // never select files. Caller owns the returned north-up RGBA pixels.
-load_imagery :: proc(path, entry: string, size: f64) -> (paa.Image, string) {
+load_imagery :: proc(
+	path, entry: string,
+	size: f64,
+	window: ^Window_Source = nil,
+) -> (
+	paa.Image,
+	string,
+) {
 	if entry == "" || !strings.equal_fold(os.ext(path), ".pbo") {return {}, "expected WRP archive"}
 	dir := os.dir(path)
 	files, err := os.read_directory_by_path(dir, 8192, context.allocator)
@@ -241,5 +248,6 @@ load_imagery :: proc(path, entry: string, size: f64) -> (paa.Image, string) {
 	out := new_ocean(m.width)
 	if issue := build_satellite(set, paths[:], out, m);
 	   issue != "" {delete(out.pixels); return {}, issue}
+	if window != nil {retain_window(window, paths[:], &set, size)}
 	return out, ""
 }

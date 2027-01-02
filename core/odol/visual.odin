@@ -139,9 +139,17 @@ parse :: proc(data: []u8, materials: ^Materials = nil) -> (m: mesh.Mesh, ok: boo
 }
 
 // WRP transforms already place the model's bounding centre in world space.
-// Retain centred coordinates and pick the last ordinary resolution LOD.
-scenery :: proc(data: []u8, finer := 0, materials: ^Materials = nil) -> (mesh.Mesh, bool) {
-	lod, _, valid := visual(data, true, finer)
+// Retain centred coordinates when switching between resolution LODs.
+scenery :: proc(
+	data: []u8,
+	finer := 0,
+	materials: ^Materials = nil,
+	finest := false,
+) -> (
+	mesh.Mesh,
+	bool,
+) {
+	lod, _, valid := visual(data, !finest, finer)
 	if !valid {return {}, false}
 	return decode(lod, {}, materials)
 }

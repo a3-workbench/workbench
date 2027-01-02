@@ -78,11 +78,29 @@ prepare_texture :: proc(img: paa.Image, path: string) -> bool {
 		return false
 	}
 	cutout := false
-	leaves := strings.has_prefix(path, "a3\\plants_f\\") && strings.has_suffix(path, "_ca.paa")
+	leaves := strings.has_suffix(path, "_ca.paa") && plant_asset(path)
 	for i := 3; i < len(img.pixels); i += 4 {
 		if img.pixels[i] < 100 {cutout = true}
 		// Preserve branch coverage in low-resolution foliage atlases.
 		if leaves {img.pixels[i] = u8(min(255, int(img.pixels[i]) * 5 / 4))}
 	}
 	return cutout
+}
+
+tree_model :: proc(path: string) -> bool {
+	return strings.contains(path, "\\tree\\") || strings.contains(path, "\\trees\\")
+}
+
+plant_asset :: proc(path: string) -> bool {
+	return(
+		strings.contains(path, "plants") ||
+		strings.contains(path, "vegetation") ||
+		tree_model(path) \
+	)
+}
+
+// Leaf cards contain baked shading. Keep a small directional component so
+// intersecting cards in the same crown have similar exposure.
+canopy_light :: proc(light: f32) -> f32 {
+	return 0.75 + 0.26 * light
 }

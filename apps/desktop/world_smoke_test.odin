@@ -66,6 +66,7 @@ altis_scene :: proc(t: ^testing.T) {
 	check_placed_model(t, &v, r, a)
 	check_world_detail(t, &v, r, a)
 	check_actor_models(t, &v, r, a)
+	check_building_mesh(t, &scenery)
 }
 
 check_world_pixels :: proc(t: ^testing.T, a: Region, pixels: [][4]u8) {
@@ -222,7 +223,7 @@ check_actor_models :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Regi
 	testing.expect(t, visible[0] > 40 && visible[1] > 500)
 	testing.expect(t, len(scenery.placements) == 2)
 	if len(scenery.placements) != 2 {return}
-	offset := len(scenery.data.world.models) * 2
+	offset := len(scenery.data.world.models) * World_LODs
 	body := &scenery.cache[offset + len(catalogue) + scenery.placements[0].slot]
 	testing.expect(t, body.body && body.foot < -0.5 && scenery.cache[offset].bytes > 0)
 }

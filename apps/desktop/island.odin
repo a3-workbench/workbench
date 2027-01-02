@@ -14,6 +14,7 @@ Island_Map :: struct {
 }
 
 island_cache: struct {
+	window:  terrain.Window_Source,
 	name:    string,
 	atlas:   ^sdl.Texture,
 	heights: []f32,
