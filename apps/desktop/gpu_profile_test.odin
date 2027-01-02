@@ -43,6 +43,12 @@ gpu_profile :: proc(t: ^testing.T) {
 	}
 	driver := string(sdl.GetRendererName(r))
 	fmt.eprintln("Renderer", driver)
+	// Time initial streaming separately from the steady-state orbit.
+	start := sdl.GetTicksNS()
+	perspective(&v, r, a)
+	testing.expect(t, sdl.RenderPresent(r))
+	if !gpu_settle(&v, r, a) {testing.expect(t, false, "Scene failed to settle"); return}
+	fmt.printf("Initial streamed view %.2f ms\n", f64(sdl.GetTicksNS() - start) / 1e6)
 	profile_views(&v, r, a)
 	gpu_orbit(t, &v, r, a)
 	gpu_move(t, &v, r, a)
@@ -106,7 +112,19 @@ gpu_move :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Region) {
 			times[59],
 		)
 	}
-	for _ in 0 ..< 64 {if !scenery.gpu.pending {break}; perspective(v, r, a); testing.expect(t, sdl.RenderPresent(r))}
+	testing.expect(t, gpu_settle(v, r, a))
 	testing.expect(t, !scenery.gpu.pending && len(scenery.canvas.pixels) == 0)
 	gpu_capture(t, v, r, a, "street.png")
+}
+
+gpu_settle :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) -> bool {
+	end := sdl.GetTicksNS() + 10_000_000_000
+	for scenery.gpu.pending {
+		if sdl.GetTicksNS() >= end {return false}
+		sdl.Delay(2)
+		perspective(v, r, a)
+		if !sdl.RenderPresent(r) {return false}
+		free_all(context.temp_allocator)
+	}
+	return scenery.gpu.active
 }

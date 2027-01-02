@@ -139,7 +139,8 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 		free_all(context.temp_allocator)
 		event: sdl.Event
 		if scenery.gpu.pending && scenery.stamp != previous_stamp {
-			if !sdl.PollEvent(&event) {continue}
+			// Yield while the workers read archives. Input still wakes us immediately.
+			if !sdl.WaitEventTimeout(&event, 4) {continue}
 		} else if scenery.worker != nil {
 			if thread.is_done(scenery.worker) {finish_scenery(&scenery); continue}
 			if !sdl.WaitEventTimeout(&event, 40) {continue}

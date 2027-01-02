@@ -108,3 +108,21 @@ local_terrain_mounts :: proc(t: ^testing.T) {
 	defer delete(img.pixels)
 	testing.expect(t, loaded && img.width == 4 && img.pixels[0] == 255)
 }
+
+@(test)
+independent_worker_directories :: proc(t: ^testing.T) {
+	dir, err := os.make_directory_temp("", "a3wb-reader-", context.temp_allocator)
+	if err != nil {testing.expect(t, false); return}
+	defer os.remove_all(dir)
+	testing.expect(t, fixture(fmt.tprintf("%s/tree.pbo", dir), "a3/trees", "pine.p3d", "pine"))
+	idx := open(dir)
+	defer destroy(&idx)
+	worker := fork_reader(&idx)
+	bytes, ok := read_model(&worker, "a3/trees/pine.p3d")
+	defer delete(bytes)
+	testing.expect(t, ok && string(bytes) == "pine" && len(idx.models) == 0)
+	destroy_reader(&worker)
+	other, found := read_model(&idx, "a3/trees/pine.p3d")
+	defer delete(other)
+	testing.expect(t, found && string(other) == "pine")
+}

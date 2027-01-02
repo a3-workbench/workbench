@@ -45,7 +45,8 @@ The first public release requires a complete mission workflow on installed world
 - [x] Load the installed Stratis map and elevations. Check [map bounds, minimap and surface sampling](apps/desktop/island_test.odin) under SDL software rendering.
 - [x] [Load installed and Workshop worlds](scripts/test-worlds.sh) in 2D and 3D. Tested 39 distinct local terrain names through the software renderer, including Tanoa, Enoch, Malden, CUP worlds and Chernarus Redux. Confirmed centre-ray picks and elevation-based fallback.
 - [x] Render terrain and instanced models using [Vulkan and OpenGL](apps/desktop/gpu.odin) with software compatibility. Profile camera orbits and pans in Kavala.
-- [ ] Reduce cold asset loading stalls. Profile native Windows and large Workshop worlds. Compare mod terrain imagery and placement with Eden. Test foliage, vehicle and character rendering, view distance and quality controls.
+- [x] Stream models, terrain imagery and nearby materials in the background. [Measure visible frame pacing](docs/testing.md#visible-frame-pacing) during orbit, zoom and pan.
+- [ ] Reduce first-frame GPU setup time and streaming memory use. Profile native Windows and large Workshop worlds. Compare mod terrain imagery and placement with Eden. Test foliage, vehicle and character rendering, view distance and quality controls.
 - [x] [Save and reopen graph revisions](apps/desktop/script_files_test.odin) with node positions, pan and execution target. Protect unsaved changes when opening a different graph.
 - [x] [Compile a client graph with a branch, loop and delay](scripts/test-hemtt.sh) through the CLI and HEMTT. Check for SQFC in the PBO and reject unfinished graphs.
 - [x] [Run a generated client condition, timed loop and scheduled script on Altis](docs/testing.md#steam-single-player-check).

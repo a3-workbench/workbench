@@ -53,38 +53,6 @@ gpu_grid :: proc(g: ^GPU_Ground, c: ^Relief_Camera, center: [2]f64, step: f64) {
 	}
 }
 
-// Bake the installed surface masks once per local window. Alpha holes
-// expose the satellite image when a material is unavailable.
-gpu_close_ground :: proc(s: ^Scenery, c: ^Relief_Camera, cover: bool) -> bool {
-	if !cover || c.radius > 85 || !prepare_ground_materials(s, c) {return false}
-	g := &s.gpu.ground
-	center := [2]f64{math.round(c.eye.x / 24), math.round(c.eye.y / 24)} * 24
-	origin := center - [2]f64{48, 48}
-	if g.detail == origin && g.close.width > 0 && g.quality == desk.prefs.texture {return true}
-	g.quality = desk.prefs.texture
-	g.images[2] += 1
-	g.detail = origin
-	g.serial += 4
-	side := 512
-	if g.close.width == 0 {g.close = {side, side, make([]u8, side * side * 4)}}
-	world_rows(s, c, gpu_bake_rows, side)
-	return true
-}
-
-gpu_bake_rows :: proc(s: ^Scenery, c: ^Relief_Camera, first, end: int) {
-	g := &s.gpu.ground
-	origin, side := g.detail, g.close.width
-	for y in first ..< end {
-		for x in 0 ..< side {
-			p := origin + [2]f64{f64(x) + 0.5, f64(side - y) - 0.5} * (96.0 / f64(side))
-			rgb, w := ground_colour(&s.ground_materials, &s.cover.window, p, 0)
-			i := (y * side + x) * 4
-			for value, k in rgb {g.close.pixels[i + k] = u8(clamp(value, 0, 255))}
-			g.close.pixels[i + 3] = 255 if w > 0 else 0
-		}
-	}
-}
-
 gpu_land :: proc(s: ^Scenery, c: ^Relief_Camera, cover: bool, out: ^[dynamic]GPU_Draw) {
 	g := &s.gpu.ground
 	step := clamp(c.grid.step * 0.5, 1, 8)
@@ -99,9 +67,9 @@ gpu_land :: proc(s: ^Scenery, c: ^Relief_Camera, cover: bool, out: ^[dynamic]GPU
 		g.serial += 4
 	}
 	p := &s.patch
-	patch := prepare_patch(p, s.root, s.camera.center)
-	if patch && g.patch != p.origin {g.images[1] += 1; g.patch = p.origin; g.serial += 4}
-	close := gpu_close_ground(s, c, cover)
+	patch := gpu_patch(s, c)
+	if patch && g.patch != p.origin {g.images[1] += 1; g.patch = p.origin}
+	close := cover && c.radius <= 85 && g.close.width > 0 && g.quality == desk.prefs.texture
 	atlas := g.atlas if secondary_active() else gpu_altis
 	if atlas.width == 0 {atlas = p.image; g.images[0] = g.images[1]}
 	images := [3]paa.Image{atlas, p.image, g.close}

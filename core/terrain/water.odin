@@ -21,7 +21,13 @@ reflection :: proc(x, y: f32) -> f32 {
 
 // Sample a bilinear height cell. footprint is the texel width in height cells.
 // The caller validates the grid, coordinates and pixel slice once per image.
-water_pixel :: proc(pixel: []u8, heights: []f32, grid, col, row: int, fx, fy, footprint: f32) {
+water_pixel :: proc(
+	pixel: []u8,
+	heights: []f32,
+	grid, col, row: int,
+	fx, fy, footprint: f32,
+	offset: [2]int = {},
+) {
 	i := row * grid + col
 	a, b := heights[i], heights[i + 1]
 	c, d := heights[i + grid], heights[i + grid + 1]
@@ -44,7 +50,8 @@ water_pixel :: proc(pixel: []u8, heights: []f32, grid, col, row: int, fx, fy, fo
 	sand := 1 / (1 + depth * 0.52)
 	glint: f32
 	if footprint < 2 {
-		glint = reflection(f32(col) + fx, f32(row) + fy) / (1 + footprint * 1.6)
+		glint =
+			reflection(f32(col + offset.x) + fx, f32(row + offset.y) + fy) / (1 + footprint * 1.6)
 	}
 	sea := [3]f32 {
 		26 + 74 * sand * sand,

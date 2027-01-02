@@ -11,6 +11,7 @@ profile_views :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	original := desk.camera
 	defer desk.camera = original
 	for phase, j in ([3]string{"cold", "static", "orbit"}) {
+		if j == 0 && scenery.gpu.active {continue}
 		counts := [3]int{1, 30, 12}; count := counts[j]
 		cpu, ok := process_ns()
 		start := sdl.GetTicksNS()

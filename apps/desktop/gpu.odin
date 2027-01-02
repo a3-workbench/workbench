@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
+
 import "../../core/paa"
 import "../../core/raster"
 import "core:fmt"
 import "core:math"
 import sdl "vendor:sdl3"
+
 GPU_Vertex :: struct {
 	pos:    [3]f32,
 	uv:     [2]f32,
@@ -36,7 +38,6 @@ gpu_horizon: [1]GPU_Instance
 GPU_Scene :: struct {
 	active, failed: bool,
 	pending:        bool,
-	deadline:       u64,
 	ground:         GPU_Ground,
 	draws:          [dynamic]GPU_Draw,
 	camera:         Relief_Camera,
@@ -55,6 +56,7 @@ gpu_release :: proc(g: ^GPU_Scene) {
 gpu_fallback :: proc(s: ^Scenery) {
 	fmt.eprintln("Hardware scene unavailable, using software:", sdl.GetError())
 	if s.texture != nil {sdl.DestroyTexture(s.texture); s.texture = nil}
+	stop_streams(s)
 	gpu_release(&s.gpu)
 	s.gpu.failed = true
 	raster.destroy(&s.canvas)
@@ -123,13 +125,15 @@ gpu_present :: proc(s: ^Scenery, r: ^sdl.Renderer, a: Region) -> bool {
 		sdl.SetTextureBlendMode(s.texture, sdl.BLENDMODE_NONE)
 	}
 	f := gpu_frame(s, &c)
-	cover := c.radius <= 150 && prepare_grass(s, c.eye)
+	g.pending = false
+	finish_models(s)
+	cover := gpu_cover(s, &c)
 	clear(&g.draws)
 	gpu_land(s, &c, cover, &g.draws)
 	f.ground_images = s.gpu.ground.images
-	g.pending = false
-	g.deadline = 0
+
 	models := gpu_collect(s, &c, cover)
+	start_models(s)
 	append(&g.draws, ..models)
 	append(&g.draws, GPU_Draw{key = 1, vertices = gpu_sky[:], instances = gpu_horizon[:]})
 	f.draws = g.draws[:]

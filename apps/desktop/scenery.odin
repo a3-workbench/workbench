@@ -26,6 +26,9 @@ Terrain_Data :: struct {
 }
 
 Scenery :: struct {
+	models:           Model_Stream,
+	cover_stream:     GPU_Cover_Stream,
+	patch_stream:     GPU_Patch_Stream,
 	gpu_batch:        GPU_Batch,
 	gpu:              GPU_Scene,
 	site:             int,
@@ -55,19 +58,19 @@ Scenery :: struct {
 }
 
 Shape :: struct {
-	gpu_mesh:    ^GPU_Mesh,
-	gpu_key:     u64,
-	body:        bool,
-	foot:        f32,
-	geometry:    mesh.Mesh,
-	materials:   odol.Materials,
-	textures:    []paa.Image,
-	color:       raster.Pixel,
-	radius:      f32,
-	attempted:   bool,
-	cutouts:     [32]bool,
-	deferred:    int,
-	last, bytes: int,
+	gpu_mesh:         ^GPU_Mesh,
+	gpu_key:          u64,
+	body:             bool,
+	foot:             f32,
+	geometry:         mesh.Mesh,
+	materials:        odol.Materials,
+	textures:         []paa.Image,
+	color:            raster.Pixel,
+	radius:           f32,
+	attempted:        bool,
+	cutouts:          [32]bool,
+	deferred, denied: int,
+	last, bytes:      int,
 }
 scenery: Scenery
 
@@ -104,6 +107,7 @@ finish_scenery :: proc(s: ^Scenery) {
 }
 
 release_scenery :: proc(s: ^Scenery) {
+	stop_streams(s)
 	gpu_free_batch(&s.gpu_batch)
 	gpu_release(&s.gpu)
 	stop_rows(s)
@@ -164,9 +168,12 @@ shape_color :: proc(path: string) -> raster.Pixel {
 	return {178, 174, 158, 255}
 }
 
-evict_shapes :: proc(s: ^Scenery, required: int) -> bool {
+evict_shapes :: proc(s: ^Scenery, required: int, publishing := false) -> bool {
 	for s.bytes + required > 128 << 20 {
 		oldest := s.stamp
+		// While publishing queued loads, keep the previous frame resident.
+		// Its visibility pass has not yet refreshed the per-shape stamps.
+		if publishing {oldest -= 1}
 		victim := -1
 		for &shape, i in s.cache {
 			if shape.bytes > 0 && shape.last < oldest {oldest = shape.last; victim = i}
@@ -185,25 +192,45 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 	if shape.deferred != 0 && shape.deferred == s.stamp {return nil}
 	shape.last = s.stamp
 	if shape.attempted {return shape if shape.bytes > 0 else nil}
-	// Limit synchronous model decoding while moving. Existing meshes and
-	// lower LODs stay available while the next frame fills missing slots.
-	if s.gpu_batch.collecting &&
-	   s.gpu.active &&
-	   s.gpu.deadline == 0 {s.gpu.deadline = sdl.GetTicksNS() + 5_000_000}
-	if s.gpu_batch.collecting &&
-	   s.gpu.deadline != 0 &&
-	   (s.gpu.pending || sdl.GetTicksNS() > s.gpu.deadline) {
-		s.gpu.pending = true
+	if s.gpu_batch.collecting {
+		if shape.denied > 0 && shape.denied == s.stamp - 1 {
+			shape.deferred, shape.denied = s.stamp, s.stamp
+			return nil
+		}
+		request_model(s, idx, path)
+		return nil
+	}
+	if !decode_shape(
+		s,
+		shape,
+		idx,
+		path,
+		len(s.data.world.models) * World_LODs,
+		desk.prefs.texture,
+	) {return nil}
+	if !evict_shapes(s, shape.bytes) {
+		free_shape(s, shape)
 		shape.deferred = s.stamp
 		return nil
 	}
+	s.bytes += shape.bytes
+	return shape
+}
+
+decode_shape :: proc(
+	s: ^Scenery,
+	shape: ^Shape,
+	idx: int,
+	path: string,
+	world_slots, texture: int,
+) -> bool {
 	shape.attempted = true
 	data, ok := library.read_model(&s.data.archive, path)
-	if !ok {return nil}
+	if !ok {return false}
 	defer delete(data)
 	m: mesh.Mesh
 	valid: bool
-	if idx >= len(s.data.world.models) * World_LODs {
+	if idx >= world_slots {
 		m, valid = odol.parse(data, &shape.materials)
 		if valid && odol.head_proxy(data) {
 			shape.body = true
@@ -214,23 +241,18 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 		tier := idx % World_LODs
 		m, valid = odol.scenery(data, tier, &shape.materials, tier == 2)
 	}
-	if !valid {odol.destroy_materials(&shape.materials); return nil}
+	if !valid {odol.destroy_materials(&shape.materials); return false}
 	bytes := cap(m.vertices) * size_of(mesh.Point) + cap(m.faces) * size_of([3]int)
 	shape.geometry = m
-	bytes += bind_textures(s, shape)
-	if !evict_shapes(s, bytes) {
-		free_shape(s, shape)
-		shape.deferred = s.stamp
-		return nil
-	}
+	bytes += bind_textures(s, shape, texture)
 	shape.color = shape_color(path)
-	s.bytes += bytes
+
 	shape.bytes = bytes
 	for p in m.vertices {
 		shape.radius = max(shape.radius, p.x * p.x + p.y * p.y + p.z * p.z)
 	}
 	shape.radius = math.sqrt(shape.radius)
-	return shape
+	return true
 }
 
 scene_cutoff :: proc() -> f64 {
@@ -249,6 +271,7 @@ scene_begin :: proc(
 ) {
 	if c.distance > scene_cutoff() || !scene_available(s) {return nil, false}
 	if s.settings.texture != desk.prefs.texture {
+		stop_models(&s.models)
 		for &shape in s.cache {free_shape(s, &shape)}
 		s.bytes = 0
 	}

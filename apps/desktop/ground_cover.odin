@@ -17,29 +17,36 @@ destroy_cover :: proc(c: ^Ground_Cover) {
 	c^ = {}
 }
 
-prepare_grass :: proc(s: ^Scenery, center: [2]f64) -> bool {
+// Grow the model table once when the world's clutter definitions arrive.
+// Preserve the previous GPU batch so picking and resident meshes remain valid.
+install_grass :: proc(s: ^Scenery, definitions: terrain.Clutter) {
 	c := &s.cover
-	path, entry, name := s.data.source.path, s.data.source.entry, island_cache.name
-	if path == "" {
-		if s.root == "" {return false}
-		path, entry, name = fmt.tprintf("%s/map_altis.pbo", s.root), "Altis.wrp", "Altis"
+	c.initialized = true
+	c.definitions = definitions
+	c.base = len(s.cache)
+	if definitions.slot_count == 0 {return}
+	cache := make([]Shape, c.base + definitions.slot_count)
+	copy(cache, s.cache)
+	for &item in s.gpu_batch.previous {
+		idx := (uintptr(item) - uintptr(raw_data(s.cache))) / size_of(Shape)
+		item = &cache[idx]
 	}
-	if entry == "" {return false}
-	if !c.initialized {
-		c.initialized = true
-		c.definitions = terrain.load_clutter(path, name, s.root)
-		c.base = len(s.cache)
-		if c.definitions.slot_count > 0 {
-			// Expanding the shape table invalidates the previous frame's borrowed pointers.
-			for item in s.gpu_batch.previous {gpu_free_mesh(item)}
-			clear(&s.gpu_batch.previous)
-			cache := make([]Shape, c.base + c.definitions.slot_count)
-			copy(cache, s.cache)
-			delete(s.cache)
-			s.cache = cache
-		}
-	}
-	return terrain.prepare_surfaces(&c.window, path, entry, active_grid().extent, center)
+	delete(s.cache)
+	s.cache = cache
+}
+
+grass_source :: proc(s: ^Scenery) -> (path, entry, name: string) {
+	path, entry, name = s.data.source.path, s.data.source.entry, island_cache.name
+	if path == "" &&
+	   s.root != "" {return fmt.tprintf("%s/map_altis.pbo", s.root), "Altis.wrp", "Altis"}
+	return
+}
+
+prepare_grass :: proc(s: ^Scenery, center: [2]f64) -> bool {
+	path, entry, name := grass_source(s)
+	if path == "" || entry == "" {return false}
+	if !s.cover.initialized {install_grass(s, terrain.load_clutter(path, name, s.root))}
+	return terrain.prepare_surfaces(&s.cover.window, path, entry, active_grid().extent, center)
 }
 
 grass_spacing :: proc(s: ^Scenery) -> f64 {return f64(s.cover.definitions.spacing)}
