@@ -54,6 +54,7 @@ commands := [?]Entry {
 	{3, .Map_View, "Map view", "1"},
 	{3, .Relief, "Terrain view", "2"},
 	{3, .Underwater, "Underwater view", ""},
+	{3, .Submerged, "Next submerged structure", ""},
 	{3, .Grass, "Toggle nearby grass", ""},
 	{3, .Split, "Split views", "3"},
 	{3, .Full, "Maximize viewport", "Space"},
@@ -176,6 +177,8 @@ view_command :: proc(v: ^Preview, cmd: Command, slot := 0) {
 	case .Map_View:
 		leave_underwater()
 		desk.mode = .Map_View
+	case .Submerged:
+		next_submerged(v)
 	case .Underwater, .Grass:
 		viewport_option(v, cmd)
 	case .Relief, .Split:

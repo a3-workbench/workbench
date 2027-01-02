@@ -3,6 +3,7 @@ package raster
 
 import "core:math"
 
+Clutter_ID :: u32(0x7fff_ffff)
 Point :: [3]f32
 Pixel :: [4]u8
 Frame :: struct {
@@ -76,7 +77,7 @@ triangle :: proc(f: ^Frame, a, b, c: Point, id: u32, color: Pixel, material: ^Ma
 					if material != nil {pixel = sample(material, (uv0 + du * s + dv * t) / z)}
 					if material == nil || pixel.a > 0 {
 						f.depth[index] = z
-						f.ids[index] = id
+						if id != Clutter_ID {f.ids[index] = id}
 						f.pixels[index] = pixel
 					}
 				}

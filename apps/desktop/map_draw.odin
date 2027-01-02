@@ -122,6 +122,7 @@ grid :: proc(r: ^sdl.Renderer, m: ^Mission_Map, a: Region, scale: f64) -> f64 {
 
 draw_map :: proc(view: ^Preview, r: ^sdl.Renderer, w, h: int) -> bool {
 	prepare_island(view, r)
+	if scenery.find_site && scenery.worker == nil {next_submerged(view)}
 	desk.w = w; desk.h = h; desk.count = 0
 	frame := layout()
 	if desk.previewing {

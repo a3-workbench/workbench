@@ -93,7 +93,9 @@ The editor reads square OPRW 24 and 25 worlds and raw 8WVR elevations up to 8192
 
 Use **View / Underwater view** to inspect the seabed. Zoom in to descend. Placement follows the seabed in this mode. Toggle it off to return to the water surface. The sediment texture is an approximation.
 
-Use **View / Toggle nearby grass** to hide or show grass. In close views, Workbench estimates ground cover from satellite colors and slope. The blades are visual guides and never become mission entities.
+Use **View / Toggle nearby grass** to hide or show installed grass models. Workbench reads the terrain surface and clutter definitions to choose models, spacing and scale. Exact positions can differ from the game. No grass is drawn when the surface or model cannot be resolved.
+
+Choose **View / Next submerged structure** to visit wrecks, piers and other structures recorded in the world. The command searches for model origins more than two metres below sea level and visits wrecks first.
 
 Zoom in to inspect buildings. At short distances, orbit down to bring the camera to eye level. Right-drag to move through walls. The preview has no collision detection.
 

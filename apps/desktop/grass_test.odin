@@ -1,50 +1,44 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
-import "../../core/raster"
 import "core:testing"
 
 @(test)
-grass_coverage :: proc(t: ^testing.T) {
-	p, seed := grass_cell(202, 84)
-	again, same := grass_cell(202, 84)
+grass_placement :: proc(t: ^testing.T) {
+	p, seed := grass_cell(202, 84, 0.2)
+	again, same := grass_cell(202, 84, 0.2)
 	testing.expect(t, p == again && seed == same && p.x >= 40.4 && p.x < 40.6)
-	data := [?]u8{84, 115, 59, 255, 110, 110, 110, 255, 27, 89, 113, 255}
-	patch := Patch {
-		origin = {40, 16},
-		metres = 2,
-		image  = {3, 1, data[:]},
-	}
-	_, grass := grass_tint(&patch, p)
-	_, road := grass_tint(&patch, {43, 17})
-	_, water := grass_tint(&patch, {45, 17})
-	testing.expect(t, grass && !road && !water)
-	grid := Terrain_Grid{2, 2, 1}
-	samples := [4]f32{3, 3, 3, 3}
-	_, flat := grass_root(samples[:], grid, {0, 0})
-	samples[1] = 7
-	_, steep := grass_root(samples[:], grid, {0, 0})
-	samples[0] = -2
-	_, submerged := grass_root(samples[:], grid, {0, 0})
-	testing.expect(t, flat && !steep && !submerged)
+	pose := grass_pose(p, 5, seed, 1.25)
+	testing.expect(t, pose[3] == [3]f32{f32(p.x), 5, f32(p.y)})
+	testing.expect(t, pose[1] == [3]f32{0, 1.25, 0})
+	testing.expect(t, abs(pose[0].x * pose[2].z - pose[0].z * pose[2].x - 1.25 * 1.25) < 0.0001)
+	testing.expect(t, !grass_textured(nil))
+	shape: Shape
+	testing.expect(t, !grass_textured(&shape))
 }
 
 @(test)
-grass_preserves_selection :: proc(t: ^testing.T) {
-	f: raster.Frame
-	testing.expect(t, raster.begin(&f, 32, 32))
-	defer raster.destroy(&f)
-	for &pixel, i in f.pixels {
-		pixel = {100, 100, 100, 255}
-		f.depth[i] = 0.1
-		if i % 32 >= 16 {f.ids[i] = 42}
+grass_nearest_first :: proc(t: ^testing.T) {
+	visited: [9][9]bool
+	for r in 0 ..= 4 {
+		for k in 0 ..< max(1, 8 * r) {
+			x, y := grass_offset(r, k)
+			testing.expect(t, max(abs(x), abs(y)) == r)
+			testing.expect(t, !visited[x + 4][y + 4])
+			visited[x + 4][y + 4] = true
+		}
 	}
-	draw_tuft(&f, {16, 20, 0.1}, {90, 120, 60, 255}, 12, 1, 537)
-	changed := 0
-	for pixel, i in f.pixels {
-		testing.expect(t, f.depth[i] == 0.1)
-		if i % 32 >= 16 {testing.expect(t, f.ids[i] == 42 && pixel.r == 100)}
-		if pixel.r != 100 {changed += 1}
+	for row in visited {for cell in row {testing.expect(t, cell)}}
+}
+
+@(test)
+grass_fade :: proc(t: ^testing.T) {
+	near, far := 0, 0
+	for i in 0 ..< 256 {
+		seed := u32(i)
+		testing.expect(t, grass_visible(6, seed) && !grass_visible(26, seed))
+		if grass_visible(12, seed) {near += 1}
+		if grass_visible(18, seed) {far += 1; testing.expect(t, grass_visible(12, seed))}
 	}
-	testing.expect(t, changed > 0)
+	testing.expect(t, near > far && far > 0)
 }

@@ -67,6 +67,7 @@ altis_scene :: proc(t: ^testing.T) {
 	check_world_detail(t, &v, r, a)
 	check_actor_models(t, &v, r, a)
 	check_building_mesh(t, &scenery)
+	check_submerged(t, r, a)
 }
 
 check_world_pixels :: proc(t: ^testing.T, a: Region, pixels: [][4]u8) {

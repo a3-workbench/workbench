@@ -58,6 +58,7 @@ command_icons := [?]struct {
 	{.Grid, .Grid},
 	{.Satellite, .Globe},
 	{.Underwater, .Eye},
+	{.Submerged, .Pin},
 	{.Grass, .Layers},
 	{.Left, .PanelLeft},
 	{.Right, .PanelRight},

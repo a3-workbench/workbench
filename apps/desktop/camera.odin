@@ -26,7 +26,7 @@ camera_area :: proc(a: Region) -> Region {
 center_camera :: proc(m: ^Mission_Map, all := false) {
 	center := m.center
 	distance := clamp(max(m.span.x, m.span.y) / m.zoom, 550, 16500)
-	if !all && m.selected >= 0 {
+	if !all && m.selected >= 0 && m.selected < len(m.points) {
 		p := m.points[m.selected].position
 		center = {p.x, p.z}
 		distance = 225
