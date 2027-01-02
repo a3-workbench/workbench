@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="202" height="24" viewBox="0 0 202 24" role="img" aria-label="Supported Platforms: Windows and Linux">
+  <title>Supported Platforms: Windows and Linux</title>
+  <path fill="#242b34" d="M0 0H197L202 5V24H0Z"/>
+  <path fill="#83c7ff" d="M154 5h6.4v6.4H154zm7.6 0h6.4v6.4h-6.4zM154 12.6h6.4V19H154zm7.6 0h6.4V19h-6.4z"/>
+  <g transform="translate(176 3)">
+    <path fill="#11171e" stroke="#a2abba" stroke-width=".75" d="M3 14C0 11 5 8 5 5Q5 1 9 1T13 5C13 8 18 11 15 14Q9 18 3 14Z"/>
+    <ellipse cx="9" cy="11" rx="5" ry="5.2" fill="white"/>
+    <path fill="white" d="M6 5a1.3 1.7 0 1 1 2.6 0v1H6zm3.4 0A1.3 1.7 0 1 1 12 5v1H9.4Z"/>
+    <path fill="#11171e" d="M7 4.5h1v1.6H7zm3 0h1v1.6h-1z"/>
+    <path fill="#ffbd47" d="M6 6.5 9 5l3 1.5-3 2zM1 15l3-3 3.5 4-1 1L1 16zm16 0-3-3-3.5 4 1 1 5.5-1z"/>
+  </g>
+  <text x="76" y="16" fill="#f1f4f8" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="600" text-anchor="middle">Supported Platforms:</text>
+</svg>

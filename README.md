@@ -1,8 +1,10 @@
 # A3 Workbench
 
-[![CI on master](https://github.com/a3-workbench/workbench/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/a3-workbench/workbench/actions/workflows/ci.yml)
-[![CodeQL on master](https://github.com/a3-workbench/workbench/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/a3-workbench/workbench/actions/workflows/codeql.yml)
+[![Supported Platforms: Windows and Linux](docs/badges/platforms.svg)](docs/build.md)
+[![Continuous integration](docs/badges/ci.svg)](https://github.com/a3-workbench/workbench/actions/workflows/ci.yml)
+[![CodeQL](docs/badges/codeql.svg)](https://github.com/a3-workbench/workbench/actions/workflows/codeql.yml)
 [![License MPL 2.0](docs/badges/license.svg)](LICENSE)
+[![Join A3 Workbench on Fluxer](docs/badges/fluxer.svg)](https://fluxer.gg/ZcIYVck5)
 
 A desktop editor and command-line toolkit for Arma 3 missions and addons on Linux and Windows.
 
