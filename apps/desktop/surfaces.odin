@@ -64,6 +64,7 @@ bind_textures :: proc(s: ^Scenery, shape: ^Shape, texture: int) -> int {
 		used += len(image.pixels)
 		shape.cutouts[i] = entry.cutout
 	}
+	bind_sections(s, shape)
 	return total
 }
 

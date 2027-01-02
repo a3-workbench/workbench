@@ -4,6 +4,7 @@ package main
 import "core:fmt"
 import "core:os"
 import "core:slice"
+import "core:strings"
 import "core:testing"
 import sdl "vendor:sdl3"
 
@@ -52,6 +53,7 @@ gpu_profile :: proc(t: ^testing.T) {
 	profile_views(&v, r, a)
 	gpu_orbit(t, &v, r, a)
 	gpu_move(t, &v, r, a)
+	gpu_check_interior(t, &v, r, a)
 	testing.expect(t, scenery.gpu.active && scenery.drawn > 0)
 }
 
@@ -124,7 +126,48 @@ gpu_settle :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) -> bool {
 		sdl.Delay(2)
 		perspective(v, r, a)
 		if !sdl.RenderPresent(r) {return false}
-		free_all(context.temp_allocator)
 	}
 	return scenery.gpu.active
+}
+
+// The street view ends beside a house. Aim the camera down at its roof,
+// remove the upper floor and confirm that the floor is pickable through it.
+gpu_check_interior :: proc(t: ^testing.T, v: ^Preview, r: ^sdl.Renderer, a: Region) {
+	world := &scenery.data.world
+	best, nearest := -1, f64(1e12)
+	for o, i in world.objects {
+		delta := [2]f64{f64(o.position.x), f64(o.position.z)} - desk.camera.center
+		d := delta.x * delta.x + delta.y * delta.y
+		if d < nearest && strings.contains(world.models[o.model], "u_house_big_01_v1_f") {
+			best, nearest = i, d
+		}
+	}
+	if best < 0 {testing.expect(t, false, "Kavala house missing"); return}
+	p := world.objects[best].position
+	desk.camera = {
+		center   = {f64(p.x), f64(p.z)},
+		distance = 24,
+		pitch    = 1.48,
+		yaw      = 0.2,
+	}
+	perspective(v, r, a)
+	if !sdl.RenderPresent(r) || !gpu_settle(v, r, a) {testing.expect(t, false); return}
+	desk.x, desk.y = a.w / 2, a.h / 2
+	toggle_section(v, a)
+	if desk.camera.section != u32(best) + 1 {testing.expect(t, false, "Roof pick failed"); return}
+	perspective(v, r, a)
+	if !sdl.RenderPresent(r) || !gpu_settle(v, r, a) {testing.expect(t, false); return}
+	gpu_capture(t, v, r, a, "interior.png")
+	found := false
+	for dy in -4 ..= 4 {
+		for dx in -4 ..= 4 {
+			desk.x, desk.y = a.w / 2 + dx * 16, a.h / 2 + dy * 16
+			point, building, ok := floor_pick(&v.scene, a)
+			if ok && building && point.y < f64(desk.camera.ceiling) {found = true; break}
+		}
+		if found {break}
+	}
+	testing.expect(t, found, "Expected an accessible floor under the cut plane")
+	toggle_section(v, a)
+	testing.expect(t, desk.camera.section == 0)
 }

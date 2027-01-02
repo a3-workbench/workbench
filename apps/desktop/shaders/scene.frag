@@ -14,7 +14,7 @@ IN(2) vec4 tint;
 IN(3) vec4 lightSpace;
 IN(4) vec4 view;
 IN(5) vec3 world;
-IN(6) vec2 atmosphere;
+IN(6) vec3 atmosphere;
 layout(location=0) out vec4 pixel;
 
 float sunlight(float incidence) {
@@ -39,6 +39,8 @@ void main() {
         pixel = vec4(view.z > 0.5 ? vec3(0.035,0.21,0.25) : sky,1);
         return;
     }
+    // Use the same cut plane for the color and shadow passes.
+    if (tint.a > 1.5 && world.y > atmosphere.z) discard;
     bool ground = tint.a < 0.0;
     if (ground && view.y > 0.0 && tint.a < -1.5) discard;
     if (ground && (min(coord.x,coord.y)<0.0 || max(coord.x,coord.y)>1.0)) discard;

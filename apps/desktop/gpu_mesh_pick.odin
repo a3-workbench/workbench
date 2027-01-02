@@ -42,7 +42,12 @@ gpu_ray_box :: proc(g: ^GPU_Mesh, origin, dir: [3]f32, limit: f32) -> bool {
 	return true
 }
 
-gpu_intersection :: proc(shape: ^Shape, origin, dir: [3]f32, limit: f32) -> f32 {
+gpu_intersection :: proc(
+	shape: ^Shape,
+	origin, dir: [3]f32,
+	limit: f32,
+	clip: [3]f32 = {},
+) -> f32 {
 	m := &shape.geometry
 	nearest := limit
 	for face, i in m.faces {
@@ -59,6 +64,7 @@ gpu_intersection :: proc(shape: ^Shape, origin, dir: [3]f32, limit: f32) -> f32 
 		if v < 0 || u + v > 1 {continue}
 		depth := gpu_dot(e2, q) / det
 		if !(depth >= Relief_Near && depth < nearest) {continue}
+		if clip.x + depth * clip.y > clip.z {continue}
 		idx := gpu_material(shape, i) - 1
 		if idx >= 0 && shape.cutouts[idx] {
 			mat := raster.Material {
@@ -94,7 +100,9 @@ gpu_pick_objects :: proc(b: ^GPU_Batch, eye, ray: [3]f32, limit: f32) -> (u32, f
 			if gpu_dot(delta, delta) > shape.radius * shape.radius * scale2 {continue}
 			org, dir, ok := gpu_local_ray(pose, d, ray)
 			if !ok || !gpu_ray_box(g, org, dir, nearest) {continue}
-			depth := gpu_intersection(shape, org, dir, nearest)
+			clip: [3]f32
+			if b.section != 0 && g.ids[i] == b.section {clip = {eye.y, ray.y, b.ceiling}}
+			depth := gpu_intersection(shape, org, dir, nearest, clip)
 			if depth < nearest {nearest = depth; id = g.ids[i]}
 		}
 	}

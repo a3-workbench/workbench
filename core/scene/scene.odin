@@ -56,13 +56,16 @@ check_edit :: proc(source: string, points: []mission.Entity) -> Error {
 
 // Confirm the edited source is still readable before opening a destination.
 // A binary coordinate may be rounded to single precision by the raP writer.
-matches :: proc(encoded: string, points: []mission.Entity) -> bool {
+matches :: proc(encoded: string, points: []mission.Entity, appended_from := -1) -> bool {
 	entries, err := read(encoded)
 	if err != .None {return false}
 	defer delete(entries)
 	if len(entries) != len(points) {return false}
 	binary := is_binary(encoded)
-	for entity, i in entries {
+	for &entity, i in entries {
+		// Newly appended units consume this hint by creating a group. The
+		// position reader deliberately leaves group metadata in the source.
+		if appended_from >= 0 && i >= appended_from {entity.unit_side = points[i].unit_side}
 		if !same_entity(entity, points[i]) {return false}
 		for value, axis in entity.position {
 			expected := points[i].position[axis]
@@ -92,7 +95,7 @@ serialize :: proc(
 	defer delete(base)
 	encoded, status := append_objects(base, points[original_count:])
 	if status != .None {return "", status}
-	if len(encoded) > 32 << 20 || !matches(encoded, points) {
+	if len(encoded) > 32 << 20 || !matches(encoded, points, original_count) {
 		delete(encoded)
 		return "", .Encode_Failed
 	}

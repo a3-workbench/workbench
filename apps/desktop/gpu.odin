@@ -91,6 +91,7 @@ gpu_frame :: proc(s: ^Scenery, c: ^Relief_Camera) -> GPU_Frame {
 	f.uniforms[2] = {f32(c.focal / c.half_w), f32(c.focal / c.half_h), 0, 0}
 	f.uniforms[4].x = haze[desk.prefs.haze]
 	f.uniforms[4].y = f32(f.samples)
+	f.uniforms[4].z = s.camera.ceiling
 	if f.shadow > 0 {
 		center := s.camera.center
 		h, _ := relief_sample(active_heights(), center, c.grid)

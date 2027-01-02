@@ -71,6 +71,7 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		finer := 1 if distance < lod_range && lod_range > 0 else 0
 		if building_detail(path, distance, lod_range) ||
 		   (lod_range > 0 && distance < lod_range && strings.contains(path, "rocks_")) {finer = 2}
+		if s.camera.section == u32(entry.index) + 1 {finer = 2}
 		shape: ^Shape
 		for tier := finer; tier >= 0; tier -= 1 {
 			if tree && tier > 0 && crown_budget <= 0 {continue}

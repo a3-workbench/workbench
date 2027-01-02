@@ -73,6 +73,16 @@ a3wb place fresh.sqm Land_Cargo20_blue_F 1250 20 750 props.sqm
 a3wb place props.sqm EmptyDetectorAreaR50 1300 21 770 zone.sqm
 ```
 
+### Installed units and objects
+
+Set the Arma 3 game folder, then open Preferences and choose Mods. Select installed Workshop items or local `@mod` folders. Use **Add folder** for another library. Include dependencies and choose **Apply mods**. Workbench remembers up to 32 folders. Paths in `A3WB_MODS` are additional mounts.
+
+Press **P** and search by name or classname. Public classes with models appear as indexing finishes. Workbench reads local assets without running mod scripts. The preview uses the base model and may omit equipment or alternate textures. Enable the same mods in the game and check mission addon dependencies before sharing. The selection only changes the editor's asset library.
+
+### Placing units indoors
+
+On Vulkan or OpenGL, Ctrl + right-click a building to hide its roof and upper floors. Hold Ctrl and scroll to adjust the cut height in half-metre steps. The cut affects picking and shadows for that instance. Ctrl + right-click again to close it. Models without interior geometry have no rooms to reveal.
+
 In 3D, press P, choose a rifleman and click a visible floor, landing or roof. Move the camera inside to target a room below the roof. Hold Shift to target terrain through the building. If snapping would move a unit off the visible surface, turn snapping off with G. Each new rifleman gets a separate group on the appropriate side. Adding a rifleman does not assign a player slot.
 
 Placement needs a version 54 document with a consistent item count,

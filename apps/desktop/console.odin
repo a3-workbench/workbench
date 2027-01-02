@@ -100,7 +100,7 @@ present_editor :: proc(r: ^sdl.Renderer) -> bool {
 			ui_text(r, x + 16, y + 12, line.message, Ink, false, w - 27)
 		}
 	}
-	return sdl.RenderPresent(r)
+	return present_frame(r)
 }
 
 draw_console :: proc(r: ^sdl.Renderer) {

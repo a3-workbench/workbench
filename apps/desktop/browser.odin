@@ -11,6 +11,7 @@ import "core:thread"
 import sdl "vendor:sdl3"
 
 Class_Scan :: struct {
+	mods:    string,
 	root:    string,
 	storage: runtime.Allocator,
 	list:    library.Class_List,
@@ -33,7 +34,7 @@ browser: Browser
 
 scan_classes :: proc(s: ^Class_Scan) {
 	context.allocator = s.storage
-	s.list = library.browse(s.root)
+	s.list = library.browse(s.root, s.mods)
 }
 
 finish_classes :: proc() {
@@ -49,6 +50,7 @@ free_files :: proc() {
 destroy_browser :: proc() {
 	finish_classes()
 	library.destroy_list(&browser.scan.list)
+	delete(browser.scan.mods)
 	delete(browser.scan.root)
 	free_files()
 	delete(browser.dir)
@@ -144,9 +146,11 @@ open_browser :: proc(v: ^Preview, classes: bool) {
 		if scenery.root != "" && b.scan.root != scenery.root {
 			finish_classes()
 			library.destroy_list(&b.scan.list)
+			delete(b.scan.mods)
 			delete(b.scan.root)
 			b.scan = {
 				root    = strings.clone(scenery.root),
+				mods    = strings.clone(editor_mods()),
 				storage = context.allocator,
 			}
 			b.worker = thread.create_and_start_with_poly_data(&b.scan, scan_classes)

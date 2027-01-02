@@ -9,6 +9,7 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Mission_Map :: struct {
+	added_classes:                 [dynamic]string,
 	chapter:                       int,
 	baseline:                      []u8,
 	chapter_dirty:                 bool,

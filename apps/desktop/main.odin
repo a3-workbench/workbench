@@ -42,6 +42,8 @@ run :: proc() -> bool {
 				os.args[1] != "--dialog-smoke")
 	init_bindings(save_options)
 	if save_options {restore_preferences()}
+	if save_options {restore_mod_selection()}
+	defer destroy_mod_selection()
 	if save_options {load_profiles()} else {profiles = profile_parse(nil)}
 	tray: ^sdl.Tray
 	if save_options {tray = create_tray(window)}
@@ -160,6 +162,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			}
 		}
 		if path, handled := picker_result(&event); handled {
+			if mod_selector.picking {mod_folder_result(path); delete(path); continue}
 			if view.review.active {delete(path); continue}
 			if choosing_play_mod() {
 				if path != "" {launch_scenario(view, path); delete(path)}
@@ -177,6 +180,7 @@ event_loop :: proc(view: ^Preview, renderer: ^sdl.Renderer, smoke: bool) -> bool
 			continue
 		}
 		if review_event(view, renderer, &event) {closing = false; continue}
+		if mod_selector_event(&event) {continue}
 		if binding_event(&event) {continue}
 		fallback_text(&event)
 		if shell_event(view, renderer, &event) {continue}

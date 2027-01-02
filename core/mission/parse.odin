@@ -57,6 +57,7 @@ Entity :: struct {
 	angles:                    [3]f64,
 	id:                        int,
 	kind, object_type:         string,
+	unit_side:                 string, // Placement hint for a new unit, never inferred from an existing vehicle.
 	position:                  [3]f64, // East, elevation, north.
 	label, player:             string,
 	radius_a, radius_b, angle: f64,

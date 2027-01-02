@@ -235,14 +235,15 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 	ui_text(r, x + 50, y + 16, "Preferences", Ink, true)
 	button(r, {x + w - 46, y + 10, 32, 30}, .Cross, "", .Close)
 	dialog_rect(r, x + 1, y + 48, w - 2, 45, Edge)
-	tabs := [5]string{"Appearance", "Graphics", "Map", "Layouts", "Keys"}
-	offset := x + 12; widths := [5]int{141, 117, 86, 110, 92}
+	tab_icons := [6]Icon{.Sun, .Layers, .Map, .Layout, .Command, .Box}
+	tabs := [6]string{"Appearance", "Graphics", "Map", "Layouts", "Keys", "Mods"}
+	offset := x + 12; widths := [6]int{127, 108, 74, 98, 76, 81}
 	for title, i in tabs {
 		width := widths[i]
 		button(
 			r,
 			{offset, y + 54, width, 33},
-			.Sun if i == 0 else .Layout if i == 3 else .Command if i == 4 else .Map if i == 2 else .Layers,
+			tab_icons[i],
 			title,
 			.Settings_Tab,
 			preference_page == i,
@@ -252,6 +253,8 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 		offset += width + 4
 	}
 	switch preference_page {
+	case MOD_PAGE:
+		mod_selector_panel(r, x + 24, y + 103, w - 48)
 	case 4:
 		bindings_panel(r, x + 24, y + 103, w - 48)
 	case 3:
@@ -269,6 +272,7 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 		}
 	}
 	dialog_rect(r, x, y + 428, w, 1, Border)
+	if preference_page == MOD_PAGE {mod_footer(r, x, y + 441, w); return}
 	b := Region{x + 16, y + 441, 138, 32}
 	if register(b, .Reset_Options) {dialog_rect(r, b.x, b.y, b.w, b.h, Raised)}
 	ui_text(r, b.x + 8, b.y + 7, "Restore defaults", Ink)
@@ -283,14 +287,25 @@ preference_action :: proc(v: ^Preview, cmd: Command, arg: int) {
 		choose_option(arg)
 	case .Bindings, .Key_Edit, .Key_Reset, .Key_Scroll, .Key_Search:
 		binding_action(cmd, arg)
+	case .Mod_List:
+		mod_action(v, arg)
 	case .Settings_Tab:
 		preference_page = arg
+		if arg == MOD_PAGE {open_mod_selector()}
 	case .Preferences_View:
-		return
+		if preference_page == MOD_PAGE {open_mod_selector()}
 	case .Option:
 		cycle_option(arg)
 	case .Reset_Options:
+		if preference_page == MOD_PAGE {
+			mod_selector.notice = ""
+			for &row in mod_selector.folders {row.enabled = false}
+			return
+		}
 		if preference_page == 4 {binding_action(cmd, 0); return}
-		desk.prefs = {}; desk.scale = 0; desk.left = 246; desk.right = 276
+		desk.prefs = {}
+		desk.scale = 0
+		desk.left = 246
+		desk.right = 276
 	}
 }

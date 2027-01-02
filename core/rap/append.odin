@@ -7,6 +7,7 @@ import "core:strings"
 
 @(private)
 valid_prop :: proc(prop: Entity) -> bool {
+	if !mission.valid_unit_side(prop) {return false}
 	if (prop.kind != "Object" &&
 		   !(prop.kind == "Trigger" && prop.object_type == "EmptyDetectorAreaR50")) ||
 	   len(prop.object_type) == 0 ||
@@ -46,7 +47,7 @@ write_prop :: proc(dst: ^[dynamic]u8, base: int, prop: Entity) {
 	header := len(dst^)
 	add_bytes(dst, "\x00\x06\x01\x00dataType\x00Object\x00\x00PositionInfo\x00")
 	position_at := reserve_word(dst)
-	side := mission.unit_side(prop.object_type)
+	side := mission.resolved_unit_side(prop)
 	add_bytes(dst, "\x01\x00side\x00")
 	add_bytes(dst, side if side != "" else "Empty")
 	if side != "" {
@@ -140,7 +141,7 @@ append_records :: proc(source: string, l: ^Layout, props: []Entity, next: int) -
 	base := l.body_end + g.count + g.headers
 	for prop, i in props {
 		put_word(headers[:], offsets[i], base + len(bodies))
-		if side := mission.unit_side(prop.object_type); side != "" {
+		if side := mission.resolved_unit_side(prop); side != "" {
 			write_unit_group(&bodies, base, prop, side, group)
 			group += 1
 		} else {write_prop(&bodies, base, prop)}

@@ -10,12 +10,13 @@ import "../../core/terrain"
 import "base:runtime"
 import "core:fmt"
 import "core:math"
-import "core:os"
+
 import "core:strings"
 import "core:thread"
 import sdl "vendor:sdl3"
 
 Terrain_Data :: struct {
+	mods:          string,
 	sites:         [dynamic]int,
 	storage:       runtime.Allocator,
 	source:        terrain.World_Source,
@@ -90,8 +91,9 @@ read_scenery :: proc(d: ^Terrain_Data) {
 	d.index = terrain.build_index(d.world.objects)
 	d.archive = library.open(d.path)
 	library.mount_world(&d.archive, d.source.path)
-	library.mount_dependencies(&d.archive, os.get_env("A3WB_MODS", context.temp_allocator))
-	library.load_classes(&d.archive)
+	base := len(d.archive.archives)
+	library.mount_dependencies(&d.archive, d.mods)
+	library.load_classes(&d.archive, base)
 }
 
 finish_scenery :: proc(s: ^Scenery) {
@@ -107,6 +109,7 @@ finish_scenery :: proc(s: ^Scenery) {
 }
 
 release_scenery :: proc(s: ^Scenery) {
+	if s == &scenery {desk.camera.section = 0}
 	stop_streams(s)
 	gpu_free_batch(&s.gpu_batch)
 	gpu_release(&s.gpu)
@@ -123,6 +126,7 @@ release_scenery :: proc(s: ^Scenery) {
 	delete(s.placements)
 	if s.base.texture != nil {sdl.DestroyTexture(s.base.texture)}
 	terrain.destroy_source(&s.data.source)
+	delete(s.data.mods)
 	delete(s.data.path)
 	release_patch(&s.plan)
 	release_patch(&s.patch)
@@ -142,6 +146,7 @@ scene_available :: proc(s: ^Scenery) -> bool {
 	if !s.started {
 		if s.data.path == "" && s.data.source.path == "" {return false}
 		s.started = true
+		s.data.mods = strings.clone(editor_mods())
 		s.data.storage = context.allocator
 		s.worker = thread.create_and_start_with_poly_data(&s.data, read_scenery)
 	}

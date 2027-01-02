@@ -4,8 +4,8 @@ package odol
 import "core:strings"
 
 // Multi-stage rock materials carry their diffuse layers in an embedded
-// RVMAT instead of the direct ODOL texture table. Resolve only a single
-// unambiguous material binding. Keep proxies and unbound geometry untouched.
+// RVMAT instead of the direct ODOL texture table. Handle the single-material case
+// here. Mixed sections need mask sampling during texture binding.
 @(private)
 bind_layer :: proc(mat: ^Materials, data, records: []u8) {
 	if len(mat.paths) != 0 ||
@@ -43,39 +43,12 @@ material_string :: proc(input: ^[]u8) -> (string, bool) {
 diffuse_layer :: proc(data: []u8) -> (string, [6]f32) {
 	if len(data) < 8 || word(data, 0) != 0 || word(data, 4) != 1 {return "", {}}
 	input := data[8:]
-	name, ok := material_string(&input)
-	if !ok ||
-	   !strings.has_suffix(name, ".rvmat") ||
-	   len(input) < 121 ||
-	   word(input, 0) != 11 {return "", {}}
-	// Six colours, power, shader IDs and light/fog modes precede the surface.
-	input = input[120:]
-	if _, valid := material_string(&input); !valid || len(input) < 16 {return "", {}}
-	n, transforms := word(input, 8), word(input, 12)
-	if n != 15 || transforms < 1 || transforms > 32 {return "", {}}
-	input = input[16:]
-	path: string
-	index := 0
-	for stage in 0 ..< n {
-		if len(input) < 4 {return "", {}}
-		input = input[4:]
-		texture, valid := material_string(&input)
-		if !valid || len(input) < 5 {return "", {}}
-		if stage < 4 && path == "" && strings.has_suffix(texture, "_co.paa") {
-			path = texture
-			index = word(input, 0)
+	record, ok := read_material(&input, true)
+	if !ok {return "", {}}
+	for i in 0 ..< 4 {
+		if strings.has_suffix(record.paths[i], "_co.paa") {
+			return texture_name(record.paths[i]), record.transforms[i]
 		}
-		input = input[5:]
 	}
-	if path == "" || index >= transforms || len(input) < 52 * transforms {return "", {}}
-	uv_data := input[index * 52:]
-	if word(uv_data, 0) != 1 {return "", {}}
-	transform: [6]f32
-	for offset, i in ([6]int{4, 8, 16, 20, 40, 44}) {
-		value := scalar(uv_data, offset)
-		if !(abs(value) <= 128) {return "", {}}
-		transform[i] = value
-	}
-	if abs(transform[0] * transform[3] - transform[1] * transform[2]) < 0.00001 {return "", {}}
-	return texture_name(path), transform
+	return "", {}
 }

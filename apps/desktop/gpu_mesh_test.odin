@@ -65,3 +65,32 @@ gpu_mesh_batching :: proc(t: ^testing.T) {
 	through, _ := gpu_pick_objects(&b, {}, {0, 0, 1}, 6)
 	testing.expect(t, through == 0)
 }
+
+@(test)
+cutaway_picks_lower_surface :: proc(t: ^testing.T) {
+	b := GPU_Batch {
+		section = 7,
+		ceiling = 2.25,
+	}
+	defer gpu_free_batch(&b)
+	s := Shape {
+		radius = 8,
+	}
+	defer gpu_free_mesh(&s)
+	m := &s.geometry
+	defer mesh.destroy(m)
+	for y, i in ([2]f32{0, 4}) {
+		append(&m.vertices, mesh.Point{-1, y, -1}, mesh.Point{0, y, 1}, mesh.Point{1, y, -1})
+		append(&m.faces, [3]int{3 * i, 3 * i + 1, 3 * i + 2})
+	}
+	pose := Placement{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {}}
+	gpu_instance(&b, &s, pose, 7)
+	pose[3].x = 5
+	gpu_instance(&b, &s, pose, 8)
+	draws := gpu_finish_batch(&b)
+	testing.expect(t, draws[0].instances[0].color.a == 2 && draws[0].instances[1].color.a == 1)
+	floor, z := gpu_pick_objects(&b, {0, 6, 0}, {0, -1, 0}, 20)
+	roof, r := gpu_pick_objects(&b, {5, 6, 0}, {0, -1, 0}, 20)
+	testing.expect(t, floor == 7 && abs(z - 1.0 / 6) < 0.0001)
+	testing.expect(t, roof == 8 && r == 0.5)
+}

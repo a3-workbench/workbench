@@ -115,3 +115,46 @@ export_preserves_existing_copy :: proc(t: ^testing.T) {
 	defer delete(bytes)
 	testing.expect(t, read_err == nil && string(bytes) == TEXT)
 }
+
+@(test)
+append_mod_units :: proc(t: ^testing.T) {
+	source := mission.new_document()
+	props := []mission.Entity {
+		{id = 0, kind = "Object", object_type = "Addon_Rifleman", unit_side = "East"},
+		{id = 1, kind = "Object", object_type = "Addon_Doctor", unit_side = "Civilian"},
+		{id = 2, kind = "Object", object_type = "Addon_Van"},
+	}
+	result, status := serialize(source, props, 0)
+	testing.expect_value(t, status, .None)
+	if status != .None {return}
+	defer delete(result)
+	testing.expect(
+		t,
+		strings.count(result, `side="East";`) == 2 &&
+		strings.count(result, `side="Civilian";`) == 2,
+	)
+	testing.expect(t, strings.count(result, `side="Empty";`) == 1)
+	nodes, valid := routes(result)
+	defer delete(nodes)
+	testing.expect(
+		t,
+		valid &&
+		len(nodes) == 5 &&
+		nodes[1].parent == 0 &&
+		nodes[3].parent == 2 &&
+		nodes[4].parent < 0,
+	)
+	points, err := read(result)
+	defer delete(points)
+	testing.expect(t, err == .None && len(points) == 3)
+	if len(points) != 3 {return}
+	for p, i in points {testing.expect(t, p.id == i && p.object_type == props[i].object_type)}
+	points[0].unit_side = "West"
+	_, bad := serialize(result, points[:])
+	testing.expect_value(t, bad, .Metadata_Mismatch)
+	for invalid in ([]string{"west", "Empty", "West\x00East", "East\";id=8;"}) {
+		props[0].unit_side = invalid
+		out, reason := serialize(source, props, 0)
+		testing.expect(t, out == "" && reason == .Encode_Failed)
+	}
+}

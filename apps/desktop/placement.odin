@@ -36,14 +36,17 @@ catalogue := [?]Prop {
 	{"Rifleman, AAF", "I_Soldier_F", .Character},
 }
 
+prop_first: int
+
 prop_menu :: proc(r: ^sdl.Renderer) {
 	desk.count = 0
 	x := (desk.w - 540) / 2
 	y := 92
 	visible := min(len(catalogue), max(1, (desk.h - 210) / 32))
-	entries: [len(catalogue)]int
+	entries := make([]int, prop_count(), context.temp_allocator)
 	count := 0
-	for p, i in catalogue {
+	for i in 0 ..< len(entries) {
+		p := prop_at(i)
 		if matches(p.name, desk.query) || matches(p.class, desk.query) {
 			entries[count] = i
 			count += 1
@@ -51,23 +54,26 @@ prop_menu :: proc(r: ^sdl.Renderer) {
 	}
 	desk.choice = clamp(desk.choice, 0, max(0, count - 1))
 	first := max(0, desk.choice - visible + 1)
+	prop_first = first
 	h := 91 + max(1, min(count, visible)) * 32
 	dialog_rect(r, x + 4, y + 5, 540, h, Edge)
 	dialog_rect(r, x, y, 540, h, Pane)
 	dialog_rect(r, x, y, 540, h, Border, true)
 	ui_text(r, x + 16, y + 12, "Place object", Ink, true)
-	ui_text(r, x + 422, y + 12, "Units and props", Soft)
+	label := fmt.tprintf("%d matches", count)
+	if scenery.worker != nil {label = "Loading…"}
+	ui_text(r, x + 516 - ui_width(label), y + 12, label, Soft)
 	dialog_rect(r, x + 12, y + 40, 516, 32, Edge)
 	icon(r, x + 22, y + 48, .Search, Soft)
 	ui_text(r, x + 48, y + 47, fmt.tprintf("%s|", desk.query), Ink, false, 460)
 	if count == 0 {ui_text(r, x + 18, y + 88, "No matching objects", Soft)}
 	for i, j in entries[first:min(count, first + visible)] {
-		p := catalogue[i]
+		p := prop_at(i)
 		b := Region{x + 8, y + 80 + j * 32, 524, 32}
 		if register(b, .Choose_Prop, i) ||
 		   desk.choice == first + j {dialog_rect(r, b.x, b.y, b.w, b.h, Chosen)}
 		icon(r, x + 20, b.y + 8, p.icon_id, Accent)
-		ui_text(r, x + 49, b.y + 7, p.name, Ink)
+		ui_text(r, x + 49, b.y + 7, p.name, Ink, false, 190)
 		ui_text(r, x + 246, b.y + 7, p.class, Soft, false, 277)
 	}
 }
@@ -81,17 +87,21 @@ start_placement :: proc(v: ^Preview) {
 		m.next_id = id
 	}
 	desk.placing = 0
+	if editor_mods() != "" {_ = scene_available(&scenery)}
 	start_input(.Props)
 }
 
 place_at :: proc(v: ^Preview, location: [3]f64) -> bool {
 	m := &v.scene
 	if desk.placing <= 0 || m.next_id < 0 || m.next_id >= 0x7fffffff {return false}
-	prop := catalogue[desk.placing - 1]
+	if desk.placing > prop_count() {return false}
+	prop := prop_at(desk.placing - 1)
+	class, side := retain_prop(m, desk.placing - 1)
 	point := mission.Entity {
 		id          = m.next_id,
 		kind        = "Trigger" if prop.icon_id == .Target else "Object",
-		object_type = prop.class,
+		object_type = class,
+		unit_side   = side,
 		position    = location,
 	}
 	history.add(&m.history, &m.points, point)
@@ -130,7 +140,7 @@ place_pointer :: proc(v: ^Preview, a: Region) -> bool {
 	if desk.placing <= 0 || !inside(a) {return false}
 	pos: [3]f64
 	if inside(camera_area(a)) {
-		if catalogue[desk.placing - 1].icon_id != .Target {
+		if prop_at(desk.placing - 1).icon_id != .Target {
 			if contact, building, valid := floor_pick(&v.scene, camera_area(a)); building {
 				if !valid {v.status = "Choose a flat surface or hold Shift for terrain."; return true}
 				if !place_at(v, contact) {v.status = "Placement failed."}
@@ -156,7 +166,7 @@ place_pointer :: proc(v: ^Preview, a: Region) -> bool {
 placement_cursor :: proc(r: ^sdl.Renderer, a: Region) {
 	if desk.placing <= 0 || !inside(a) || desk.menu != 0 || desk.typing != .None {return}
 	x, y := desk.x, desk.y
-	name := catalogue[desk.placing - 1].name
+	name := prop_at(desk.placing - 1).name
 	dialog_rect(r, x - 12, y - 1, 25, 3, Edge)
 	dialog_rect(r, x - 1, y - 12, 3, 25, Edge)
 	dialog_rect(r, x - 11, y, 23, 1, Accent)
@@ -186,7 +196,7 @@ prop_command :: proc(v: ^Preview, cmd: Command, arg: int) {
 	case .Props:
 		start_placement(v)
 	case .Choose_Prop:
-		desk.placing = arg + 1
+		if arg >= 0 && arg < prop_count() {desk.placing = arg + 1}
 	case .Remove_Prop:
 		if m.selected < 0 {return}
 		if m.selected < m.original_count {

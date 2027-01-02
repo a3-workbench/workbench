@@ -16,6 +16,8 @@ GPU_Mesh :: struct {
 }
 
 GPU_Batch :: struct {
+	section:          u32,
+	ceiling:          f32,
 	pick:             GPU_Hit,
 	collecting:       bool,
 	active, previous: [dynamic]^Shape,
@@ -111,13 +113,14 @@ gpu_instance :: proc(b: ^GPU_Batch, shape: ^Shape, pose: Placement, id: u32) {
 		clear(&g.ids)
 	}
 	append(&g.ids, id)
+	mode := f32(2) if b.section != 0 && b.section == id else f32(1)
 	if g.ends[0] > 0 {
 		c := shape.color
-		tint := [4]f32{f32(c.r) / 255, f32(c.g) / 255, f32(c.b) / 255, 1}
+		tint := [4]f32{f32(c.r) / 255, f32(c.g) / 255, f32(c.b) / 255, mode}
 		append(&g.tinted, GPU_Instance{pose, tint})
 	}
 	if g.ends[0] < len(g.vertices) {
-		append(&g.textured, GPU_Instance{pose, {1, 1, 1, 1}})
+		append(&g.textured, GPU_Instance{pose, {1, 1, 1, mode}})
 	}
 }
 
@@ -157,6 +160,7 @@ gpu_finish_batch :: proc(b: ^GPU_Batch) -> []GPU_Draw {
 // visibility pass pins visible shapes by marking them with s.stamp.
 gpu_collect :: proc(s: ^Scenery, c: ^Relief_Camera, cover: bool) -> []GPU_Draw {
 	b := &s.gpu_batch
+	b.section, b.ceiling = s.camera.section, s.camera.ceiling
 	b.collecting = true
 	defer b.collecting = false
 	s.drawn, s.faces = 0, 0

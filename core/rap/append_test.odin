@@ -139,3 +139,47 @@ unit_group_placement :: proc(t: ^testing.T) {
 	testing.expect(t, reason == .None && len(points) == 3)
 	for p, i in points {testing.expect(t, p.id == props[i].id && p.position == props[i].position)}
 }
+
+@(test)
+append_mod_units :: proc(t: ^testing.T) {
+	props := []Entity {
+		{id = 2, kind = "Object", object_type = "Addon_Rifleman", unit_side = "Independent"},
+		{id = 3, kind = "Object", object_type = "Addon_Medic", unit_side = "Civilian"},
+		{id = 4, kind = "Object", object_type = "Addon_Car"},
+	}
+	out, err := append_props(PROP_EMPTY, props)
+	testing.expect_value(t, err, .None)
+	if err != .None {return}
+	defer delete(out)
+	testing.expect(
+		t,
+		strings.count(out, "side\x00Independent\x00") == 2 &&
+		strings.count(out, "side\x00Civilian\x00") == 2,
+	)
+	testing.expect(t, strings.count(out, "side\x00Empty\x00") == 1)
+	nodes, valid := binary_routes(out)
+	defer delete(nodes)
+	testing.expect(
+		t,
+		valid &&
+		len(nodes) == 5 &&
+		nodes[1].parent == 0 &&
+		nodes[3].parent == 2 &&
+		nodes[4].parent < 0,
+	)
+	id, status := next_id(out)
+	testing.expect(t, status == .None && id == 7)
+	for invalid in ([]string{"civilian", "Empty", "West\x00East", "East\";id=8;"}) {
+		props[0].unit_side = invalid
+		result, bad := append_props(PROP_EMPTY, props)
+		testing.expect(t, bad == .Malformed && result == "")
+	}
+	props[0] = {
+		id          = 2,
+		kind        = "Trigger",
+		object_type = "EmptyDetectorAreaR50",
+		unit_side   = "West",
+	}
+	result, bad := append_props(PROP_EMPTY, props)
+	testing.expect(t, bad == .Malformed && result == "")
+}

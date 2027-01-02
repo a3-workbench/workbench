@@ -47,7 +47,9 @@ input_event :: proc(v: ^Preview, e: ^sdl.Event) {
 			stop_input()
 			v.status = ""
 		} else if (desk.typing == .Palette || desk.typing == .Props) && desk.count > 0 {
-			b := desk.buttons[clamp(desk.choice, 0, desk.count - 1)]
+			choice := desk.choice
+			if desk.typing == .Props {choice -= prop_first}
+			b := desk.buttons[clamp(choice, 0, desk.count - 1)]
 			execute(v, b.cmd, b.arg)
 		} else {stop_input()}
 	}

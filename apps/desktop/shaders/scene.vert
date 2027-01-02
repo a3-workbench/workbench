@@ -20,10 +20,10 @@ OUT(2) vec4 tint;
 OUT(3) vec4 lightSpace;
 OUT(4) vec4 view;
 OUT(5) vec3 world;
-OUT(6) vec2 atmosphere;
+OUT(6) vec3 atmosphere;
 void main() {
     mat3 basis = mat3(right, up, forward);
-    atmosphere = u[4].xy;
+    atmosphere = u[4].xyz;
     world = origin + basis * position;
     surface = basis * normal;
     tint = color;

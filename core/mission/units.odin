@@ -16,9 +16,25 @@ unit_side :: proc(class: string) -> string {
 	return ""
 }
 
+// Accept only SQM side literals. An empty hint keeps the built-in starter
+// units working without an installed game or a loaded class index.
+valid_unit_side :: proc(p: Entity) -> bool {
+	if p.unit_side == "" {return true}
+	if p.kind != "Object" {return false}
+	switch p.unit_side {
+	case "West", "East", "Independent", "Civilian":
+		return true
+	}
+	return false
+}
+
+resolved_unit_side :: proc(p: Entity) -> string {
+	return p.unit_side if p.unit_side != "" else unit_side(p.object_type)
+}
+
 group_count :: proc(props: []Entity) -> int {
 	n := 0
-	for p in props {if unit_side(p.object_type) != "" {n += 1}}
+	for p in props {if resolved_unit_side(p) != "" {n += 1}}
 	return n
 }
 

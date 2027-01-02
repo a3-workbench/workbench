@@ -20,6 +20,7 @@ validate_props :: proc(props: []Entity, first: int) -> (int, Error) {
 	seen: map[int]bool
 	defer delete(seen)
 	for prop in props {
+		if !valid_unit_side(prop) {return 0, .Unsupported}
 		if !(prop.kind == "Trigger" && prop.object_type == "EmptyDetectorAreaR50") &&
 		   (prop.kind != "Object" || !valid_prop_class(prop.object_type)) {return 0, .Unsupported}
 		if prop.id < first || seen[prop.id] {return 0, .Duplicate}
@@ -50,7 +51,7 @@ write_prop :: proc(
 		values[i] = s
 	}
 	fmt.sbprintf(builder, "        class Item%d%s        {{%s", index, eol, eol)
-	if side := unit_side(prop.object_type); side != "" {
+	if side := resolved_unit_side(prop); side != "" {
 		write_group(builder, prop, values, side, group^, eol)
 		group^ += 1
 		return true
