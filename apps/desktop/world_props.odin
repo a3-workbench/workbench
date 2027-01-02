@@ -70,6 +70,27 @@ placement_pose :: proc(item: Placed_Model) -> Placement {
 	return {right * cb + up * sb, up * cb - right * sb, forward, item.position}
 }
 
+// Keep both resolutions cached. During a camera move draw the resident
+// mesh while the requested LOD streams in, without queuing both on a miss.
+placed_shape :: proc(s: ^Scenery, item: Placed_Model, depth: f32, budget: int) -> (^Shape, bool) {
+	paths := s.data.archive.paths
+	if item.slot < 0 || item.slot >= len(paths) {return nil, false}
+	base := len(s.data.world.models) * World_LODs + len(catalogue) + item.slot
+	if base + len(paths) >= len(s.cache) {return nil, false}
+	compact := depth > 80 && s.camera.section != Mission_Bit | u32(item.entity)
+	for pass in 0 ..< 2 {
+		low := compact if pass == 0 else !compact
+		slot := base + (len(paths) if low else 0)
+		candidate := load_shape(s, slot, paths[item.slot], low)
+		if candidate != nil && len(candidate.geometry.faces) <= budget {return candidate, low}
+		if pass == 0 && candidate == nil && !s.cache[slot].attempted {
+			other := base + (0 if low else len(paths))
+			if s.cache[other].bytes == 0 {break}
+		}
+	}
+	return nil, false
+}
+
 draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 	budget := 250000
 	visible := make([]Visible_Object, len(s.placements), context.temp_allocator)
@@ -83,12 +104,8 @@ draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 	for entry in visible[:n] {
 		if budget <= 0 || s.canvas.remaining < 0 {break}
 		item := s.placements[entry.index]
-		if item.slot < 0 || item.slot >= len(s.data.archive.paths) {continue}
-		path := s.data.archive.paths[item.slot]
-		cache_slot := len(s.data.world.models) * World_LODs + len(catalogue) + item.slot
-		if cache_slot >= len(s.cache) {continue}
-		shape := load_shape(s, cache_slot, path)
-		if shape == nil || len(shape.geometry.faces) > budget {continue}
+		shape, compact := placed_shape(s, item, entry.priority, budget)
+		if shape == nil {continue}
 		budget -= len(shape.geometry.faces)
 		pose := placement_pose(item)
 		id := Mission_Bit | u32(item.entity)
@@ -98,8 +115,9 @@ draw_placements :: proc(s: ^Scenery, c: ^Relief_Camera) {
 			// Use the installed generic face until mission identity resolution is available.
 			head := load_shape(
 				s,
-				len(s.data.world.models) * World_LODs,
+				len(s.data.world.models) * World_LODs + int(compact),
 				"a3/characters_f/heads/m_white_01.p3d",
+				compact,
 			)
 			if head != nil && len(head.geometry.faces) <= budget {
 				budget -= len(head.geometry.faces)

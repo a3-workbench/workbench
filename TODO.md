@@ -49,6 +49,8 @@ The first public release requires a complete mission workflow on installed world
 - [x] Verify [building cutaways and floor picking](apps/desktop/gpu_profile_test.odin) in Kavala on Vulkan and OpenGL. Check layered plaster and floor textures.
 - [x] Select installed mods in Preferences and browse their public classes. Verify [unit model access](core/library/mods_test.odin) with CUP Units and RHSUSAF.
 - [ ] Validate exported modded groups in Eden, audit missing addon dependencies and compare equipment against game loadouts.
+- [x] Check [placed units, vehicles and cargo](apps/desktop/gpu_actors_test.odin) at two distances on Vulkan and OpenGL. Read local Altis road geometry and materials. Add a [mission density overlay](apps/desktop/heatmap.odin).
+- [ ] Profile abrupt camera jumps between street level and aerial views. Compare road junctions, bridge decks and distant silhouettes with Eden on several worlds.
 - [ ] Reduce first-frame GPU setup time and streaming memory use. Profile native Windows and large Workshop worlds. Compare mod terrain imagery and placement with Eden. Test foliage, vehicle and character rendering, view distance and quality controls.
 - [x] [Save and reopen graph revisions](apps/desktop/script_files_test.odin) with node positions, pan and execution target. Protect unsaved changes when opening a different graph.
 - [x] [Compile a client graph with a branch, loop and delay](scripts/test-hemtt.sh) through the CLI and HEMTT. Check for SQFC in the PBO and reject unfinished graphs.

@@ -73,6 +73,10 @@ a3wb place fresh.sqm Land_Cargo20_blue_F 1250 20 750 props.sqm
 a3wb place props.sqm EmptyDetectorAreaR50 1300 21 770 zone.sqm
 ```
 
+### Entity density
+
+Choose **Tools / Entity density heatmap** or search for “density” with Ctrl+K. The 2D map counts mission entities in square cells. In split view the other pane stays in 3D. Click the layer name to filter by outliner section. The ruler switches between automatic sizing and fixed widths from 10 to 500 m. Use a fixed size to compare areas at different zoom levels. Hover to read the cell count or choose **Peak** to center on a busiest cell.
+
 ### Installed units and objects
 
 Set the Arma 3 game folder, then open Preferences and choose Mods. Select installed Workshop items or local `@mod` folders. Use **Add folder** for another library. Include dependencies and choose **Apply mods**. Workbench remembers up to 32 folders. Paths in `A3WB_MODS` are additional mounts.
@@ -114,6 +118,10 @@ Zoom in to inspect buildings. At short distances, orbit down to bring the camera
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
 point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.
+For a wider view, open **Preferences / Graphics** and set **Object distance** to **4 km** or **6 km**. These GPU settings reserve space for distant buildings, bridges, towers and other landmarks. Beyond 1.2 km the extended settings draw selected structures at low detail. Software scenery stops at 2.5 km. Mission objects use a separate budget and request simpler meshes beyond 80 m. When available, the current mesh stays visible while the next one loads.
+
+On Vulkan and OpenGL, compatible worlds supply road lines, widths and textures for the local terrain tiles. Workbench also masks grass on paved surfaces. Distant terrain uses satellite imagery. Elevated roads still require separate bridge models.
+
 In **Preferences / Graphics**, choose **Adaptive** or **Strong** anti-aliasing to soften jagged edges. Adaptive requests 2× MSAA and Strong requests 4× on hardware. The driver can limit the sample count. Software uses an edge filter. Both paths leave labels and controls sharp. Close views use local terrain material masks and diffuse textures when available. Texture scale and layer blending are approximate.
 
 At close range the editor reads static objects from the world file and looks up their models and textures in local PBOs. Missing materials may use a flat color. Vulkan and OpenGL draw the terrain and models with depth testing, mipmaps, directional light and filtered shadow maps. The software renderer remains available. Lighting, surface materials and shadows approximate the game. Installed CfgVehicles entries supply static character and vehicle models. Uniforms with a head proxy use a generic face. The preview does not animate characters, resolve their complete loadouts or run the game simulation.

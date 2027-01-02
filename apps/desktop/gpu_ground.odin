@@ -7,6 +7,7 @@ import "core:math"
 // Terrain uses the upper half of the cache key space. Reuse geometry until
 // crossing a grid cell, moving the satellite window or editing elevation.
 GPU_Ground :: struct {
+	paved:                 []u8,
 	images:                [3]u64,
 	vertices:              [dynamic]GPU_Vertex,
 	center, patch, detail: [2]f64,
