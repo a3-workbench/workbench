@@ -52,6 +52,10 @@ heatmap_controls :: proc(t: ^testing.T) {
 	execute(&v, .Heatmap, 1)
 	execute(&v, .Heatmap, 2)
 	testing.expect(t, desk.heat.filter == 1 && heat_width(1, desk.heat.size) == 10)
+	execute(&v, .Heatmap, 7)
+	testing.expect(t, desk.heat.bins)
+	execute(&v, .Heatmap, 6)
+	testing.expect(t, !desk.heat.bins)
 	execute(&v, .Heatmap, 3)
 	testing.expect(t, !desk.heat.enabled)
 	testing.expect(t, heat_width(1, 0) == 50 && heat_width(0.01, 0) == 5000)
@@ -59,4 +63,17 @@ heatmap_controls :: proc(t: ^testing.T) {
 	a := Region{10, 20, 200, 200}
 	testing.expect(t, heat_region({0, 0}, a, {0, 0}, 2, 10) == Region{110, 100, 20, 20})
 	testing.expect(t, heat_region({0, 0}, a, {0, 0}, 2, 100) == Region{110, 20, 100, 100})
+}
+
+@(test)
+smooth_density :: proc(t: ^testing.T) {
+	field: [49]f32
+	heat_splat(field[:], 7, 7, 3, 3, 3, 5)
+	testing.expect(
+		t,
+		field[24] == 5 && field[23] == field[25] && field[23] > field[22] && field[21] == 0,
+	)
+	heat_splat(field[:], 7, 7, 2, 3, 3, 2)
+	testing.expect(t, field[24] == 5 && heat_pixel(field[24])[3] > heat_pixel(field[22])[3])
+	testing.expect(t, heat_pixel(0) == [4]u8{})
 }

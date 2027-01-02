@@ -8,6 +8,23 @@ attribute_bytes :: proc(data: ^[dynamic]u8, a: ^Attribute_Record, value: string)
 	span := a.list.match
 	field := a.list.data[a.list.index]
 	kind := span.kind
+	if field.path == "PositionInfo/angles[1]" {
+		v, valid := mission.number(value)
+		if !valid || !(abs(v) <= 3.4e38) {return false}
+		if span.start == span.end {
+			append(data, 2)
+			add_bytes(data, "angles")
+			append(data, 0, 3, 1, 0, 0, 0, 0, 1)
+		} else if kind == 2 {
+			// Array entries carry their own type byte. Promote integer headings to float.
+			a.list.match.start -= 1
+			append(data, 1)
+		} else if kind != 1 {return false}
+		at := reserve_word(data)
+		put_word(data^[:], at, int(transmute(u32)f32(v)))
+		if span.start == span.end {append(data, 1, 0, 0, 0, 0)}
+		return true
+	}
 	if span.start == span.end {
 		if field.numeric {kind = 2 if field.path == "Attributes/isPlayable" else 1}
 		append(data, 1, kind)

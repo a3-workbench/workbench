@@ -133,7 +133,7 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	for p, i in v.scene.points {
 		x, y, ok := entity_pixel(a, p.position, p.kind == "Object")
 		if !ok {continue}
-		draw_symbol(r, p, x, y, i == v.scene.selected)
+		draw_symbol(r, p, x, y, i == v.scene.selected || v.scene.companions[i])
 		if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = i + 1}
 	}
 	tag := fmt.tprintf(

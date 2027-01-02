@@ -116,7 +116,8 @@ set_attribute :: proc(source: string, id: int, path, value: string) -> (string, 
 	span := list.match
 	if span.start == span.end {
 		start := strings.last_index_byte(path, '/') + 1
-		fmt.sbprintf(&b, "%s=", path[start:])
+		if path ==
+		   "PositionInfo/angles[1]" {strings.write_string(&b, "angles[]={0,")} else {fmt.sbprintf(&b, "%s=", path[start:])}
 	}
 	if list.data[list.index].numeric {strings.write_string(&b, value)} else {
 		strings.write_byte(&b, '"')
@@ -132,6 +133,7 @@ set_attribute :: proc(source: string, id: int, path, value: string) -> (string, 
 		}
 		strings.write_byte(&b, '"')
 	}
+	if span.start == span.end && path == "PositionInfo/angles[1]" {strings.write_string(&b, ",0}")}
 	if span.start == span.end {strings.write_string(&b, ";\n")}
 	change := [1]Replacement {
 		{Token{source[span.start:span.end], span.start}, strings.to_string(b)},

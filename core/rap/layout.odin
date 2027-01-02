@@ -12,6 +12,7 @@ Reference :: struct {
 // Locations refer to the source, never the output. The position arrays and
 // third-party attributes do not need to be reserialized to add new items.
 Layout :: struct {
+	links:                                ^Link_Layout,
 	duplicate:                            ^Duplicate_Binary,
 	refs:                                 [dynamic]Reference,
 	ids:                                  map[int]bool,
@@ -31,6 +32,9 @@ release_layout :: proc(l: ^Layout) {
 @(private)
 begin_class :: proc(r: ^Reader, scope: Scope, depth, start, entries: int) {
 	l := r.layout
+	if l.links != nil &&
+	   scope ==
+		   .Mission {l.links.count_at, l.links.count_end, l.links.entries = start, r.at, entries}
 	if l.duplicate != nil {dup_begin(l.duplicate, scope, depth, start, r.at)}
 	#partial switch scope {
 	case .Editor:
@@ -74,6 +78,10 @@ layout_scalar :: proc(r: ^Reader, scope: Scope, name: string, kind: u8) -> bool 
 
 @(private)
 record_child :: proc(r: ^Reader, scope, child: Scope, name: string, offset, index: int) {
+	if l := r.layout.links; l != nil && scope == .Mission && name == "Connections" {
+		if l.at != 0 {r.err = .Malformed; return}
+		l.at = offset
+	}
 	if scope == .Entities {
 		if child != .Item {r.err = .Malformed; return}
 		digits: int
@@ -100,6 +108,7 @@ record_end :: proc(r: ^Reader, scope: Scope, depth, end, entries, children: int)
 			l.body_end = end
 		}
 	}
+	if l.links != nil && scope == .Mission {l.links.header_end, l.links.body_end = r.at - 4, end}
 	append(&l.refs, Reference{r.at - 4, end})
 }
 

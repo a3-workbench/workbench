@@ -159,12 +159,14 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 	if desk.satellite && island_map(view).atlas != nil {detail_map(r, a, m.center, scale)}
 	spacing := grid(r, m, a, scale)
 	heat := draw_heat_cells(r, m, a, scale)
+	draw_sync(r, m, a, scale)
 	for p, i in m.points {
 		x, y := project(p, m.center, scale, a.w, a.h)
 		draw_extent(r, p, x + a.x, y + a.y, scale, i == m.selected)
 		if x < 0 || y < 0 || x > a.w || y > a.h || i == m.selected {continue}
 		x += a.x; y += a.y
-		draw_symbol(r, p, x, y, false)
+		if m.companions[i] {draw_heading(r, m, i, x, y)}
+		draw_symbol(r, p, x, y, m.companions[i])
 		if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = i + 1}
 	}
 	if m.selected >= 0 {
@@ -172,6 +174,7 @@ plan_view :: proc(view: ^Preview, r: ^sdl.Renderer, a: Region) {
 		x, y := project(p, m.center, scale, a.w, a.h)
 		if x >= 0 && x <= a.w && y >= 0 && y <= a.h {
 			x += a.x; y += a.y
+			draw_heading(r, m, m.selected, x, y)
 			draw_symbol(r, p, x, y, true)
 			if inside(a) && abs(x - desk.x) < 10 && abs(y - desk.y) < 10 {hovered = m.selected + 1}
 			label := entity_name(p)

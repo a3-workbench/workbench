@@ -74,7 +74,8 @@ bind_textures :: proc(s: ^Scenery, shape: ^Shape, texture: int) -> int {
 // CO is opaque colour. CS uses alpha for specular strength. Neither
 // channel should punch holes through floors or bark during depth testing.
 prepare_texture :: proc(img: paa.Image, path: string) -> bool {
-	if strings.has_suffix(path, "_cs.paa") || strings.has_suffix(path, "_co.paa") {
+	if strings.has_suffix(path, "_cs.paa") ||
+	   (strings.has_suffix(path, "_co.paa") && !carrier_decal(path)) {
 		for i := 3; i < len(img.pixels); i += 4 {img.pixels[i] = 255}
 		return false
 	}

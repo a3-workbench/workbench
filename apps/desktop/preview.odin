@@ -34,6 +34,8 @@ destroy_preview :: proc(view: ^Preview) {
 	if view.texture != nil {sdl.DestroyTexture(view.texture)}
 	delete(view.source.pixels)
 	delete(view.tex_view.data)
+	delete(view.scene.companions)
+	delete(view.scene.followers)
 	history.destroy(&view.scene.history)
 	waypoint_reset()
 	close_script()
@@ -41,6 +43,7 @@ destroy_preview :: proc(view: ^Preview) {
 	destroy_attribute_edits(&view.scene)
 	delete(view.scene.baseline)
 	delete(view.scene.duplicates)
+	delete(view.scene.links.rows)
 	delete(view.scene.data)
 	for name in view.scene.added_classes {delete(name)}
 	delete(view.scene.added_classes)

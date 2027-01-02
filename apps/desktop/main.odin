@@ -54,6 +54,8 @@ run :: proc() -> bool {
 	renderer := create_renderer(window)
 	if renderer == nil {return false}
 	defer sdl.DestroyRenderer(renderer)
+	defer if desk.heat.texture !=
+	   nil {sdl.DestroyTexture(desk.heat.texture); desk.heat.texture = nil}
 	defer clear_mod_icons()
 	defer delete(gpu_altis.pixels)
 	if !ui_load(renderer) {return false}

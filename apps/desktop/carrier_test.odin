@@ -52,3 +52,35 @@ check_vehicle :: proc(t: ^testing.T, idx: ^library.Index, slot: int) {
 	defer mesh.destroy(&m)
 	testing.expect(t, ok && valid && len(m.faces) > 100, idx.paths[slot])
 }
+
+@(test)
+carrier_rotation :: proc(t: ^testing.T) {
+	s: Scenery
+	s.data.carrier.enabled = true
+	for &slot, i in s.data.carrier.slots {slot = 10 + i}
+	s.camera.distance = 480
+	testing.expect(t, !placement_coarse(&s, {slot = 10}, 640))
+	testing.expect(t, !placement_coarse(&s, {slot = 28}, 320))
+	testing.expect(t, placement_coarse(&s, {slot = 29}, 320))
+	s.camera.distance = 1450
+	testing.expect(t, placement_coarse(&s, {slot = 12}, 1150))
+	pose := placement_pose({angles = {0, 1.570796327, 0}, position = {500, 0, 500}})
+	island := carrier_position(pose, {-30, 25, 105})
+	testing.expect(t, abs(island.x - 605) < 0.001 && abs(island.z - 530) < 0.001 && island.y == 25)
+}
+
+@(test)
+flight_deck_decals :: proc(t: ^testing.T) {
+	shape: Shape
+	defer delete(shape.geometry.faces)
+	defer delete(shape.geometry.vertices)
+	append(&shape.geometry.faces, [3]int{0, 1, 2}, [3]int{2, 3, 0})
+	resize(&shape.geometry.vertices, 4)
+	shape.materials.paths = []string{"carrier_01_tarmacdecals_01_co.paa"}
+	shape.materials.faces = []int{0, 0}
+	carrier_deck(&shape)
+	for corner in shape.geometry.vertices {testing.expect(t, corner.y == 0.035)}
+	pixels: [4]u8
+	testing.expect(t, prepare_texture({pixels = pixels[:]}, shape.materials.paths[0]))
+	testing.expect(t, pixels[3] == 0)
+}

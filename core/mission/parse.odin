@@ -54,6 +54,9 @@ Item :: struct {
 }
 
 Entity :: struct {
+	yaw_delta:                 f64, // Pending rotation relative to the source or edited heading.
+	stance:                    Stance,
+	squad:                     int, // Pending group override. Zero keeps the SQM parent.
 	angles:                    [3]f64,
 	id:                        int,
 	kind, object_type:         string,

@@ -13,6 +13,12 @@ is at the top of the map.
 | Find an entity by class, type or ID | Ctrl+F |
 | Cycle through overlapping entities | Tab |
 | Select or move a point | Q or W, then left drag |
+| Add or remove an entity from the selection | Ctrl+click or Shift+click |
+| Select a soldier's group | Shift+A |
+| Group with the last selected soldier | Ctrl+G |
+| Split selected soldiers into separate groups | Ctrl+Shift+G |
+| Add or remove a synchronization link | Ctrl+I with two entities selected |
+| Rotate clockwise or counterclockwise by 15° | R or Shift+R |
 | Toggle snapping or cycle spacing | G or Shift+G |
 | Cancel a drag or coordinate edit | Esc |
 | Move one metre or ten metres | Arrow key or Shift+Arrow key |
@@ -75,9 +81,19 @@ a3wb place fresh.sqm Land_Cargo20_blue_F 1250 20 750 props.sqm
 a3wb place props.sqm EmptyDetectorAreaR50 1300 21 770 zone.sqm
 ```
 
+### Formations and connections
+
+Ctrl-click in the entity list, map or terrain view. The Inspector shows the count and the last selection is the active entity. Press W and drag a selected entity to move the formation. R rotates selected objects around their shared center. For a single object, R changes its heading in place. Use Ctrl+Z to undo the whole move, turn or group change.
+
+To join a squad, select the soldiers to move, then Ctrl-click a member of the destination squad and press Ctrl+G. Use a text mission with soldiers on the same side. Keep a member in any group with routes or links. Export and reopen pending waypoint edits before regrouping. For a binary mission, save an unbinarized copy in Eden first.
+
+For [Eden synchronization](https://community.bistudio.com/wiki/Eden_Editor:_Connecting), select two endpoints and press Ctrl+I. Select either endpoint to inspect its connections on the 2D map. Repeat with the same pair to remove the link. This edits Sync records in text and binary missions. Trigger ownership and random starts are separate connection types. Check the effect in Eden because the linked systems determine what happens at runtime.
+
+Select a soldier, press Enter and search for **Stance**. Choose Auto, Stand, Crouch or Prone and apply the change. The editor saves `Attributes/unitPos`. The 3D preview uses static poses and omits equipped weapons.
+
 ### Entity density
 
-Choose **Tools / Entity density heatmap** or search for “density” with Ctrl+K. The 2D map counts mission entities in square cells. In split view the other pane stays in 3D. Click the layer name to filter by outliner section. The ruler switches between automatic sizing and fixed widths from 10 to 500 m. Use a fixed size to compare areas at different zoom levels. Hover to read the cell count or choose **Peak** to center on a busiest cell.
+Choose **Tools / Entity density heatmap** or search for “density” with Ctrl+K. The 2D map counts mission entities in square cells. **Smooth** blends the colors around cell centers. Choose **Cells** to see the exact boundaries. Both modes use the same counts for **Peak** and **Here**. In split view the other pane stays in 3D. Click the layer name to filter by outliner section. The ruler switches between automatic sizing and fixed widths from 10 to 500 m. Use a fixed size to compare areas at different zoom levels. Hover to read the cell count or choose **Peak** to center on a busiest cell.
 
 ### Installed units and objects
 

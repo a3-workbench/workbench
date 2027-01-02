@@ -115,7 +115,7 @@ place_at :: proc(v: ^Preview, location: [3]f64) -> bool {
 		position    = location,
 	}
 	history.add(&m.history, &m.points, point)
-	m.selected = len(m.points) - 1
+	clear(&m.companions); m.selected = len(m.points) - 1
 	m.next_id += 1
 	desk.search = ""
 	reveal_selection = true
@@ -214,7 +214,7 @@ prop_command :: proc(v: ^Preview, cmd: Command, arg: int) {
 			return
 		}
 		history.remove(&m.history, &m.points, m.selected)
-		m.selected = -1
+		clear(&m.companions); m.selected = -1
 		refresh_bounds(m)
 	}
 }

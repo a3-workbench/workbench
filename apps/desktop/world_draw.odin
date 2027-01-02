@@ -61,6 +61,9 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		obj := &s.data.world.objects[entry.index]
 		model := int(obj.model)
 		path := s.data.world.models[model]
+		if s.gpu_batch.collecting &&
+		   model < len(s.data.roads.airfield.models) &&
+		   s.data.roads.airfield.models[model] {continue}
 		distance := camera_point(c, obj.position).z
 		lod_range := near[desk.prefs.detail]
 		// Tree atlases contain only a handful of intersecting billboards.
@@ -71,6 +74,7 @@ draw_world :: proc(s: ^Scenery, c: ^Relief_Camera) {
 		}
 		finer := 1 if distance < lod_range && lod_range > 0 else 0
 		if building_detail(path, distance, lod_range) ||
+		   (distance < 220 && strings.contains(path, "airport")) ||
 		   (lod_range > 0 && distance < lod_range && strings.contains(path, "rocks_")) {finer = 2}
 		if s.camera.section == u32(entry.index) + 1 ||
 		   s.gpu.lens.id == u32(entry.index) + 1 {finer = 2}

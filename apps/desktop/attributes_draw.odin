@@ -137,6 +137,7 @@ draw_attribute_editor :: proc(r: ^sdl.Renderer, a: ^Attribute_Panel, g: Attribut
 	field := attribute_choice(a)
 	dialog_rect(r, e.x, e.y, e.w, e.h, Edge)
 	if field == nil {return}
+	if field.path == "Attributes/unitPos" {draw_stance(r, a, e); return}
 	label := "Number" if field.numeric else "Text"
 	ui_text(r, e.x, e.y - 28, field.path, Ink, true, e.w - 78)
 	ui_text(r, e.x + e.w - ui_width(label), e.y - 28, label, Soft)
@@ -177,9 +178,11 @@ draw_attribute_rows :: proc(r: ^sdl.Renderer, a: ^Attribute_Panel, g: Attributes
 		}
 		if selected {dialog_rect(r, list.x, top, 3, 30, Accent)}
 		field := a.fields[a.results[i]]
-		ui_text(r, list.x + 9, top + 6, field.path, Accent if selected else Ink, false, split - 19)
+		name := "Stance" if field.path == "Attributes/unitPos" else field.path
+		ui_text(r, list.x + 9, top + 6, name, Accent if selected else Ink, false, split - 19)
 		line := field.value; if j := strings.index_byte(line, 10); j >= 0 {line = line[:j]}
 		if field.value == "" {line = "Empty"}
+		if field.path == "Attributes/unitPos" {line = stance_label(field.value)}
 		ui_text(
 			r,
 			list.x + split,
@@ -239,7 +242,7 @@ draw_attributes :: proc(r: ^sdl.Renderer, w, h: int) {
 	message := a.message
 	if message == "" {
 		message =
-			"Enter to edit    Ctrl F to search    Esc to close" if a.searching else "Enter to apply    Shift Enter for a new line    Esc to cancel"
+			"Left or Right to choose    Enter to apply" if stance_active(a) else "Enter to edit    Ctrl F to search    Esc to close" if a.searching else "Enter to apply    Shift Enter for a new line    Esc to cancel"
 	}
 	ui_text(
 		r,

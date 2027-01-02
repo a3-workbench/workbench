@@ -4,7 +4,7 @@ package main
 import sdl "vendor:sdl3"
 
 grab_object :: proc(m: ^Mission_Map, a: Region, index: int) {
-	m.selected = index
+	if !select_point(m, index, sdl.GetModState(), desk.move) {return}
 	reveal_selection = true
 	if !desk.move {return}
 	hit, ok := terrain_hit(a, active_heights(), desk.camera, desk.x, desk.y)
@@ -13,6 +13,7 @@ grab_object :: proc(m: ^Mission_Map, a: Region, index: int) {
 	m.anchor = {f64(desk.x), f64(desk.y)}
 	m.hit = hit
 	m.dragging = true
+	begin_formation_drag(m)
 	m.from_camera = true
 }
 

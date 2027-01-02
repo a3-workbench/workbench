@@ -31,6 +31,7 @@ attribute_replace :: proc(b: ^Attribute_Input, value: string, limit: int) -> boo
 }
 
 attribute_edit :: proc(a: ^Attribute_Panel, text: string) {
+	if stance_active(a) {return}
 	b := &a.search if a.searching else &a.editor
 	if a.searching && strings.contains_any(text, "\r\n") {return}
 	if !attribute_replace(b, text, 128 if a.searching else 65536) {
@@ -72,6 +73,7 @@ attribute_shortcut :: proc(a: ^Attribute_Panel, k: sdl.KeyboardEvent, b: ^Attrib
 attribute_key :: proc(v: ^Preview, a: ^Attribute_Panel, k: sdl.KeyboardEvent, rows: int) {
 	b := &a.search if a.searching else &a.editor
 	shift := k.mod & sdl.KMOD_SHIFT != {}
+	if stance_active(a) && stance_key(a, k) {return}
 	if k.mod & sdl.KMOD_CTRL != {} {attribute_shortcut(a, k, b); return}
 	#partial switch k.scancode {
 	case .ESCAPE:
@@ -140,7 +142,7 @@ attributes_event :: proc(v: ^Preview, e: ^sdl.Event, x, y: int) -> bool {
 			attribute_pointer(a, g, false)
 		case inside(g.editor) && len(a.results) > 0:
 			a.searching = false
-			attribute_pointer(a, g, false)
+			if stance_active(a) {stance_click(a, g.editor)} else {attribute_pointer(a, g, false)}
 		case inside(g.list):
 			row := a.scroll + (desk.y - g.list.y) / 30
 			if row < len(a.results) {attribute_browse(a, row, g.rows); a.searching = false}

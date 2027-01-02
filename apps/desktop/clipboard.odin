@@ -64,7 +64,7 @@ paste_entity :: proc(v: ^Preview, offset: bool) {
 	clip.count += 1
 	history.add(&m.history, &m.points, p)
 	for i in 0 ..< len(m.edits) {edit := m.edits[i]; if edit.id == clip.item.id {record_attribute(m, p.id, edit.path, edit.value)}}
-	m.selected = len(m.points) - 1
+	clear(&m.companions); m.selected = len(m.points) - 1
 	desk.placing = 0
 	desk.search = ""
 	reveal_selection = true
@@ -75,7 +75,7 @@ paste_entity :: proc(v: ^Preview, offset: bool) {
 encode_placements :: proc(m: ^Mission_Map) -> (string, bool) {
 	base := make([dynamic]mission.Entity, 0, len(m.points))
 	defer delete(base)
-	for p in m.points {if !(p.id in m.duplicates) {append(&base, p)}}
+	for p in m.points {if !(p.id in m.duplicates) {clean := p; clean.squad = 0; clean.yaw_delta = 0; append(&base, clean)}}
 	out, err := scene.serialize(string(m.data), base[:], m.original_count)
 	if err != .None {return "", false}
 	for p in m.points {
@@ -98,8 +98,16 @@ encode_map :: proc(m: ^Mission_Map) -> (string, bool) {
 		if !updated {return "", false}
 		out = next
 	}
+	out, ok = grouping_export(m, out)
+	if !ok {return "", false}
 	result, valid := waypoint_export(out)
 	delete(out)
+	if valid && m.links.edited {
+		next, updated := export_sync(m, result)
+		delete(result)
+		if !updated {return "", false}
+		result = next
+	}
 	if valid &&
 	   m.chapter !=
 		   0 {next, saved := scene.restore_section(result, m.chapter); delete(result); return next, saved}

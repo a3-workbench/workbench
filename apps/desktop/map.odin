@@ -9,6 +9,9 @@ import "core:strings"
 import sdl "vendor:sdl3"
 
 Mission_Map :: struct {
+	links:                         Sync_State,
+	followers:                     [dynamic]history.Transform,
+	companions:                    map[int]bool,
 	added_classes:                 [dynamic]string,
 	chapter:                       int,
 	baseline:                      []u8,
@@ -54,6 +57,7 @@ open_data :: proc(view: ^Preview, path: string, data: []u8) -> bool {
 			delete(points); delete(data); view.status = "Invalid map coordinate."; return false
 		}
 	}
+	next.links.rows, next.links.readable = scene.connections(string(data))
 	intel, readable := scene.read_intel(string(data))
 	next.env = {intel, intel, intel, readable}
 	map_bounds(&next)
@@ -134,7 +138,7 @@ map_pointer :: proc(m: ^Mission_Map, e: ^sdl.Event, area: Region) {
 		if e.button.button == sdl.BUTTON_MIDDLE ||
 		   e.button.button == sdl.BUTTON_RIGHT {m.pan = true; return}
 		if e.button.button != sdl.BUTTON_LEFT {return}
-		m.selected = pick(m, scale, x, y, w, h)
+		if !select_point(m, pick(m, scale, x, y, w, h), sdl.GetModState(), desk.move) {return}
 		if e.button.clicks == 2 {
 			if m.selected < 0 {m.zoom = 1; m.center = m.origin} else {focus_point(m)}
 			return
@@ -143,6 +147,7 @@ map_pointer :: proc(m: ^Mission_Map, e: ^sdl.Event, area: Region) {
 		reveal_selection = true
 		if desk.move {
 			m.dragging = true
+			begin_formation_drag(m)
 			m.anchor = {f64(x), f64(y)}
 			m.start = m.points[m.selected].position
 		}

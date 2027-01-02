@@ -1,9 +1,32 @@
 // SPDX-License-Identifier: MPL-2.0
 package mission
 
+import "core:strings"
+
+Stance :: enum u8 {
+	Auto,
+	Stand,
+	Crouch,
+	Prone,
+}
+STANCE_VALUES := [Stance]string {
+	.Auto   = "auto",
+	.Stand  = "up",
+	.Crouch = "middle",
+	.Prone  = "down",
+}
+
+parse_stance :: proc(value: string) -> (Stance, bool) {
+	for key, i in STANCE_VALUES {
+		if strings.equal_fold(value, key) {return i, true}
+	}
+	return .Auto, false
+}
+
 // Both readers borrow string data from their source. Keep display preference
 // independent of whether Eden serializes Attributes before or after the item.
 Display :: struct {
+	stance:                          Stance,
 	name, text, description, player: string,
 	is_player, playable, rectangle:  bool,
 	a, b, angle:                     f64,
@@ -12,6 +35,8 @@ Display :: struct {
 display_string :: proc(d: ^Display, name, value: string) {
 	if value == "" {return}
 	switch name {
+	case "unitPos":
+		d.stance, _ = parse_stance(value)
 	case "name":
 		d.name = value
 	case "text":
@@ -44,6 +69,7 @@ display_number :: proc(d: ^Display, name: string, value: f64) {
 }
 
 apply_display :: proc(e: ^Entity, d: Display) {
+	e.stance = d.stance
 	e.label = d.name
 	if e.label == "" {e.label = d.text}
 	if e.label == "" {e.label = d.description}

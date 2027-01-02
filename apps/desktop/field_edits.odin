@@ -33,7 +33,8 @@ record_attribute :: proc(m: ^Mission_Map, id: int, path, value: string) {
 // return on redo, so skip its fields until the ID is present again.
 active_map :: proc(m: ^Mission_Map) -> (string, bool) {
 	out, ok := encode_placements(m)
-	if !ok || len(m.edits) == 0 {return out, ok}
+	if !ok {return out, false}
+	if len(m.edits) == 0 {return export_rotations(m, out)}
 	present: map[int]bool
 	defer delete(present)
 	for p in m.points {present[p.id] = true}
@@ -44,5 +45,5 @@ active_map :: proc(m: ^Mission_Map) -> (string, bool) {
 		if !valid {return "", false}
 		out = next
 	}
-	return out, true
+	return export_rotations(m, out)
 }

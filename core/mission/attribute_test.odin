@@ -33,3 +33,22 @@ edit_nested_fields :: proc(t: ^testing.T) {
 		testing.expect(t, !valid)
 	}
 }
+
+@(test)
+eden_stance :: proc(t: ^testing.T) {
+	source :: `version=54;class Mission {class Entities {items=1;class Item0 {
+		dataType="Object";type="B_Soldier_F";id=5;position[]={1,2,3};class Attributes {name="Alpha";};
+	};};};`
+	for value, s in STANCE_VALUES {
+		out, ok := set_attribute(source, 5, "Attributes/unitPos", value)
+		defer delete(out)
+		points, err := map_entities(out)
+		defer delete(points)
+		testing.expect(t, ok && err == .None && len(points) == 1)
+		if len(points) ==
+		   1 {testing.expect(t, points[0].stance == s && points[0].label == "Alpha")}
+	}
+	out, ok := set_attribute(source, 5, "Attributes/unitPos", "sit")
+	defer delete(out)
+	testing.expect(t, !ok)
+}
