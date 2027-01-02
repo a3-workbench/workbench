@@ -26,6 +26,8 @@ Terrain_Data :: struct {
 }
 
 Scenery :: struct {
+	gpu_batch:        GPU_Batch,
+	gpu:              GPU_Scene,
 	site:             int,
 	find_site:        bool,
 	cover:            Ground_Cover,
@@ -53,6 +55,8 @@ Scenery :: struct {
 }
 
 Shape :: struct {
+	gpu_mesh:    ^GPU_Mesh,
+	gpu_key:     u64,
 	body:        bool,
 	foot:        f32,
 	geometry:    mesh.Mesh,
@@ -100,6 +104,8 @@ finish_scenery :: proc(s: ^Scenery) {
 }
 
 release_scenery :: proc(s: ^Scenery) {
+	gpu_free_batch(&s.gpu_batch)
+	gpu_release(&s.gpu)
 	stop_rows(s)
 	finish_scenery(s)
 	for &shape in s.cache {free_shape(s, &shape)}
@@ -179,6 +185,18 @@ load_shape :: proc(s: ^Scenery, idx: int, path: string) -> ^Shape {
 	if shape.deferred != 0 && shape.deferred == s.stamp {return nil}
 	shape.last = s.stamp
 	if shape.attempted {return shape if shape.bytes > 0 else nil}
+	// Limit synchronous model decoding while moving. Existing meshes and
+	// lower LODs stay available while the next frame fills missing slots.
+	if s.gpu_batch.collecting &&
+	   s.gpu.active &&
+	   s.gpu.deadline == 0 {s.gpu.deadline = sdl.GetTicksNS() + 5_000_000}
+	if s.gpu_batch.collecting &&
+	   s.gpu.deadline != 0 &&
+	   (s.gpu.pending || sdl.GetTicksNS() > s.gpu.deadline) {
+		s.gpu.pending = true
+		shape.deferred = s.stamp
+		return nil
+	}
 	shape.attempted = true
 	data, ok := library.read_model(&s.data.archive, path)
 	if !ok {return nil}
@@ -220,13 +238,22 @@ scene_cutoff :: proc() -> f64 {
 	return limits[desk.prefs.objects]
 }
 
-scene_begin :: proc(s: ^Scenery, a: Region, c: Orbit) -> (frame: ^raster.Frame, visible: bool) {
+scene_begin :: proc(
+	s: ^Scenery,
+	a: Region,
+	c: Orbit,
+	hardware := false,
+) -> (
+	frame: ^raster.Frame,
+	visible: bool,
+) {
 	if c.distance > scene_cutoff() || !scene_available(s) {return nil, false}
 	if s.settings.texture != desk.prefs.texture {
 		for &shape in s.cache {free_shape(s, &shape)}
 		s.bytes = 0
 	}
 	if s.ready &&
+	   !s.gpu.pending &&
 	   s.camera == c &&
 	   s.settings == desk.prefs &&
 	   s.canvas.width == a.w &&
@@ -236,7 +263,16 @@ scene_begin :: proc(s: ^Scenery, a: Region, c: Orbit) -> (frame: ^raster.Frame, 
 		sdl.DestroyTexture(s.texture)
 		s.texture = nil
 	}
-	if !raster.begin(&s.canvas, a.w, a.h) {return nil, false}
+	if hardware {
+		// Hardware picking traces a single ray. No screen-sized ID, depth or RGBA buffers.
+		if a.w < 1 ||
+		   a.h < 1 ||
+		   a.w > 8192 ||
+		   a.h > 8192 ||
+		   a.w * a.h > 12_000_000 {return nil, false}
+		if len(s.canvas.pixels) > 0 {raster.destroy(&s.canvas)}
+		s.canvas.width, s.canvas.height = a.w, a.h
+	} else if !raster.begin(&s.canvas, a.w, a.h) {return nil, false}
 	s.camera, s.settings = c, desk.prefs
 	s.drawn, s.faces = 0, 0
 	s.stamp += 1

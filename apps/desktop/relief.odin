@@ -26,6 +26,14 @@ Relief_Camera :: struct {
 // Bilinear heights and analytic derivatives share the same four samples.
 // Surface mode flattens submerged samples after interpolation.
 relief_sample :: proc(heights: []f32, p: [2]f64, grid := altis_grid) -> (h, light: f64) {
+	z, east, slope := relief_gradient(heights, p, grid)
+	if z <= 0 && !underwater_view {return 0, 1}
+	// Northwest sunlight, with enough ambient light for dark satellite pixels.
+	diffuse := (0.72 + 0.55 * east - 0.42 * slope) / math.sqrt(1 + east * east + slope * slope)
+	return z, clamp(0.48 + 0.63 * diffuse, 0.46, 1)
+}
+
+relief_gradient :: proc(heights: []f32, p: [2]f64, grid: Terrain_Grid) -> (f64, f64, f64) {
 	u := clamp(p.x / grid.step, 0, f64(grid.side - 1))
 	v := clamp(p.y / grid.step, 0, f64(grid.side - 1))
 	x, y := min(int(u), grid.side - 2), min(int(v), grid.side - 2)
@@ -35,12 +43,10 @@ relief_sample :: proc(heights: []f32, p: [2]f64, grid := altis_grid) -> (h, ligh
 	c, d := f64(heights[i + grid.side]), f64(heights[i + grid.side + 1])
 	south, north := a + sx * (b - a), c + sx * (d - c)
 	z := south + sy * (north - south)
-	if z <= 0 && !underwater_view {return 0, 1}
+	if z <= 0 && !underwater_view {return 0, 0, 0}
 	east := ((b - a) + sy * ((d - c) - (b - a))) / grid.step
 	slope := (north - south) / grid.step
-	// Northwest sunlight, with enough ambient light for dark satellite pixels.
-	diffuse := (0.72 + 0.55 * east - 0.42 * slope) / math.sqrt(1 + east * east + slope * slope)
-	return z, clamp(0.48 + 0.63 * diffuse, 0.46, 1)
+	return z, east, slope
 }
 
 relief_camera :: proc(

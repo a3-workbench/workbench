@@ -46,7 +46,8 @@ load_world :: proc(r: ^sdl.Renderer, extra := "") {
 load_altis_texture :: proc(r: ^sdl.Renderer, path: string) {
 	img, err := terrain.load_altis(path, 3)
 	if err != "" {fmt.eprintln(err); return}
-	defer delete(img.pixels)
+	defer {if !gpu_supported(r) ||
+		   raw_data(gpu_altis.pixels) != raw_data(img.pixels) {delete(img.pixels)}}
 	heights, problem := terrain.load_heights(path)
 	// Lift the dark satellite mip for use beneath overlays.
 	table: [256]u8
@@ -69,6 +70,7 @@ load_altis_texture :: proc(r: ^sdl.Renderer, path: string) {
 	delete(desk.heights)
 	desk.heights = heights
 	desk.background = atlas
+	if gpu_supported(r) {delete(gpu_altis.pixels); gpu_altis = img}
 	release_scenery(&scenery)
 	scenery.data.path = strings.clone(path)
 	scenery.root = scenery.data.path

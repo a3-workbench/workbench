@@ -104,6 +104,12 @@ sensible_basis :: proc(pose: Placement) -> bool {
 }
 
 render_shape :: proc(s: ^Scenery, c: ^Relief_Camera, shape: ^Shape, pose: Placement, id: u32) {
+	if s.gpu_batch.collecting {
+		gpu_instance(&s.gpu_batch, shape, pose, id)
+		s.drawn += 1
+		s.faces += len(shape.geometry.faces)
+		return
+	}
 	m := &shape.geometry
 	if len(s.scratch) < len(m.vertices) {
 		delete(s.scratch)

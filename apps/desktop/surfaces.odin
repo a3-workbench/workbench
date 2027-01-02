@@ -17,6 +17,7 @@ Surface_Image :: struct {
 }
 
 free_shape :: proc(s: ^Scenery, shape: ^Shape) {
+	gpu_free_mesh(shape)
 	for image, i in shape.textures {
 		if len(image.pixels) == 0 {continue}
 		path := shape.materials.paths[i]

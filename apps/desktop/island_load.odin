@@ -124,6 +124,7 @@ finish_island :: proc(v: ^Preview, r: ^sdl.Renderer) {
 		scenery.patch.metres = d.h.size / f64(d.img.width)
 		d.img = {}
 	}
+	if gpu_supported(r) && len(d.img.pixels) > 0 {scenery.gpu.ground.atlas = d.img; d.img = {}}
 	d.h.samples = nil
 	scenery.ready = false
 	scenery.base.valid = false

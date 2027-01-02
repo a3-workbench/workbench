@@ -262,13 +262,7 @@ preferences_panel :: proc(r: ^sdl.Renderer) {
 		for index, row in ([8]int{8, 3, 9, 10, 13, 14, 11, 12}) {
 			preference_row(r, index, x + 24, y + 99 + 37 * row, w - 48)
 		}
-		ui_text(
-			r,
-			x + 24,
-			y + 398,
-			fmt.tprintf("Active renderer    %s", string(sdl.GetRendererName(r))),
-			Soft,
-		)
+		ui_text(r, x + 24, y + 398, fmt.tprintf("Scene renderer    %s", gpu_description(r)), Soft)
 	case 2:
 		for index, row in ([4]int{4, 5, 6, 7}) {
 			preference_row(r, index, x + 24, y + 110 + 45 * row, w - 48)

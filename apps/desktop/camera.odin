@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 package main
 
+import "../../core/raster"
 import "core:fmt"
 import "core:math"
 import sdl "vendor:sdl3"
@@ -100,8 +101,15 @@ perspective :: proc(v: ^Preview, r: ^sdl.Renderer, a: Region) {
 	defer sdl.SetRenderClipRect(r, nil)
 	dialog_rect(r, a.x, a.y, a.w, a.h, 0x1B2F3D)
 	if c.distance <= scene_cutoff() {update_placements(&scenery, &v.scene)}
-	frame, show := scene_begin(&scenery, a, c)
-	if !terrain_layer(r, a, c, frame) {
+	accelerated := !scenery.gpu.failed && gpu_supported(r)
+	frame, show := scene_begin(&scenery, a, c, accelerated)
+	hardware := accelerated && show && gpu_present(&scenery, r, a)
+	if accelerated && show && !hardware {
+		// A failed hardware pass can leave a target texture and an empty CPU canvas.
+		gpu_fallback(&scenery)
+		if !raster.begin(frame, a.w, a.h) {return}
+	}
+	if !hardware && !terrain_layer(r, a, c, frame) {
 		ui_text(r, a.x + 15, a.y + 15, "Terrain rendering failed", Gold)
 		return
 	}

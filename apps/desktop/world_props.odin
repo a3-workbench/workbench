@@ -117,5 +117,6 @@ screen_object :: proc(a: Region) -> u32 {
 	   s.camera.distance > scene_cutoff() ||
 	   a.w != s.canvas.width ||
 	   a.h != s.canvas.height {return 0}
+	if s.gpu.active {id, _ := gpu_pick(s, &s.gpu.camera, desk.x - a.x, desk.y - a.y); return id}
 	return s.canvas.ids[(desk.y - a.y) * a.w + desk.x - a.x]
 }

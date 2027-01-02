@@ -48,7 +48,7 @@ categories and shortcuts. Use Up and Down to navigate results and Enter to run.
 
 Preferences include five themes, accent color, scale, terrain detail, map filtering,
 grid opacity, marker size and minimap visibility. Restart to apply a renderer
-change. Auto requests SDL Vulkan, OpenGL and software in order. An explicit
+change. Auto tries Vulkan through SDL GPU, then OpenGL 3.3 and software. If the scene pipeline fails after startup, the editor switches to software for that world. Check **Scene renderer** in Graphics to see which path is active. An explicit
 `SDL_RENDER_DRIVER` environment setting takes priority.
 
 ## Creating missions
@@ -104,9 +104,9 @@ Zoom in to inspect buildings. At short distances, orbit down to bring the camera
 Drag in the terrain view to orbit, right drag to pan and scroll to change
 distance. In split view each camera navigates independently. Selecting a
 point in either view updates the inspector. Use W to drag on either surface. A terrain drag preserves the initial height above the surface. The terrain view draws position markers over the terrain.
-In **Preferences / Graphics**, choose **Adaptive** or **Strong** anti-aliasing to soften jagged edges. These modes filter the 3D image before the editor draws labels and controls. The Fast scene preset skips contact shading. Close views use local terrain material masks and diffuse textures when available. Texture scale and layer blending are approximate.
+In **Preferences / Graphics**, choose **Adaptive** or **Strong** anti-aliasing to soften jagged edges. Adaptive requests 2× MSAA and Strong requests 4× on hardware. The driver can limit the sample count. Software uses an edge filter. Both paths leave labels and controls sharp. Close views use local terrain material masks and diffuse textures when available. Texture scale and layer blending are approximate.
 
-At close range the editor reads static objects from the world file and looks up their models and textures in local PBOs. Missing materials may use a flat color. The viewport uses software rasterization with an SDL presentation backend. Lighting and shadows are approximate. Installed CfgVehicles entries supply static character and vehicle models. Uniforms with a head proxy use a generic face. The preview does not animate characters, resolve their complete loadouts or run the game simulation.
+At close range the editor reads static objects from the world file and looks up their models and textures in local PBOs. Missing materials may use a flat color. Vulkan and OpenGL draw the terrain and models with depth testing, mipmaps, directional light and filtered shadow maps. The software renderer remains available. Lighting, surface materials and shadows approximate the game. Installed CfgVehicles entries supply static character and vehicle models. Uniforms with a head proxy use a generic face. The preview does not animate characters, resolve their complete loadouts or run the game simulation.
 
 ## Editing a scenario
 

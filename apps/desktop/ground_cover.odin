@@ -30,6 +30,9 @@ prepare_grass :: proc(s: ^Scenery, center: [2]f64) -> bool {
 		c.definitions = terrain.load_clutter(path, name, s.root)
 		c.base = len(s.cache)
 		if c.definitions.slot_count > 0 {
+			// Expanding the shape table invalidates the previous frame's borrowed pointers.
+			for item in s.gpu_batch.previous {gpu_free_mesh(item)}
+			clear(&s.gpu_batch.previous)
 			cache := make([]Shape, c.base + c.definitions.slot_count)
 			copy(cache, s.cache)
 			delete(s.cache)
